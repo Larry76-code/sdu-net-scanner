@@ -200,8 +200,7 @@ async function evaluate(port, expression, timeoutMs, waitMs) {
     if (evaluation.exceptionDetails) {
       throw new Error(
         "页面 JS 异常: " +
-          (evaluation.exceptionDetails.exception?.description ??
-            evaluation.exceptionDetails.text),
+          (evaluation.exceptionDetails.exception?.description ?? evaluation.exceptionDetails.text),
       );
     }
     return evaluation.result?.value;
@@ -228,7 +227,7 @@ for (let i = 0; i < args.length; i += 1) {
 }
 const expression = positional.join(" ");
 if (!expression) {
-  console.error("用法: node scripts/m3/cdp.mjs --port 9222 \"<JS expression>\"");
+  console.error('用法: node scripts/m3/cdp.mjs --port 9222 "<JS expression>"');
   process.exit(2);
 }
 evaluate(port, expression, waitMs, waitMs)
