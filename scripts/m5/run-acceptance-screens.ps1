@@ -39,7 +39,7 @@ try {
   } finally { Pop-Location }
   if ($e2eExit -ne 0) { Log "WARN: m2_e2e 失败，A12 截图将缺少 probe 报告（继续截 A21/A28）" } else { Log "m2_e2e 通过" }
   Log "4/5 Playwright 截图 A21/A28/A12"
-  & $py (Join-Path $ClientRoot "scripts\m5\capture_acceptance.py") --base-url $baseUrl --out $outDir --ticket-id 1 2>&1 | Tee-Object -FilePath $log -Append | Select-Object -Last 5
+  & $py (Join-Path $ClientRoot "scripts\m5\capture_acceptance.py") --state $state --base-url $baseUrl --out $outDir --ticket-id 1 2>&1 | Tee-Object -FilePath $log -Append | Select-Object -Last 5
   if ($LASTEXITCODE -ne 0) { throw "截图失败" }
   Log "5/5 验收截图完成"
   exit 0
