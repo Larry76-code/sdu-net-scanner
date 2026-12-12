@@ -157,12 +157,14 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T00 | ✅ 已完成 | 主 | 2 | b9db9cf（含 env-check/kickoff） | evidence/step1/env-check.txt | — |
 | T01 | ✅ 已完成 | impl-server | 3 | （证据文件由主 agent 随文档提交） | evidence/step1/server-recon.md（538 行） | 结论已并入 §10 |
 | T02 | 🟡 进行中 | impl-core | — | — | — | — |
-| T03 | ⏳ 待开始 | 主 | — | — | evidence/step1/keys-fingerprint.txt | — |
-| T04 | ⏳ 待开始 | impl-server | — | — | contract/vectors/ | — |
+| T03 | ✅ 已完成 | 主 | 1 | f015c9b | evidence/step1/keys-fingerprint.txt（仅公钥/指纹；私钥在仓库外 .test-secrets） | — |
+| T04 | ✅ 已完成 | 主 | 2 | f015c9b | contract/vectors/*（canonical-json/config-envelope/token-format）+ docs/step1/contract.md | 主 review 通过 |
 | T27 | ⏳ 待开始 | 主（本轮由 impl-server 执行） | — | — | — | — |
 | T05–T26 | ⏳ 待开始 | 见任务卡 | — | — | — | — |
 
-> 阶段 1 文档已提交：`b9db9cf`（architecture/service_logic v1.2 + architecture-delta + D35–D43）。
+> 阶段 1 文档已提交：`b9db9cf`（v1.2 + delta + D35–D43）；评审修正 `b8d343e`/`3626254`/`67d69a6`。
+> 阶段 1 门禁：rev-arch 有条件放行 → 10 项必须修 + 二轮 3 项残留全部处理 → **放行**（review-log §3）。
+> T03/T04 已提前完成（f015c9b），T06/T11/T23 可直接使用 `contract/vectors/` 与 `docs/step1/contract.md`。
 
 ## 7. 风险与超期处理
 
