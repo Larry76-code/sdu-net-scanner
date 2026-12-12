@@ -329,3 +329,31 @@
 | — | ap_fingerprints 仅建表不写（Step 2 启用） | 无 BSSID 指纹库数据源，避免空写入 |
 | — | 日志不记录工单号明文，仅存 ticket_id | 隐私清单一致性 |
 | — | 报告展示端按 `source` 分派分析器（probe→net_tool_analyzer） | 避免 web 分析器误解析 probe 报告 |
+## 5. 最终评审结论（2026-12-13）
+
+| 分段 | 评审 | 结论 |
+|---|---|---|
+| 阶段 1 架构/契约 | rev-arch（两轮）+ 主 review | ✅ 放行（10 项必须修 + 二轮 3 项残留全部处理） |
+| 服务端 M1/M4/M5 | rev-server + 主 review | ✅ 放行（2 严重 + 8 一般修复；M5 文档/测试/覆盖率 92% 复核通过） |
+| 客户端 M1/T18/T19 | rev-client + 主 review | ✅ 放行（2 严重 + 12 一般处置；上传假成功/D44 已修并复验） |
+| M2 端到端 | 主 review | ✅ 通过（DIAG-B9U4CV/YMPTYB；契约漂移已闭环） |
+| M3 Android | 主 review | ✅ 通过（A20 AVD 全流程 DIAG-4QA4KX；真机 WiFi/CellInfo UNVERIFIED） |
+| M5 收尾 | 主 review | ✅ 文档定稿；自动验收 PASS 17 / PARTIAL 13 / GAP 1 / DEFERRED 1 |
+
+### 5.1 遗留问题（已知、非阻塞，已记录）
+
+| # | 问题 | 级别 | 处置 |
+|---|---|---|---|
+| 1 | A18 未上传报告续传提示（B10） | GAP | 记录为后续迭代；不影响主流程/上传 |
+| 2 | A08–A10 真实 UAC 修复、A02/A05/A06 实机网络/权限分支、A22/A23/A27/A31 UI 视觉 | PARTIAL | 人工步骤写入 acceptance-matrix §2，待用户在場 |
+| 3 | Win10 变体未构建（固定版 WebView2 无法脚本获取） | UNVERIFIED | 打包脚本支持 `-WebView2RuntimeDir`；D41 |
+| 4 | Windows tauri-driver E2E 套件未落地 | PARTIAL | 已用打包启动+协议注册+深链+Vitest 组合覆盖 |
+| 5 | cargo-fuzz 持续运行未执行 | PARTIAL | 已用 proptest/Hypothesis 覆盖契约类；后续补 |
+| 6 | Android 真机 WiFi/BSSID/CellInfo | UNVERIFIED | A20 标注；真机补验 |
+| 7 | 服务端多 worker/HTTPS/Nginx 限流 | UNVERIFIED | 部署前运维验证（文档写明口径） |
+| 8 | 建议级整改（store ACL、raw code 熵、导出文件名、CSP 生产化等） | 建议 | 记入 tasks.md/评审记录，M5 后迭代 |
+
+### 5.2 不实声明检查
+
+- 所有 PASS 均附真实命令/日志/截图/短码；PARTIAL/GAP/UNVERIFIED/DEFERRED 均写明原因，**未把未执行项标为通过**。
+- **macOS 在 Step 1 全部完成清单中均为“未完成/deferred”，未标记完成。**
