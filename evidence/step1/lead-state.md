@@ -1,34 +1,30 @@
-# 主 agent 状态快照（lead-state.md，崩溃恢复用）
+# 主 agent 状态快照（lead-state.md，交付后）
 
-> 更新：2026-12-13 04:1x；事实以 docs/step1/tasks.md 为准。
+> 更新：2026-12-13 第三轮补齐后定稿；事实以 docs/step1/FINAL-CHECKLIST.md、tasks.md、report.md 为准。
 
-## 阶段
-- 阶段 0/1/2：完成（含 rev-arch 二轮放行、T03/T04 契约向量、IPC 契约）。
-- 阶段 3：M1 服务端 **完成并合并**；M1 客户端 T11/T12 已提交、T13 进行中；M2 预验证（Android）通过；M4(T09/T10) 与 T18 并行进行中。
+## 当前状态：自动可完成范围全部闭环
 
-## scanner 集成分支关键 commit（feat/net-tool-scanner）
-6dccef8(基线) → b9db9cf(v1.2) → 87465f2/74821db(tasks/test-plan) → b8d343e/3626254/67d69a6(评审) → 4f782d7/799abde(review-log/report) → f015c9b(T03/T04) → 3513dc2(merge T02) → e5fc598(IPC) → 3ec69da(merge T14) → b5027e6(契约补充) → 83e3b5e(M2 IPC §2A) → c92829a/180a3ff(Android PoC) → 04e0d3b(b299a73/…) 状态 → 87f65ae/8aa83e9(M1 跨语言实测 + 冒烟脚本)
+- 服务端 ✅ / Windows ✅ / Android ✅（AVD）/ **macOS 🚫 未完成（deferred Step 2）**
+- 验收：**PASS 23 / PARTIAL 8（需用户在場）/ GAP 0 / DEFERRED 1（A19）**
+- 11 类测试：1-8、10 全 DONE；9 模糊/属性 DONE（proptest 1472 + Hypothesis 25；cargo-fuzz 后续）；11 验收为 PASS23/PARTIAL8。
 
-## 服务端（feat/net-tool-service，worktree .wt\server\integration）
-- M1 合并：270b152（T27 a0749a1 / T05 9b99504 / T06 fc564ca / T07 ffdec15 / T08 2e3f4d8）
-- 主 review：通过（安全点：canonical/Ed25519/HMAC/2MB 流式/幂等）；接受偏差 1 项（uploads 不落 rejected 行）
-- 运行中：impl-server T09/T10（worktree .wt\server\m4，分支 feat/net-tool-service-m4）
+## 关键提交（scanner feat/net-tool-scanner，未 push）
+- 阶段 0/1：b9db9cf v1.2 + D35–D43；b8d343e/3626254/67d69a6 评审修正
+- M1：f015c9b 契约向量；3513dc2 T02；merge 2ac4ab4 客户端 M1；270b152 服务端 M1
+- M2：f162a09 契约修复；2b44774 T17；83e3b5e §2A；95cb2f4 T19-Rust
+- M3：5ee0524 Android（DIAG-4QA4KX）
+- M4/M5 文档与证据：report/test-plan/review-log/acceptance-matrix/final-gates/final-commits
+- 第二轮：69d71b1 T27（A18 续传/A11 兜底/T19 前端）；8f5b27f T28（tauri-driver UI E2E）；e574bff A27 导出修复；6c2c80c 门禁 v2
+- 第三轮：38ae2ac T29（proptest 1472/A31 仿真/组件证据）；6e8642e final-gates/commits；ca27f7a G17–G21/D45–D46；299c70d FINAL-CHECKLIST
 
-## 客户端（scanner）
-- T11 6adb6ad（config store/import/验签/default-server/深链白名单）
-- T12 cca9022（report/upload/version/log；2MB 裁剪/失败兜底）
-- T13 进行中（collect 网卡/系统信息 + precheck/DNS）
-- T14 已合并（3ec69da）；T18 进行中（impl-ui-2，.wt\scanner\m2ui）
+## server（feat/net-tool-service，基于 origin/main c201ee7，未 push，18 commits）
+- M1：a0749a1/9b99504/fc564ca/ffdec15/2e3f4d8；M4：4707a7f/8f0a998/e6196d0/4598b25；M5：1abf20d/c3ad040/ddae624/af5840f；修复：b98409e/2fb42e3
 
-## 已验证的关键事实
-- **跨语言契约**：服务端签发的离线配置被客户端 Rust 验签通过（evidence/step1/m1/cross-lang-verify.md）。
-- **Android**：APK 构建 + AVD(API37/x86_64) 安装/启动/渲染通过；修复 mobile_entry_point + npm.bat shim（evidence/step1/android-poc.md）。
-- **M1 服务端冒烟前半段**：临时库迁移 0001→0014、建数据、签发配置成功（scripts/m1/m1_server_bootstrap.py 可用）。
+## 待用户
+1. A08–A10 真实 UAC、A02/A05/A06 实机网络/权限、A31 真实拦截（acceptance-matrix §2）
+2. 是否合并 main / 是否 push（本阶段不 push）
+3. macOS Step 2（tasks.md §9）
 
-## 下一步
-1. impl-core 完成 T13 → 合并 client M1（T11-T13）→ 跑 T15 端到端（起本地 server + 客户端 collect/upload + verify 脚本校验入库）。
-2. 服务端 T09/T10 完成后合并 + 跑公开侧/管理侧 e2e。
-3. T15/T20 后进入 M2（T16/T17 + T18）与 M5 测试矩阵。
-
-## 密钥
-- 仓库外：F:\sdu-ticket-system\.test-secrets\test-keys.json；仓库内仅公钥/指纹。服务端测试注入 env→外部文件→随机。
+## 环境/密钥
+- 测试密钥：F:\sdu-ticket-system\.test-secrets\test-keys.json（仓库外）；仓库内仅公钥指纹。
+- 两仓 worktree 仅保留 integration；main 未动；scanner 无 remote。
