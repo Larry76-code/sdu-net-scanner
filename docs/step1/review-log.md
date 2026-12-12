@@ -115,6 +115,16 @@
 | 待补（M5 文档） | architecture §10.2 增补 "uploads 不落 rejected 行" 的说明；§10.3 示例里 `866.7` 等小数改为整数（与 D38 一致） |
 | 门禁（agent 报） | net_tool+smoke/schema/diag 58 passed；广回归 84 passed/1 skipped；ruff/mypy(203 files) 通过；历史密钥扫描 0 命中 |
 
+## 3.6 T18 主 review 记录（impl-ui-2，M2 UI）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | `5c044ac`（18 文件 +3596/−186：结果页 9 分区、快速修复页、9-stage 进度+取消、知情同意、设置、手动定位；新增 48 个 Vitest） |
+| 门禁（主 agent 复跑） | `npm ci/build` ✅ / `npm test` **48 passed** ✅ / `tsc` ✅ / `eslint` ✅ / `prettier` ✅ |
+| review 要点 | 全部按 §2A 契约实现；WiFi 排序/高亮/降级文案、traceroute `*` 行、perf 统计、测速 unreachable、修复 6 状态+restored 回滚提示、9 stage + cancel、隐私同意前不采集——均有测试覆盖 |
+| 遗留（T20 对齐，已通知 impl-core） | ①skip 选项需 Rust 支持 `option_id="skip"`；②校区目录建议用配置 campuses；③collect_full 首事件必须 precheck；④命令参数需 `rename_all="snake_case"`（阻塞项） |
+| 结论 | **放行**，已合并 `ef0ec23` |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

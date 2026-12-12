@@ -167,8 +167,11 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T08 | ✅ 已完成 | impl-server | 16 | 2e3f4d8 | 上传/analyzer/绑定/幂等/2MB 413/D42 按 source 分派；58 net-tool tests | 主 review 通过（1 项偏差接受） |
 | T09/T10 | 🟡 进行中 | impl-server | — | — | M4（公开侧/管理侧/网页兜底） | — |
 | T14 | ✅ 已完成 | impl-ui | 10 | 43f5b40（merge 3ec69da） | build/test 16 passed/tsc/eslint/prettier 全绿 | 主 review 通过 |
-| T11–T13 | 🟡 进行中 | impl-core | — | — | m1c 工作树进行中 | — |
-| T18 | 🟡 进行中 | impl-ui-2 | — | — | m2ui 工作树进行中 | — |
+| T11 | ✅ 已完成（待合并） | impl-core | 12 | 6adb6ad | config store/import/验签/深链白名单；跨语言实测通过 | 主 review 通过 |
+| T12 | ✅ 已完成（待合并） | impl-core | 10 | cca9022 | report/upload/version/log；2MB 裁剪/失败兜底导出 | 待合并门禁 |
+| T13 | ✅ 已完成（待合并） | impl-core | 12 | ba1d6e2 | 网卡/系统信息/自研 DNS/HTTPS/TCP 预检 | 待合并门禁 |
+| **T15** | 🟡 阻塞于 rename_all 修复 + m1_e2e | 主 | — | — | scripts/m1/ 已就绪 | — |
+| T18 | ✅ 已完成 | impl-ui-2 | 40 | 5c044ac（merge ef0ec23） | 48 Vitest passed/build/tsc/eslint/prettier 全绿；WiFi/链路/测速/修复/9 stage/知情同意 | 主 review 通过 |
 | T09–T10、T15–T26 | ⏳ 待开始 | 见任务卡 | — | — | — | — |
 
 > 阶段 1 文档已提交：`b9db9cf`（v1.2 + delta + D35–D43）；评审修正 `b8d343e`/`3626254`/`67d69a6`。
