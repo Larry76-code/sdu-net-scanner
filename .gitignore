@@ -35,3 +35,5 @@ evidence/step1/m1/client-data/
 evidence/step1/build/*.zip
 evidence/step1/build/stage-*/
 evidence/step1/build/webview2-fixed/
+evidence/step1/m2/e2e/client-data/
+evidence/step1/m2/e2e/client-data2/
