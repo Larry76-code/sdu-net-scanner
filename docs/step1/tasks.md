@@ -332,3 +332,8 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T28 | ✅ 已完成 | 集成分支 | 10 | （同上） | impl-e2e | commit ed25251/bf11376 → merge 8f5b27f；A22 PASS、A27/A23 缺陷发现并派修、A31 PARTIAL；64 断言/11 截图 |
 
 > 两任务 worktree 已创建；完成后主 agent review + 合并 + 重跑门禁 + 更新 acceptance-matrix/report。
+## 15. 第三轮补齐（2026-12-13 05:15 起）
+
+| ID | 目标 | 人时 | 写范围 | 负责人 | 验收 |
+|---|---|---|---|---|---|
+| T29 | 11 类测试第 9 类升级（客户端 proptest 契约属性：canonical/信封/深链/报告）+ PARTIAL 项的组件测试证据留档 + A31 注册失败仿真（时间盒，可选） | 8 | `src-tauri/tests/**`、test 块、`scripts/acceptance/**`、`evidence/step1/acceptance/**`、protocol.rs（debug 钩子） | impl-test2（worktree `.wt/scanner/t29`） | proptest 稳定通过、component-evidence.txt 生成、门禁全绿；A31 仿真成功则更新矩阵，否则保留 PARTIAL 并说明 |
