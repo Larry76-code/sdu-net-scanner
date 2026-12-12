@@ -1,20 +1,21 @@
-# sdu-net-scanner 架构设计（Step 0）
+# sdu-net-scanner 架构设计（Step 0 设计 + Step 1 精调）
 
 | 项目 | 内容 |
 |---|---|
-| 阶段 | Step 0：确定辅助工具技术栈与技术架构，完成架构设计 |
-| 文档版本 | v1.1（2026-12-13：通用安装包 + 签名配置导入；取消按工单打包） |
-| 上一版本 | v1.0（2026-12-10：按工单打包注入方案） |
-| 仓库 | `F:\SDU-Ticket-System\sdu-net-scanner`（独立 git 仓库，功能分支 `fix/security_bug_fix`；`main` 不承载任何提交） |
-| 服务端仓库 | `F:\SDU-Ticket-System\sdu-ticket-system`（分支 `fix/security_bug_fix`，本阶段只做设计、不改代码） |
-| 关联文档 | service_logic.md（业务逻辑与业务逻辑图） |
-| 本阶段产出 | `architecture.md`、`service_logic.md`，以及本文档内的**服务端接口契约草案**与**数据模型草案**（不改任何代码） |
-| 状态 | 需求已通过 6 轮问答澄清（第 5/6 轮改为通用包 + 签名配置导入）；关键技术在 Windows 开发机上实测验证（见 §13.5） |
+| 阶段 | Step 0：技术栈与技术架构设计（已完成）；Step 1：架构精调 + 服务端/Windows/Android 工程实现（进行中） |
+| 文档版本 | v1.2（2026-12-13：Step 1 架构精调；**D35 macOS 整体移出 Step 1**；新增 D36–D43） |
+| 上一版本 | v1.1（2026-12-13：通用安装包 + 签名配置导入；取消按工单打包） |
+| 仓库 | `F:\SDU-Ticket-System\sdu-net-scanner`：Step 0 基线 `main @ 6dccef8`（tag `step1-base`）；Step 1 集成分支 `feat/net-tool-scanner`（worktree `F:\sdu-ticket-system\.wt\scanner\integration`）；任务分支 `feat/net-tool-scanner/<task-id>`；**不 push** |
+| 服务端仓库 | `F:\SDU-Ticket-System\sdu-ticket-system`：Step 1 集成分支 `feat/net-tool-service`，基于最新 `origin/main @ c201ee7`（已含全部安全修复提交）；任务分支 `feat/net-tool-service/<task-id>`；`main` 只读、**不 push** |
+| 关联文档 | service_logic.md（业务逻辑与业务逻辑图）、docs/step1/architecture-delta.md（精调项与原因） |
+| 本阶段产出 | Step 0：`architecture.md`、`service_logic.md`、接口契约与数据模型草案；Step 1：服务端 + Windows + Android 实现、测试与验收（见 §16、docs/step1/） |
+| 状态 | 需求经 6 轮问答澄清（D01–D34）+ Step 1 新增 D35–D43；关键技术在 Windows 开发机实测（§13.5）；**macOS deferred to Step 2** |
 
 ---
 
 ## 0. 摘要（TL;DR）
 
+- **Step 1 范围（D35，2026-12-13 变更）**：只实现 **服务端（sdu-ticket-system）+ Windows 客户端 + Android 客户端**；**macOS 整个端 deferred to Step 2**——本阶段不实现、不构建、不验收 macOS，仅保留 `platform` trait / 目录边界 / 能力矩阵，Step 2 在 macOS VM 就绪后直接插入实现。Step 1 完成定义、平台基线与 deferred 保留点见 §16。
 - **产品形态**：面向报修学生的桌面/移动端**向导式**工具（只保留学生向导，不做值班员高级面板），中文界面、离线可用、无 CDN 依赖；**未导入工单配置也可独立诊断**（不能自动上报，导出 JSON 后网页登录手动填写工单号上传）。
 - **技术栈**：**Tauri 2.x（Rust 后端 + WebView 前端，一套 UI 跑 Windows / macOS / Android）**。前端 TypeScript + 原生 HTML/CSS（复用工单系统设计语言），后端 Rust 负责全部采集、探测与修复。
 - **关键约束**：**不调用任何系统命令**（tracert 自研；ping、网卡、WiFi、系统信息、DNS、代理全部走平台 API）。Windows 逐跳探测已用 `IcmpSendEcho2 + IP_OPTION_INFORMATION.Ttl` 实测（无提权，与系统 tracert 一致）。
@@ -123,6 +124,15 @@
 | **D32** | **Android 剪贴板（第 5 轮）** | 打开工具后**自动读取剪贴板并弹确认框**，用户点「导入」才生效 |
 | **D33** | **版本/日志地址（第 6 轮）** | 版本检查与日志上报走**内置公开默认地址**（可由版本检查响应更新并持久化）；**配置中的服务端地址只用于报告上报**，不参与更新/日志 |
 | **D34** | **移除事项（第 5 轮）** | 移除每工单 APK 重签、exe 尾段注入、macOS Resources 注入、每工单下载缓存；服务端不再需要 JDK/apksigner；Android APK 在构建时签名一次 |
+| **D35** | **Step 1 范围（2026-12-13）** | **macOS 整个端移出 Step 1**：Step 1 = 服务端 + Windows + Android；macOS 不实现/不构建/不验收，deferred to Step 2（Mac VM 预计 1 周内就绪，但不阻塞 Step 1）；Step 1 报告中不得把 macOS 标记为完成 |
+| **D36** | **Android 平台基线（Step 1 精调）** | compileSdk/targetSdk **37**（Tauri 2.13 模板与已装 SDK 一致）；minSdk 26；构建 ABI = **arm64-v8a（发布）+ x86_64（AVD 验收）**，armv7 不做 |
+| **D37** | **迁移与报告上限分流（Step 1 精调）** | 迁移脚本编号以仓库实际 Alembic 链为准（`0014_net_tool` 仅为草案名，被占用则顺延）；**2MB 上限只对 probe 路径（API-07/API-10）生效**，网页快检 web-report 保持 64KB |
+| **D38** | **配置规范化（Step 1 精调）** | canonical JSON = `json.dumps(payload, sort_keys=True, separators=(",",":"), ensure_ascii=False)` 的 UTF-8 字节；嵌套对象同样排序；**payload 禁止浮点数**（只用整数），避免 Python/Rust 序列化差异；Python 签发 ↔ Rust 验签用固定测试向量验证 |
+| **D39** | **HMAC 令牌格式（Step 1 精调）** | `v1.<base64url(payload_json)>.<hex(hmac_sha256(NET_TOOL_TOKEN_KEY, "v1."+b64url+":"+ticket_id))>`；payload=`{"tid","jti","kid","exp"}`；服务端校验签名/工单匹配/时效，并借助 `net_tool_uploads` 按 jti 与工单计数限次 |
+| **D40** | **默认服务地址注入（Step 1 精调）** | 内置默认地址由构建期 env `NET_TOOL_DEFAULT_BASE_URL` 注入；正式域名未提供，Step 1 用可配置占位；仅测试/调试 profile 允许 `http://127.0.0.1:<port>`，发布包强制 https |
+| **D41** | **Win10 变体验证边界（Step 1 精调）** | 两个 Windows 变体都构建；Win11 实机冒烟两者；**本机无 Win10 环境 → Win10 真机/VM 验证标"未验证"并写后续计划**，不伪造 |
+| **D42** | **probe 报告分析器（Step 1 精调）** | 新增 `net_tool_analyzer`，复用 `ticket/services/diag_analyzer.py` 的判定规则与 issue 结构，使值班员面板对 probe 报告与网页快检报告展示一致 |
+| **D43** | **API-12 范围（Step 1 精调）** | 只做**只读**报告列表/筛选（系统管理员 + 本校区工作人员），不做编辑；其余管理动作归 API-11 |
 ## 3. 平台与兼容性
 
 ### 3.1 支持矩阵
@@ -130,10 +140,10 @@
 | 平台 | 最低版本 | 架构 | 分发格式 | 签名状态 | WebView |
 |---|---|---|---|---|---|
 | Windows | Windows 10 1809 / Windows 11 | x64 | **通用**免安装 zip（exe + 可选 WebView2 固定版；公开下载页按 Win10/Win11 分变体） | 未签名（接受 SmartScreen） | Win11：系统 WebView2；Win10：内置固定版 WebView2 |
-| macOS | macOS 12 Monterey | Universal（x86_64 + arm64） | **通用** zip（`.app` + ad-hoc 签名 + entitlements） | 未公证；接受 Gatekeeper 拦截 | 系统 WKWebView |
-| Android | Android 8.0（API 26），target API 35 | arm64-v8a（主）、armeabi-v7a（可选） | **通用** APK（构建时固定 keystore 签名一次；服务端不签名） | 自签名（侧载） | Android System WebView |
+| macOS | ~~macOS 12 Monterey~~ | — | **deferred to Step 2（D35）**：Step 1 不实现/不构建/不验收；仅保留实现边界 | — | WKWebView（Step 2） |
+| Android | Android 8.0（API 26），**compileSdk/targetSdk 37**（D36） | **arm64-v8a（发布）+ x86_64（AVD 验收）**；armv7 不做（D36） | **通用** APK（构建时固定 keystore 签名一次；服务端不签名） | 自签名（侧载） | Android System WebView |
 
-> v1.1 起三端均为**通用包**，不含任何工单信息；工单配置通过**自定义协议/剪贴板**导入（§8）。公开下载页：`/net-tool`（无需登录）；配置获取需登录工单页。
+> Windows/Android 为**通用包**，不含任何工单信息；工单配置通过**自定义协议/剪贴板**导入（§8）。公开下载页：`/net-tool`（无需登录）；配置获取需登录工单页。**macOS 为 deferred（D35）**，Step 1 下载页只登记 Windows/Android 变体，macOS 变体在 Step 2 构建后登记。
 
 ### 3.2 采集能力矩阵
 
@@ -163,6 +173,8 @@
 - **提权**：修复时用 `ShellExecuteEx(runas)` 拉起同一 exe 的隐藏「助手模式」，助手执行修改并回报；失败回滚。
 
 ### 3.4 macOS 细节
+
+> **Step 1 状态：deferred to Step 2（D35）**。本节保留长期架构设计；Step 1 **不实现、不构建、不验收** macOS。客户端 `platform` trait 保留 `macos` 分支（Step 1 返回 `Unsupported { reason: "deferred_to_step2" }`），目录/能力矩阵/entitlements 设计预留，Step 2 按 §16.4 接管。
 
 - **签名与 Gatekeeper**：无 Apple Developer ID，采用 ad-hoc 签名（`codesign --force --sign - --entitlements`）携带 entitlements；未公证，用户首次打开需右键→打开，或按说明执行 `xattr -dr com.apple.quarantine`。
 - **entitlements**：`com.apple.developer.networking.wifi-info`、`com.apple.security.personal-information.location`、`com.apple.security.network.client`；Info.plist 增加 `NSLocationWhenInUseUsageDescription` 等说明。
@@ -590,6 +602,8 @@ flowchart LR
 | DNS 自动修复 | ✅（提权） | ✅（提权） | ❌（引导） |
 | ARP 攻击检查 | 已取消 | 已取消 | 已取消 |
 
+> Step 1 只实现 **Windows + Android** 两列；macOS 列 deferred to Step 2（D35），相关修复能力在 Step 2 实现与验收。
+
 ### 7.6 提权助手设计
 
 - 同一二进制隐藏模式 `--privileged-helper --op=<json>`，不加载 UI、不联网；stdout 返回 JSON。
@@ -635,7 +649,7 @@ flowchart LR
 |---|---|---|---|
 | Windows 11 | `win11` | `sdu-net-scanner-win11-x64.zip` | 系统 WebView2；体积小 |
 | Windows 10 | `win10` | `sdu-net-scanner-win10-x64.zip` | 内置固定版 WebView2（约 +120MB） |
-| macOS | `universal` | `sdu-net-scanner-macos-universal.zip` | 通用二进制（x86_64+arm64），ad-hoc 签名 + entitlements |
+| macOS | `universal` | ~~`sdu-net-scanner-macos-universal.zip`~~ | **deferred to Step 2（D35）**：Step 1 不构建、不登记 |
 | Android | `arm64` / `universal` | `sdu-net-scanner-android-arm64.apk`（可选 universal） | 构建时固定 keystore 签名一次；侧载 |
 
 - 分发：**公开下载页 `/net-tool`**（无需登录），按浏览器 UA/UA-CH 推荐变体，同时列出全部变体；页面展示 SHA-256 与版本。
@@ -674,6 +688,7 @@ flowchart LR
 ```
 
 - **签名算法**：Ed25519；对 payload 的**规范化 JSON**（键排序、无空白、UTF-8）签名；信封携带 `kid`。
+- **规范化精确定义（D38，Step 1）**：`canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")`；顶层与所有嵌套对象按键的 Unicode 码点序排序；无任何多余空白；非 ASCII 字符原样输出 UTF-8（不转义）；**payload 内禁止浮点数**（金额/比例/毫秒一律整数），避免跨语言浮点序列化差异导致验签失败。签名/验签双方必须共用同一实现说明与固定测试向量。
 - **公钥**：客户端构建时内置 `kid → 公钥` 映射（支持保留 2 个历史 key，便于轮换）；服务端私钥只放环境变量/受保护文件（`NET_TOOL_CONFIG_SIGNING_KEY`，0600），不入库、不进日志。
 - **有效期**：配置 `exp` 默认 7 天（可配）；导入码 10-30 分钟且单次使用；过期后回到工单页重新复制。
 - **内容最小化**：配置只含工单标识/令牌/上报地址/参数；**不含**用户姓名、学号、位置等个人信息。
@@ -718,6 +733,7 @@ flowchart LR
   - `POST /api/net-tool/log` 日志上报。
 - 版本检查响应可包含 `default_base_url`（新的默认服务地址）：客户端校验为 HTTPS 后持久化，下次版本/日志走新地址（用于域名迁移/灾备）；**配置中的 `server` 不参与版本检查与日志**。
 - 日志：无配置也可上报（无需令牌或可选令牌）；仅含工具版本/平台/阶段/错误码/摘要（≤2KB），不含 PII；用户可在设置关闭。
+- **构建期注入（D40，Step 1）**：内置默认服务地址由构建期环境变量 `NET_TOOL_DEFAULT_BASE_URL` 注入（发布构建必须为 https；未注入时构建脚本报错）。正式域名尚未提供，Step 1 使用可配置占位并在测试中指向本地服务端；仅 `debug/test` profile 允许 `http://127.0.0.1:<port>`，避免测试环境被迫引入 TLS。
 
 ### 8.8 与 v1.0 方案的差异（移除清单）
 
@@ -803,6 +819,7 @@ flowchart LR
 ```
 - 错误码：`400 invalid_token|invalid_payload|too_large|unsupported_schema`、`403 token_ticket_mismatch`、`404 ticket_not_found`、`409 ticket_closed|duplicate_report`、`429 rate_limited`、`413`。
 - 幂等：同 `jti` + 报告 `report_hash` 重复上传返回已有 `code`（200）。
+- **令牌格式与校验（D39，Step 1）**：`Authorization: Bearer v1.<base64url(payload_json)>.<hex(hmac_sha256(NET_TOOL_TOKEN_KEY, "v1."+b64url+":"+ticket_id))>`；`payload_json={"tid":<ticket_id>,"jti":"...","kid":"...","exp":"ISO8601"}`。服务端校验：格式 → HMAC → `tid` 与路径/工单一致 → 未过期 → `net_tool_uploads` 中该 jti / 该工单计数未超限。令牌与密钥不入日志；错误统一返回 `400 invalid_token`/`403 token_ticket_mismatch`。
 - 安全：严格 JSON schema 校验；字符串只存储不执行；不抓取报告内 URL（防 SSRF）。
 
 ### 9.6 API-08/09 版本检查与日志
@@ -871,7 +888,8 @@ flowchart LR
 | `tool_version`（新增，可空） | `VARCHAR(32)` | 客户端版本 |
 | `schema_version`（新增，可空） | `SMALLINT` | 报告 schema 版本 |
 
-> 迁移 `0014_net_tool.py`：给 `diagnostic_reports` 加两列 + 新增下表中的导入码/审计表；历史数据保持 NULL。**不再有「按工单打包缓存」相关表。**
+> **上限分流（D37）**：2MB 仅对 probe 路径（API-07 直传 / API-10 网页兜底）生效；现有网页快检 `POST /help/diag/web-report` 保持 64KB 不变；客户端裁剪规则不变（BR-16）。
+> **迁移编号（D37）**：迁移脚本编号以仓库实际 Alembic 链为准（`0014_net_tool` 仅为草案名，若 0014 已被占用则顺延，Step 1 实现前核对并记录）。迁移内容：给 `diagnostic_reports` 加 `tool_version`/`schema_version` 两列 + 新增下表中的导入码/审计表；历史数据保持 NULL。**不再有「按工单打包缓存」相关表。**
 
 ### 10.2 新增表
 
@@ -1075,7 +1093,7 @@ flowchart LR
 |---|---|---|---|
 | Windows 11 变体 | Windows 10/11 + Rust + Node + Tauri CLI + VS Build Tools | 系统 WebView2 | `sdu-net-scanner-win11-x64.zip` |
 | Windows 10 变体 | 同上 + WebView2 固定版运行时 | 内置固定版 WebView2 | `sdu-net-scanner-win10-x64.zip` |
-| macOS | macOS 12+（用户提供 macOS 虚拟机）+ Xcode CLI + Rust + Node | CoreWLAN/CoreLocation/SystemConfiguration | `sdu-net-scanner-macos-universal.zip` |
+| macOS | — | — | **deferred to Step 2（D35）**：Step 1 不构建 |
 | Android | Windows/macOS/Linux + Rust + Android NDK/SDK + Gradle + JDK17 | APK 构建时固定 keystore 签名 | `sdu-net-scanner-android-arm64.apk`（可选 universal） |
 
 > 服务端**不参与构建/签名/重打包**；只托管已构建产物与配置签发/上报接口。
@@ -1118,13 +1136,15 @@ flowchart LR
 | 平台验收 | 见 13.2 | Windows 实机 / macOS VM / Android VM |
 | 故障注入 | 断网、代理不可达、DNS 不可用、测速超时、上传失败、权限拒绝、**导入码过期/已用/签名被篡改/协议未注册** | 手工/脚本 |
 
+> **Step 1 测试范围（D35）**：只执行 **服务端 + Windows + Android** 用例；macOS 用例（构建/运行/协议/剪贴板/平台能力）统一标 **deferred to Step 2**，逐条列在 `docs/step1/test-plan.md` 与 `docs/step1/tasks.md` 的 deferred 小节，不执行、不计入 Step 1 通过率。
+
 ### 13.2 三平台验证矩阵（按用户提供的资源）
 
 | 平台 | 资源 | 能验 | 不能验 | 处理 |
 |---|---|---|---|---|
 | Windows 11 | 实体机（当前开发机，含 WiFi 网卡） | 全部采集/探测/修复/UI/协议注册/剪贴板/上传 | — | 主要验收平台 |
 | Windows 10 | 内置 WebView2 变体（另一台/VM） | WebView2 离线启动、协议注册、剪贴板、UI | VM 无 WiFi 时无法验扫描 | 至少验证可启动与网络探测 |
-| macOS 12+ | 用户提供 macOS 虚拟机 | UI/逻辑/网络探测/系统信息/定位（VM 可能无定位）/协议注册/剪贴板 | WiFi 扫描/BSSID（VM 无真实无线网卡） | WiFi 后续真机补验；验降级路径 |
+| macOS 12+ | — | — | — | **deferred to Step 2（D35）**：Step 1 不验证；A19 标记 deferred |
 | Android 8-15 | 用户提供 Android 虚拟机/模拟器 | UI/逻辑/网络探测/定位（模拟）/剪贴板/深链 | 真实 WiFi 扫描/BSSID/厂商 ROM 限制 | WiFi/CellInfo 后续真机补验 |
 
 ### 13.3 性能预算
@@ -1148,6 +1168,7 @@ flowchart LR
 - [x] tracert 自研方案已给出并附本机技术验证；
 - [x] v1.1 明确「通用安装包 + 签名配置导入 + 独立模式 + 服务端不签名」；
 - [x] 明确本阶段不改代码，服务端改动计划在 Step 1。
+- [x] （v1.2 / Step 1）**D35：macOS 整体 deferred to Step 2**；D36–D43 精调决策已记录（§16）；Step 1 的 11 类测试矩阵与 A01–A32 验收归属见 `docs/step1/test-plan.md`。
 
 ### 13.5 本阶段已验证的技术事实
 
@@ -1189,11 +1210,63 @@ flowchart LR
 
 | 步骤 | 内容 | 产出 |
 |---|---|---|
-| Step 1 | 服务端：迁移 `0014_net_tool`（导入码/审计/配置签发）；Ed25519 配置签名服务；公开下载页 + 通用包登记；工单页配置签发（导入码/离线配置）；导入接口；网页兜底上传；报告在工单详情展示 | 可用的服务端配置签发/下载/上报能力 + 测试 |
-| Step 2 | 客户端骨架（Tauri）+ 配置导入（协议注册/剪贴板/验签/默认服务地址/独立模式）+ 自研探测引擎（ping/tracert/测速/DNS/网卡/WiFi/系统信息） | Windows 可运行版本 |
-| Step 3 | 快速修复（时钟/代理/DNS）+ 提权助手 + 上报/兜底/版本检查/日志 | Windows 完整流程 |
-| Step 4 | macOS/Android 适配与构建、协议注册、VM/真机验收、发布流程 | 三平台产物 |
-| Step 5 | 验收与文档（README/构建指南/用户说明） | 发布 |
+| Step 1（本阶段） | **服务端 + Windows 客户端 + Android 客户端**（D35）：服务端迁移/Ed25519 签发/HMAC/导入码/上传/分析器/网页（下载页/工单卡片/兜底上传/管理）；客户端 Tauri 骨架 + 配置导入（协议/剪贴板/验签/默认地址/独立模式）+ 自研探测引擎（ping/tracert/测速/DNS/网卡/WiFi/系统信息）+ 快速修复（时钟/代理/DNS + 提权助手）+ 上报/兜底/版本检查/日志 + Windows 与 Android 打包 + 11 类测试与 A01–A32 验收 | 可交付的 服务端 + Windows + Android（见 docs/step1/report.md） |
+| Step 2 | **macOS 端**（用户 Mac VM 就绪后）：平台适配（CoreWLAN/CoreLocation/SystemConfiguration）、entitlements、协议注册、ad-hoc 签名与构建、VM/真机验收、A19 | macOS 可交付版本 |
+| Step 3 | 上线/运维：正式域名与生产密钥（Ed25519/HMAC）注入、产物登记与灰度、监控、用户/管理员文档、发布与回滚演练 | 生产发布 |
+
+## 16. Step 1 实施范围与精调决策（v1.2 新增）
+
+### 16.1 范围与完成定义（D35）
+
+| 项 | 内容 |
+|---|---|
+| Step 1 范围 | **服务端 `sdu-ticket-system`**（API-01~12、迁移、`net_tool_analyzer`、公开下载页/工单卡片/网页兜底/管理页）+ **Windows 客户端** + **Android 客户端** |
+| 移出范围 | **macOS 整个端**（实现/构建/验收/产物/测试用例）→ **deferred to Step 2** |
+| 完成定义 | 服务端 + Windows + Android 实现并验收通过：A01–A18、A20–A32、API-01~12、11 类测试、安全/隐私/可用性；`docs/step1/report.md` **必须明确标注 macOS 未完成/已移出**；`docs/step1/tasks.md` 含 "Deferred to Step 2 (macOS)" 小节（任务/依赖/估算/验收条件）；**不得把 macOS 标记为完成** |
+| 交付物 | `docs/step1/{architecture-delta,tasks,test-plan,review-log,report}.md`；`evidence/step1/`（env-check、测试日志、报告、截图、构建元数据、产物 SHA-256） |
+| 约束 | 纯本地执行、**不 push**、不使用云端/远程 CI；`main` 只读；**不调用系统命令**；不提交密钥；不伪造测试结果；工期 ≤1 个月（4 周） |
+
+### 16.2 精调决策汇总（D36–D43）
+
+| 编号 | 主题 | 结论 | 影响 |
+|---|---|---|---|
+| D36 | Android 平台基线 | compile/targetSdk **37**、minSdk 26、ABI **arm64-v8a + x86_64**（AVD 验收），armv7 不做 | §3.1、§12.1、构建脚本、test-plan |
+| D37 | 迁移编号 + 2MB 分流 | 迁移编号以仓库实际 Alembic 链为准；**2MB 只对 probe 路径（API-07/10）**，web-report 保持 64KB | §10.1、§9.5、§9.7、服务端迁移与测试 |
+| D38 | 配置规范化 | `json.dumps(sort_keys=True, separators=(",",":"), ensure_ascii=False)` UTF-8；嵌套排序；**禁止 float** | §8.3、§11.2、签名/验签测试向量 |
+| D39 | HMAC 令牌格式 | `v1.<b64url(payload)>.<hex hmac>`，payload=tid/jti/kid/exp；次数上限由 `net_tool_uploads` 计数 | §9.5、§11.2、服务端鉴权 |
+| D40 | 默认服务地址 | 构建期 `NET_TOOL_DEFAULT_BASE_URL` 注入；仅 debug/test profile 允许 loopback http；发布强制 https | §8.7、构建/测试 |
+| D41 | Win10 变体边界 | 两变体都构建；Win11 实机冒烟两者；Win10 实机验证如实标"未验证" | §12.1、test-plan、report 风险 |
+| D42 | probe 分析器 | 新增 `net_tool_analyzer`，复用 `diag_analyzer` 规则/issue 结构 | §9.5、§10、值班员面板 |
+| D43 | API-12 范围 | 只读报告列表/筛选（管理员 + 本校区工作人员） | §9.8、服务端任务 |
+
+### 16.3 Step 1 平台基线（冻结，禁止升级/降级）
+
+| 项 | 值 |
+|---|---|
+| Windows | Windows 11 x64（主验收）；Win10 变体仅构建 + Win11 冒烟（D41） |
+| Android | minSdk 26 / compileSdk=targetSdk **37** / NDK **29.0.13846066** / Gradle **9.9.2** / JAVA_HOME=JBR 25.0.4.1；ABI arm64-v8a + x86_64 |
+| Rust / Tauri | rustc/cargo **1.100.1**（x86_64-pc-windows-msvc）、Tauri CLI **2.13.0**、Node **26.13.1** |
+| 服务端 | Python **3.13.12** venv、Flask 3、SQLAlchemy、SQLite WAL；pytest **9.2.0**、hypothesis、ruff/mypy/bandit；toxiproxy **2.12.0** |
+| 测试密钥 | Ed25519 测试密钥对（私钥仅本地 env/受保护文件、不入库；公钥内置客户端构建）、HMAC 测试密钥；生产密钥在 Step 3 注入 |
+| 默认服务地址 | 构建期 `NET_TOOL_DEFAULT_BASE_URL`（D40）；正式域名待提供 |
+| WebView2/驱动 | WebView2/Edge 159.0.4402.55、msedgedriver 159.0.4402.55（tauri-driver E2E 用） |
+
+### 16.4 Deferred to Step 2：macOS 保留点
+
+| 保留点 | Step 1 处理 | Step 2 接管 |
+|---|---|---|
+| 平台 trait / 模块边界 | `platform` trait 保留 `macos` 分支，返回 `Unsupported { reason: "deferred_to_step2" }`；不写 macOS 专用实现 | CoreWLAN/CoreLocation/SystemConfiguration 适配 |
+| 构建与产物 | 不产出 macOS 目标；下载页只登记 Windows/Android 变体 | universal 构建 + ad-hoc 签名 + entitlements |
+| 接口契约 | 客户端/服务端接口平台无关，无 macOS 专用字段（Android 的 CellInfo 等平台字段可选） | 直接复用 |
+| 测试与验收 | A19 及所有 macOS 用例标 **deferred**，不执行、不计入通过率 | 在 macOS VM 执行 A19 + 平台用例 |
+| 文档 | 本文档保留 macOS 设计章节并标 deferred；report.md 明示未完成 | Step 2 报告 |
+
+### 16.5 Step 1 测试与验收归属
+
+- 11 类测试矩阵、工具、命令、证据路径、覆盖与状态 → `docs/step1/test-plan.md`（macOS 用例标 deferred）。
+- 任务队列、人时估算、依赖/并行组、写范围、验收标准、commit → `docs/step1/tasks.md`（末尾含 "Deferred to Step 2 (macOS)"）。
+- 主 review 记录与评审子 agent 结论 → `docs/step1/review-log.md`。
+- 最终结论、证据清单、复跑命令、风险、Step 2 计划 → `docs/step1/report.md`。
 
 ## 附录 A：问答结论摘要（6 轮）
 
@@ -1223,3 +1296,4 @@ flowchart LR
 |---|---|---|
 | 2026-12-10 | v1.0 | Step 0 初版：完成 4 轮问答澄清、技术选型（Tauri 2）、架构/接口契约/数据模型/安全/测试设计；追加 tracert 自研约束并完成 Windows 技术验证 |
 | 2026-12-13 | v1.1 | 下发方案变更：取消按工单打包/注入/APK 重签/每工单缓存，改为**通用安装包 + Ed25519 签名配置导入**（一次性导入码 + 离线自包含配置；协议优先、剪贴板兜底）；新增**公开下载页**与**无配置独立模式**；版本检查/日志走内置默认服务地址；服务端不再签名；新增导入码/配置签发审计数据模型与接口契约。 |
+| 2026-12-13 | **v1.2（Step 1 精调）** | 新增 **D35 macOS 整体移出 Step 1（deferred to Step 2）**；新增 D36 Android 平台基线（API 37、arm64+x86_64）、D37 迁移编号与 2MB/64KB 分流、D38 配置规范化精确化（禁 float）、D39 HMAC 令牌格式、D40 默认地址构建期注入、D41 Win10 变体验证边界、D42 probe 报告分析器、D43 API-12 只读范围；§3.1/§3.4/§7.5/§8.2/§12.1/§13.2 标注 macOS deferred；§15 路线图重排为 Step 1=server+Win+Android / Step 2=macOS / Step 3=上线；新增 §16 Step 1 实施范围与精调决策。 |
