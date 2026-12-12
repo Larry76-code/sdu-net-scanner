@@ -159,6 +159,34 @@
 | 文档 | §10.3 示例含浮点（与 D38 冲突）、字段名 x64/link_speed_mbps、结果页/上传等验收口径 | ✅ §10.3 已改整数（0706277）；其余 M5 文档定稿统一 |
 | 建议级 | store ACL/ReplaceFile、DNS 源端口、时区 IANA、单实例 argv 脱敏、raw code 过宽、导出文件名、CSP 生产化、unsupported 禁用开始 | ⏳ 接受，M5 前处理；逐条记入 tasks.md §12 待办 |
 
+## 3.9 rev-server 评审（服务端 M1，快照 270b152）
+
+| 项 | 结论 |
+|---|---|
+| 结论 | **有条件放行**：迁移/签名/HMAC/导入码原子消费/2MB 分流/幂等/鉴权与 CSRF 豁免整体扎实；必须修 2 项 + 一般 8 项 |
+| 通过项（实测） | 0014 与模型一致 + downgrade/upgrade 数据保留；canonical 与向量语义一致；信封/长度/kid 正确；payload 无 PII；密钥不入库/日志；令牌 compare_digest + exp±60s；导入码 50bit/单次原子消费（并发实测）/终态不消耗；API-07 2MB 精确边界/无 CL 流式 413/幂等/限次/无 SSRF；CSRF 豁免恰好 06/07/09 |
+
+### 3.9.1 严重问题与处置
+
+| # | 问题 | 处置 |
+|---|---|---|
+| S1 | 5 个 net_tool 测试文件无 pytestmark → PR CI 全 deselect（39 用例不跑） | ✅ 已派 impl-server 加 marker 并用 CI 选择命令验证 |
+| S2 | API-06 未鉴权无请求体上限（8MB 可解析，100MB 全局上限） | ✅ 已派：解析前 Content-Length 校验 + API-06 上限 4KB + 413 |
+
+### 3.9.2 一般问题处置
+
+| 问题 | 处置 |
+|---|---|
+| 仅缺 TOKEN_KEY 时 500（应 503） | ✅ 派修（signing_unavailable 同时查两 key / except TokenUnavailable） |
+| base_url 用 Host 头回退且不强制 https | ✅ 派修（必须显式配置 + https，缺失 503；Host 注入测试） |
+| analyzer 对 bad/offline 仍输出“链路通畅” | ✅ 派修（probe 规则 + 测试） |
+| 深嵌套 JSON → RecursionError 500 | ✅ 派修（深度/长度限制 + 400） |
+| 导入码 TTL 上限 60→30 | ✅ 派修 |
+| API-04/05 限流键合并 | ✅ 派修（分键） |
+| 详情页对全部 probe 报告重复 analyze（CPU 无界） | ✅ 派修（持久化 analysis 或只分析最近 3 条） |
+| 补并发/413/CSRF/D44 等关键测试 | ✅ 已列入 fix 批次 |
+| uploads 只落 ok 行、单 key、error 长度、缺复合索引 | ⏳ 接受为文档化偏差（M5 前可选补齐） |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
