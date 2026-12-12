@@ -160,10 +160,14 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T03 | ✅ 已完成 | 主 | 1 | f015c9b | evidence/step1/keys-fingerprint.txt（仅公钥/指纹；私钥在仓库外 .test-secrets） | — |
 | T04 | ✅ 已完成 | 主 | 2 | f015c9b | contract/vectors/*（canonical-json/config-envelope/token-format）+ docs/step1/contract.md | 主 review 通过 |
 | T27 | ⏳ 待开始 | 主（本轮由 impl-server 执行） | — | — | — | — |
-| T27 | 🟡 待合并（密钥修复中） | 主/impl-server | — | e2eea46 | 主 review：有条件放行（硬编码测试密钥待修） | — |
-| T05 | 🟡 待合并（随 T27） | impl-server | 10 | 352ba9d | test_schema/test_smoke 13 passed；ruff/mypy 通过 | 主 review 通过（待 T27 修复合并） |
+| T27 | ✅ 已完成（待随 M1 合并） | 主/impl-server | — | a0749a1（历史已清理硬编码密钥） | 蓝图/卡片/导航/CSRFError/测试密钥注入（env→外部文件→随机） | 主 review 通过 |
+| T05 | ✅ 已完成（待随 M1 合并） | impl-server | 10 | 9b99504 | 0014 迁移 + 7 模型；test_schema 4 passed；git log -S 确认无硬编码密钥 | 主 review 通过 |
+| T06 | ✅ 已完成（待随 M1 合并） | impl-server | 8 | fc564ca | 签名/canonical JSON/契约向量（39 net-tool tests passed） | 待合并门禁 |
+| T07 | ✅ 已完成（待随 M1 合并） | impl-server | 14 | 1796019 | 导入码/HMAC 令牌/API-04/05/06 | 待合并门禁 |
+| T08 | 🟡 进行中 | impl-server | — | — | 上传/analyzer/绑定 | — |
 | T14 | ✅ 已完成 | impl-ui | 10 | 43f5b40（merge 3ec69da） | build/test 16 passed/tsc/eslint/prettier 全绿 | 主 review 通过 |
-| T11–T13、T06–T08 | 🟡 进行中 | impl-core / impl-server | — | — | — | — |
+| T11–T13 | 🟡 进行中 | impl-core | — | — | m1c 工作树进行中 | — |
+| T18 | 🟡 进行中 | impl-ui-2 | — | — | m2ui 工作树进行中 | — |
 | T09–T10、T15–T26 | ⏳ 待开始 | 见任务卡 | — | — | — | — |
 
 > 阶段 1 文档已提交：`b9db9cf`（v1.2 + delta + D35–D43）；评审修正 `b8d343e`/`3626254`/`67d69a6`。
@@ -198,6 +202,17 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | MS6 | macOS 产物登记与下载页变体 + 文档（放行说明：右键打开/xattr） | MS4 | 6h | `net_tool_releases` 登记、`/net-tool` 页面 | 下载页出现 macOS 变体且 SHA-256 正确；用户放行说明发布 |
 
 **Step 2 验收条件（整体）**：MS1–MS6 完成 + A19 通过 + 代码审查（含"不调用系统命令"复核）+ macOS 构建产物 SHA-256 + 在 macOS VM 的完整主流程（导入→采集→上传→工单详情可见）证据。**Step 1 报告中 macOS 一律表述为"未完成 / deferred"，不得出现在完成清单中。**
+
+## 9.1 M3 预验证（Android PoC，2026-12-13 提前完成）
+
+| 项 | 结果 |
+|---|---|
+| 构建链路 | `tauri android init` + `tauri android build --debug --target x86_64` **成功**；NDK 29.0.13846066、Gradle 9.9.2（wrapper 下载）、SDK 37、JBR 25 |
+| 产物 | `app-universal-debug.apk`（139,982,377 B，SHA-256 `5498A6EE...ED02`）；debug 仅链路验证，不作为交付 |
+| 运行时 | AVD `Medium_Phone_API_37.0`（Android 17 / x86_64）安装成功、`MainActivity` 可见、中文首屏截图 `evidence/step1/android/avd-launch.png`、logcat 无 panic |
+| 阻塞与修复 | ①Gradle 调 `npm.bat` 不存在 → PATH 前置 shim（`F:\sdu-ticket-system\.test-tools\shim\npm.bat`，环境 workaround 不改版本）；②APK 校验缺 runtime symbols → `lib.rs` run() 补 `#[cfg_attr(mobile, tauri::mobile_entry_point)]`（**M3 主线必须同步**，已通知 impl-core） |
+| 证据 | `evidence/step1/android-poc.md`、`evidence/step1/android/{apk-sha256.txt,avd-launch.png}` |
+| 结论 | **M3 技术风险大幅下降**；T21/T22 直接沿用该链路，T22 再补 arm64 release + 完整 A20 验收 |
 
 ## 10. T01 勘察结论与队列修订（2026-12-13）
 
