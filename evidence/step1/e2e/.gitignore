@@ -1,0 +1,8 @@
+# T20 UI E2E 本地运行产物（不入库：构建日志与隔离的 App 数据目录）
+build.log
+console.log
+*-console.log
+client-data/
+client-data-diagnosis/
+diagnosis-driver-*.log
+fake-redeem-*.log
