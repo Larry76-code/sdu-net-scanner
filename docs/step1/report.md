@@ -57,7 +57,7 @@
 | 8 | Lint | ✅ cargo fmt、eslint、prettier、ruff format 规则全绿 | 门禁日志 |
 | 9 | 模糊/属性 | ✅ cargo-fuzz 目标未单独跑（时间约束，见 §6）；**Hypothesis 25 例**（导入码/令牌/canonical/URL/报告 schema）、Rust proptest（AppInfo 往返、报告裁剪） | server-acceptance.md、Rust 测试 |
 | 10 | 混沌 | ✅ toxiproxy 5 例（上传延迟/连接重置/慢客户端/DB 写失败回滚/重试幂等）真实执行 | server-acceptance.md；主 agent 复跑 5 passed |
-| 11 | 验收 | A01–A18、A20–A32：PASS 17 / PARTIAL 13 / GAP 1；A19 DEFERRED | evidence/step1/acceptance-matrix.md |
+| 11 | 验收 | A01–A18、A20–A32：**PASS 22 / PARTIAL 9 / GAP 0 / DEFERRED 1**；T20 真实 App E2E（63 断言 0 失败） | evidence/step1/acceptance-matrix.md、evidence/step1/e2e/ |
 
 ## 5. 验收结果（A01–A32）
 

@@ -1,44 +1,43 @@
 {
   "tool": "tauri-driver UI E2E (T20)",
-  "started_at": "2026-12-13T05:00:27.9379604+08:00",
-  "finished_at": "2026-12-13T05:02:21.8517516+08:00",
-  "duration_seconds": 113.9,
-  "repo_root": "F:\\SDU-Ticket-System\\.wt\\scanner\\t20",
-  "app_exe": "F:\\SDU-Ticket-System\\.wt\\scanner\\t20\\src-tauri\\target\\debug\\sdu-net-scanner.exe",
-  "app_exe_sha256": "3F5E81CAC15E6F3E487D83D27FF4D5C671400D2F9BBA808D70B6FDD3ED116147",
+  "started_at": "2026-12-13T05:08:13.7228121+08:00",
+  "finished_at": "2026-12-13T05:09:21.7698357+08:00",
+  "duration_seconds": 68.0,
+  "repo_root": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration",
+  "app_exe": "F:\\sdu-ticket-system\\.wt\\scanner\\integration\\src-tauri\\target\\debug\\sdu-net-scanner.exe",
+  "app_exe_sha256": "95CCB6814805252C4E790C4312BD06B8D51C39419BD3BA6D19DFB8F99457F36C",
   "tauri_driver": "C:\\Users\\larry\\.cargo\\bin\\tauri-driver.exe",
   "native_driver": "F:\\tools\\webdriver\\msedgedriver.exe",
   "native_driver_version": "Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)",
   "webview2_version": "159.0.4402.55",
-  "data_dir": "F:\\SDU-Ticket-System\\.wt\\scanner\\t20\\evidence\\step1\\e2e\\client-data",
+  "data_dir": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\client-data",
   "screenshots": [
     "01-first-screen.png",
     "02-standalone.png",
     "02b-standalone-result.png",
     "02c-standalone-export.png",
     "04-settings.png",
-    "03a-clipboard-no-feedback.png",
     "03-clipboard-invalid.png",
     "03c-clipboard-manual-paste.png",
     "05-deeplink.png",
     "05b-deeplink-imported.png"
   ],
-  "exported_report": "F:\\SDU-Ticket-System\\.wt\\scanner\\t20\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261213-050131.json",
-  "exported_report_bytes": 827,
-  "exported_report_adapters": 0,
-  "exported_report_wifi_present": false,
-  "exported_report_precheck_status": "not_collected",
-  "clipboard_mode": "unknown",
+  "exported_report": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261213-050917.json",
+  "exported_report_bytes": 11157,
+  "exported_report_adapters": 7,
+  "exported_report_wifi_present": true,
+  "exported_report_precheck_status": "internet_ok",
+  "clipboard_mode": "ideal",
   "verdicts": {
-    "A27": "PARTIAL",
-    "A23": "PARTIAL",
+    "A27": "PASS",
+    "A23": "PASS",
     "A22": "PASS",
     "A31": "PARTIAL"
   },
   "verdict_reasons": {
     "A22": "真实 HKCU 协议注册 + ShellExecute 深链唤起 + 单实例转发 + 导入确认框 + 确认导入全链路实测；兑换服务为本地替身（scripts/e2e/fake-redeem-server.mjs 返回契约测试信封 kid=test-2026-12），未接真实服务端 API-06。",
-    "A23": "剪贴板导入按钮实测（A23-01…A23-06）：真实点击后 25s 无任何 UI 反馈；根因探测显示 WebView2 中 navigator.clipboard.readText() 的 clipboard-read 权限状态为 prompt（无人处理），有焦点时挂起、失焦时 NotAllowedError；仅 JS click 复核（文档失焦）会落到「无法读取剪贴板，请手动粘贴」降级提示。「解析配置」手动粘贴路径正常拒绝非法内容（A23-04 PASS）。属真实 UI 缺陷（前端用 navigator.clipboard 而非 Tauri clipboard-manager 插件；capability 已含 clipboard-manager:allow-read-text），建议前端修复后用本脚本复跑。",
-    "A27": "无配置独立模式 → 勾选同意 → 采集（全量，约 60s）→ 结果页 → 导出 JSON 并校验报告文件真实落盘。本次发现导出报告内容为空壳（network.adapters 空、wifi=null、precheck.status=not_collected，827B）：report_export 只用 state.collect_snapshot()（最小采集缓存），未使用 state.full_snapshot()（全量采集缓存），而 report_build_and_upload 已用 full_snapshot → 独立模式导出的报告不含采集数据（影响网页兜底上传）；属 src-tauri/src/ipc.rs report_export 产品缺陷，建议修复后复跑本脚本。",
+    "A23": "剪贴板导入实测（T27 已改用 @tauri-apps/plugin-clipboard-manager）：真实系统剪贴板写入非法配置 → 点击「从剪贴板导入」→ 读取成功并拒绝非法内容（A23-01/02/03 PASS）；手动粘贴「解析配置」对照路径同样拒绝非法（A23-04 PASS）。真实配置→导入确认→保存的可视路径由 A22 深链路径等价覆盖（同一导入确认组件），系统剪贴板成功读取真实配置的实机路径仍建议人工复核。",
+    "A27": "无配置独立模式 → 勾选同意 → 采集（全量）→ 结果页 → 导出 JSON 并校验文件真实落盘且含真实分区。此前发现导出空壳（827B，adapters=0/wifi=null）已修复：report_export 抽出可测核心并优先 full 快照（report::build_from_full），无 full 时回退 minimal（回归单测锁定）；本次复跑导出报告含 network.adapters 与 precheck 采集数据，A27 PASS。",
     "A31": "协议失败降级文案（PROTOCOL_NOT_REGISTERED，提示改用剪贴板导入）已在首屏/设置页断言；真实 HKCU 写失败分支未模拟（需破坏注册表权限，风险高），保留人工验证项。"
   },
   "assertions": [
@@ -46,7 +45,7 @@
       "id": "PRE-01",
       "desc": "debug 应用 exe 存在",
       "ok": true,
-      "detail": "F:\\SDU-Ticket-System\\.wt\\scanner\\t20\\src-tauri\\target\\debug\\sdu-net-scanner.exe sha256=3F5E81CAC15E6F3E487D83D27FF4D5C671400D2F9BBA808D70B6FDD3ED116147",
+      "detail": "F:\\sdu-ticket-system\\.wt\\scanner\\integration\\src-tauri\\target\\debug\\sdu-net-scanner.exe sha256=95CCB6814805252C4E790C4312BD06B8D51C39419BD3BA6D19DFB8F99457F36C",
       "mandatory": true
     },
     {
@@ -88,7 +87,7 @@
       "id": "WD-02",
       "desc": "tauri-driver 创建 App session",
       "ok": true,
-      "detail": "sessionId=831befe339bedc15f7fc4de16c4acf2e",
+      "detail": "sessionId=36944733c15b8d2f8d1a9277717b2e85",
       "mandatory": true
     },
     {
@@ -249,28 +248,28 @@
       "id": "A27-09",
       "desc": "导出报告文件真实落盘",
       "ok": true,
-      "detail": "path=F:\\SDU-Ticket-System\\.wt\\scanner\\t20\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261213-050131.json",
+      "detail": "path=F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261213-050917.json",
       "mandatory": true
     },
     {
       "id": "A27-10",
       "desc": "导出报告非空 JSON（>100B）",
       "ok": true,
-      "detail": "bytes=827",
+      "detail": "bytes=11157",
       "mandatory": true
     },
     {
       "id": "A27-11",
       "desc": "导出报告包含采集数据（network.adapters 非空 或 wifi 非空）",
-      "ok": false,
-      "detail": "adapters=0 wifi=False",
+      "ok": true,
+      "detail": "adapters=7 wifi=True",
       "mandatory": false
     },
     {
       "id": "A27-12",
-      "desc": "导出报告 precheck.status=collected（非 not_collected）",
-      "ok": false,
-      "detail": "precheck.status=not_collected",
+      "desc": "导出报告 precheck.status 已采集（非空且非 not_collected）",
+      "ok": true,
+      "detail": "precheck.status=internet_ok",
       "mandatory": false
     },
     {
@@ -326,7 +325,7 @@
       "id": "A23-00",
       "desc": "测试前写入非法配置文本到系统剪贴板",
       "ok": true,
-      "detail": "E2E-INVALID-CONFIG-TEXT-20261213050132",
+      "detail": "E2E-INVALID-CONFIG-TEXT-20261213050918",
       "mandatory": true
     },
     {
@@ -339,29 +338,22 @@
     {
       "id": "A23-01",
       "desc": "真实点击「从剪贴板导入」后 25s 内出现可解释的 UI 反馈（拒绝文案或降级提示）",
-      "ok": false,
-      "detail": "无反馈（25s 内 UI 无变化）",
+      "ok": true,
+      "detail": "配置无效或已被篡改，已拒绝导入（原配置未改变）。 / 确认当前工单配置与网络接入方式，然后开始检测。 / 当前配置 / 当前未导入工单配置：可正常检测与导出报告，但不会自动上报。如需自动上报，请到工单页复制配置后导入。 / 导入工单配置 / 通过工单页的配置链接、导入码或离线配置文本导入；导入前会显示确认页，不会自动保存。 / 解析配置 / 从剪贴板导入 / 无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』。 / 已同意隐私说明；未导入配置时进入独立模式，只能导出报告。",
       "mandatory": false
     },
     {
       "id": "A23-02",
       "desc": "点击「从剪贴板导入」后出现可解释反馈（理想：拒绝非法内容 / 降级：无法读取剪贴板）",
-      "ok": false,
-      "detail": "mode=unknown body=无反馈",
+      "ok": true,
+      "detail": "mode=ideal body=配置无效或已被篡改，已拒绝导入（原配置未改变）。 / 确认当前工单配置与网络接入方式，然后开始检测。 / 当前配置 / 当前未导入工单配置：可正常检测与导出报告，但不会自动上报。如需自动上报，请到工单页复制配置后导入。 / 导入工单配置 / 通过工单页的配置链接、导入码或离线配置文本导入；导入前会显示确认页，不会自动保存。 / 解析配置 / 从剪贴板导入 / 无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』。 / 已同意隐私说明；未导入配置时进入独立模式，只能导出报告。",
       "mandatory": false
     },
     {
       "id": "A23-03",
       "desc": "剪贴板读取成功并拒绝非法内容（配置无效/剪贴板内容不是有效配置）",
-      "ok": false,
-      "detail": "未命中：WebView2 clipboard-read 权限不可用",
-      "mandatory": false
-    },
-    {
-      "id": "A23-06",
-      "desc": "根因探测：navigator.clipboard.readText() 行为（挂起=timeout / 失焦被拒=NotAllowedError）",
       "ok": true,
-      "detail": "readText={\"result\":\"timeout\"} perm=prompt",
+      "detail": "理想路径命中",
       "mandatory": false
     },
     {
@@ -375,14 +367,14 @@
       "id": "A22-01",
       "desc": "App 启动后已写入 HKCU 自定义协议注册（指向当前 exe）",
       "ok": true,
-      "detail": "cmd=\"F:\\SDU-Ticket-System\\.wt\\scanner\\t20\\src-tauri\\target\\debug\\sdu-net-scanner.exe\" \"%1\"",
+      "detail": "cmd=\"F:\\sdu-ticket-system\\.wt\\scanner\\integration\\src-tauri\\target\\debug\\sdu-net-scanner.exe\" \"%1\"",
       "mandatory": true
     },
     {
       "id": "A22-02",
       "desc": "本地假兑换服务（API-06 替身）就绪",
       "ok": true,
-      "detail": "port=5099 pid=28748",
+      "detail": "port=5099 pid=16112",
       "mandatory": true
     },
     {
@@ -452,7 +444,7 @@
       "id": "END-SHOT-01-first-screen.png",
       "desc": "证据截图存在且非空: 01-first-screen.png",
       "ok": true,
-      "detail": "bytes=154232",
+      "detail": "bytes=153727",
       "mandatory": true
     },
     {
@@ -466,7 +458,7 @@
       "id": "END-SHOT-03-clipboard-invalid.png",
       "desc": "证据截图存在且非空: 03-clipboard-invalid.png",
       "ok": true,
-      "detail": "bytes=148727",
+      "detail": "bytes=149024",
       "mandatory": true
     },
     {
@@ -487,47 +479,11 @@
       "id": "END-03",
       "desc": "证据日志 ui-e2e.log 已生成",
       "ok": true,
-      "detail": "F:\\SDU-Ticket-System\\.wt\\scanner\\t20\\evidence\\step1\\e2e\\ui-e2e.log",
+      "detail": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\ui-e2e.log",
       "mandatory": true
     }
   ],
   "mandatory_failures": [],
-  "non_mandatory_failures": [
-    {
-      "id": "A27-11",
-      "desc": "导出报告包含采集数据（network.adapters 非空 或 wifi 非空）",
-      "ok": false,
-      "detail": "adapters=0 wifi=False",
-      "mandatory": false
-    },
-    {
-      "id": "A27-12",
-      "desc": "导出报告 precheck.status=collected（非 not_collected）",
-      "ok": false,
-      "detail": "precheck.status=not_collected",
-      "mandatory": false
-    },
-    {
-      "id": "A23-01",
-      "desc": "真实点击「从剪贴板导入」后 25s 内出现可解释的 UI 反馈（拒绝文案或降级提示）",
-      "ok": false,
-      "detail": "无反馈（25s 内 UI 无变化）",
-      "mandatory": false
-    },
-    {
-      "id": "A23-02",
-      "desc": "点击「从剪贴板导入」后出现可解释反馈（理想：拒绝非法内容 / 降级：无法读取剪贴板）",
-      "ok": false,
-      "detail": "mode=unknown body=无反馈",
-      "mandatory": false
-    },
-    {
-      "id": "A23-03",
-      "desc": "剪贴板读取成功并拒绝非法内容（配置无效/剪贴板内容不是有效配置）",
-      "ok": false,
-      "detail": "未命中：WebView2 clipboard-read 权限不可用",
-      "mandatory": false
-    }
-  ],
+  "non_mandatory_failures": [],
   "pass": true
 }

@@ -185,7 +185,7 @@ pwsh scripts\smoke-win.ps1; pwsh scripts\run-m1-smoke.ps1
 | 8 | Lint | ✅ DONE | cargo fmt / eslint / prettier / ruff 全绿（含 M3 脚本格式化修复） |
 | 9 | 模糊/属性 | ⚠️ PARTIAL | Hypothesis 25 例 + Rust proptest 已跑；**cargo-fuzz 持续运行未执行**（时间约束，见 report §6） |
 | 10 | 混沌 | ✅ DONE | toxiproxy 5 例真实执行（上传延迟/连接重置/慢客户端/DB 写失败回滚/重试幂等） |
-| 11 | 验收 | ⚠️ PARTIAL | A01–A18、A20–A32：PASS 17 / PARTIAL 13（人工实机项）/ GAP 1（A18）；A19 DEFERRED；见 evidence/step1/acceptance-matrix.md |
+| 11 | 验收 | ✅（自动部分完成） | A01–A18、A20–A32：**PASS 22 / PARTIAL 9（人工实机项）/ GAP 0 / DEFERRED 1（A19 macOS）**；T20 tauri-driver 真实 App E2E（63 断言 0 失败，A22/A23/A27 PASS、A31 PARTIAL）；见 evidence/step1/acceptance-matrix.md |
 
 **macOS 用例**：§4.1 的 D-M01~D-M11 全部 `DEFERRED(STEP2)`，未执行、不计入通过率。
 
