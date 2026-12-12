@@ -1,0 +1,18 @@
+
+[04:52:47] 启动 tauri-driver PID=18024
+[04:52:50] session: 7e3e2b42fce61805bd26a97f3d7052b2
+[04:52:50] == 1) 环境能力探测 ==
+[04:52:50] caps: {"clipboardType":"object","hasFocus":true,"isSecureContext":true,"readTextType":"function","url":"http://tauri.localhost/","writeTextType":"function"}
+[04:52:50] == 2) navigator.permissions clipboard-read 状态 ==
+[04:52:50] permission: {"state":"prompt"}
+[04:52:50] == 3) 直接调用 navigator.clipboard.readText()（6s 超时竞速） ==
+[04:52:50] 已写入系统剪贴板: E2E-DIAG-CLIPBOARD-TEXT
+[04:52:56] readText probe: {"phase":"start","result":"timeout"}
+[04:52:56] == 4) App 内「从剪贴板导入」按钮点击反馈（真实路径） ==
+[04:52:56] 点击结果: clicked
+[04:53:00] 点击后 body 变化: True
+[04:53:00] body diff: 无法读取剪贴板，请在下方手动粘贴配置文本。 ||  || 
+[04:53:00] UI 状态: {"disabled":false,"errorBanners":["无法读取剪贴板，请在下方手动粘贴配置文本。"],"notices":"无法读取剪贴板，请在下方手动粘贴配置文本。","text":"从剪贴板导入"}
+[04:53:00] 截图: clipboard-diagnosis.png
+[04:53:00] DELETE /session status=200
+[04:53:02] 诊断结束
