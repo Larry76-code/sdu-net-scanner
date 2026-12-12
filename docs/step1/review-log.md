@@ -187,6 +187,16 @@
 | 补并发/413/CSRF/D44 等关键测试 | ✅ 已列入 fix 批次 |
 | uploads 只落 ok 行、单 key、error 长度、缺复合索引 | ⏳ 接受为文档化偏差（M5 前可选补齐） |
 
+## 3.10 T19-FE 主 review 记录（impl-ui-3）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | 5f6b86b（16 文件 +576/−35；8 项 rev-client 前端修复；新增 27 测试用例，48→75） |
+| 门禁（主 agent 复跑） | build ✅ / npm test **75 passed** ✅ / tsc ✅ / eslint ✅ / prettier ✅ |
+| 要点 | 上传成功 code 校验兜底（不再 undefined）；config_ticket_closed 文案；B15 逐字文案；D44 ok 态类型+文案+徽标；platform_status 必填；页脚隐私一致；工单链接可复制（无 opener 依赖） |
+| 遗留 Rust 配合 | D44 ok 态在 Rust classify（T16 已派）；Rust 成功响应 code 非空；version_check default_base_url 显式 null（已派 impl-core） |
+| 结论 | **放行**，已合并 de9ac85 |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
