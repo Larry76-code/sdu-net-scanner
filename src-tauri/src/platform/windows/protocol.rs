@@ -12,6 +12,23 @@
 use super::super::PlatformError;
 use super::util::{failed, reg_read_string, reg_write_string_created};
 
+/// A31 自动化证据：debug 构建的注册失败仿真开关（Release 不编译该分支）。
+///
+/// 仅用于测试/验收：设置 `NET_TOOL_SIMULATE_PROTOCOL_FAILURE=1` 时注册入口直接返回失败，
+/// 以便自动化验证「注册失败 → 降级为剪贴板导入、启动不阻塞」的产品行为。
+/// **该环境变量在 release 构建中完全无效**（相关代码被 `cfg(debug_assertions)` 剔除）。
+#[cfg(debug_assertions)]
+pub const ENV_SIMULATE_FAILURE: &str = "NET_TOOL_SIMULATE_PROTOCOL_FAILURE";
+
+/// 仿真开关取值解析（1/true/yes/on 视为开启；其余/未设置视为关闭）。
+#[cfg(debug_assertions)]
+fn simulate_failure_enabled(raw: Option<&str>) -> bool {
+    matches!(
+        raw.map(str::trim).map(str::to_ascii_lowercase).as_deref(),
+        Some("1" | "true" | "yes" | "on")
+    )
+}
+
 /// 协议注册根键（HKCU，免管理员）。
 pub const ROOT: &str = "HKCU";
 /// 类注册表前缀。
@@ -49,6 +66,14 @@ pub fn register_url_protocol(scheme: &str, command: &str) -> Result<bool, Platfo
     }
     if !command.contains("%1") {
         return Err(failed("协议命令缺少 %1 占位符"));
+    }
+    // A31 自动化证据：debug 构建可用环境变量仿真注册失败（仅测试用，release 不含此分支）。
+    // 放在参数校验之后，保证非法入参的错误语义与真实实现一致。
+    #[cfg(debug_assertions)]
+    if simulate_failure_enabled(std::env::var(ENV_SIMULATE_FAILURE).ok().as_deref()) {
+        return Err(failed(
+            "DEBUG 仿真：URL 协议注册失败（NET_TOOL_SIMULATE_PROTOCOL_FAILURE=1，仅测试用）",
+        ));
     }
     let command_key = command_key(scheme);
     let existing = reg_read_string(ROOT, &command_key, "");
@@ -94,6 +119,19 @@ mod tests {
             Some("\"C:\\Old\\scanner.exe\" \"%1\""),
             expected
         ));
+    }
+
+    #[test]
+    fn debug_failure_simulation_flag_parsing() {
+        // A31：debug 仿真开关只认 1/true/yes/on；未设置/其它值不改变真实注册行为。
+        assert!(simulate_failure_enabled(Some("1")));
+        assert!(simulate_failure_enabled(Some(" TRUE ")));
+        assert!(simulate_failure_enabled(Some("yes")));
+        assert!(simulate_failure_enabled(Some("on")));
+        assert!(!simulate_failure_enabled(None));
+        assert!(!simulate_failure_enabled(Some("")));
+        assert!(!simulate_failure_enabled(Some("0")));
+        assert!(!simulate_failure_enabled(Some("false")));
     }
 
     #[test]
