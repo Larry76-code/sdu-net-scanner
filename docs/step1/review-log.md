@@ -294,7 +294,8 @@
 | **A12 工单 probe 展示** | ✅ `/tickets/1` 展示“网络诊断结果 DIAG-6D4ETJ · 发现异常”，含延迟/丢包/速率/出口/校内连通 + 5 条研判 + 「网络诊断工具」卡片（复制配置链接/离线配置/下载/上传离线报告）；同时验证“详情页只渲染最近 3 条” | A12-ticket-probe.png |
 | M2 E2E 同步复跑 | ✅ DIAG-6D4ETJ（第 3 次成功上传，verdict=warn，本机不在校园网） | m2-e2e.log / verify.json |
 | 取证方式 | Playwright(msedge) + 伪造 Flask 会话 cookie（测试 profile；state.json 的 SECRET_KEY + 数据库 user_id），不依赖 dev-login/CSRF | scripts/m5/{capture_acceptance.py,run-acceptance-screens.ps1} |
-| 新发现（服务端 analyzer，小） | `speed.status=unreachable` 时仍输出“下行速率偏低 ↓0.0/10.0 Mbps” | ✅ **已修**（服务端 b98409e）：status!=ok 时跳过速率判定 + 新增 `speed_unreachable` info；补单测；重跑截图确认 |
+| 新发现（服务端 analyzer，小） | `speed.status=unreachable` 时仍输出“下行速率偏低 ↓0.0/10.0 Mbps” | ✅ **已修并复验**（服务端 b98409e）：status!=ok 时跳过速率判定 + `speed_unreachable` info；重跑 A12 截图确认「参考速率：未测出」「测速不可达」，不再误报 |
+| 取证编排缺陷 | 首轮截图命中遗留服务端进程（端口 5099 被旧进程占用 → 旧库累积 3 份报告、旧 analyzer 代码） | ✅ 已修：编排脚本启动前清理端口占用（dbf045b），重跑后单份报告且新逻辑生效 |
 
 ## 4. 后续评审计划
 

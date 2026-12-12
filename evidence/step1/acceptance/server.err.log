@@ -1,6 +1,48 @@
-2026-12-13 04:04:58,213 WARNING ticket: DEV_LOGIN ÒÑ¿ªÆô£º½ö±¾»ú 127.0.0.1/::1 ¿É·ÃÎÊ£¬ÐèÒª token¡£µÇÂ¼Èë¿Ú£º/auth/dev-login?token=test-dev-login-token&u=Ñ§ºÅ
-2026-12-13 04:04:58,446 INFO alembic.runtime.migration: Context impl SQLiteImpl.
-2026-12-13 04:04:58,447 INFO alembic.runtime.migration: Will assume non-transactional DDL.
-2026-12-13 04:04:58,476 INFO werkzeug: [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+2026-12-13 04:08:27,804 WARNING ticket: DEV_LOGIN ÒÑ¿ªÆô£º½ö±¾»ú 127.0.0.1/::1 ¿É·ÃÎÊ£¬ÐèÒª token¡£µÇÂ¼Èë¿Ú£º/auth/dev-login?token=test-dev-login-token&u=Ñ§ºÅ
+2026-12-13 04:08:28,017 INFO alembic.runtime.migration: Context impl SQLiteImpl.
+2026-12-13 04:08:28,018 INFO alembic.runtime.migration: Will assume non-transactional DDL.
+2026-12-13 04:08:28,046 INFO werkzeug: [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
  * Running on http://127.0.0.1:5099
-2026-12-13 04:04:58,476 INFO werkzeug: [33mPress CTRL+C to quit[0m
+2026-12-13 04:08:28,046 INFO werkzeug: [33mPress CTRL+C to quit[0m
+2026-12-13 04:08:28,241 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:08:28] "GET /readyz HTTP/1.1" 200 -
+2026-12-13 04:09:26,755 INFO audit: {"time": "2026-12-13 04:09:26", "actor": "ÄäÃû", "event": "ÉÏ´«ÍøÂçÕï¶Ï±¨¸æ", "ip": "127.0.0.1", "detail": "¹¤µ¥ ZX-TEST-0001 Æ½Ì¨ windows °æ±¾ 0.1.0 ´óÐ¡ 8499B"}
+2026-12-13 04:09:26,761 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:26] "POST /api/net-tool/report HTTP/1.1" 200 -
+2026-12-13 04:09:27,884 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:27] "GET /net-tool HTTP/1.1" 200 -
+2026-12-13 04:09:28,183 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/bootstrap-subset.css?v=1797103447 HTTP/1.1" 200 -
+2026-12-13 04:09:28,190 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/auth-upload.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,196 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/status.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,203 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/content.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,205 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/material-icons.css?v=1797103447 HTTP/1.1" 200 -
+2026-12-13 04:09:28,212 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/roboto.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,215 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/fonts/material-icons-e77b6de387.woff2 HTTP/1.1" 200 -
+2026-12-13 04:09:28,216 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/base.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,217 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/components.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,219 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/admin.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,221 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/help.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,228 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/motion.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,235 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/css/net-tool.css?v=1797103447 HTTP/1.1" 200 -
+2026-12-13 04:09:28,235 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/js/ui.js?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,236 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/js/live.js?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,243 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/js/material-bundle.js?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:28,276 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/fonts/KFO7CnqEu92Fr1ME7kSn66aGLdTylUAMa3yUBA.woff2 HTTP/1.1" 200 -
+2026-12-13 04:09:28,284 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/js/sys-notify.js HTTP/1.1" 200 -
+2026-12-13 04:09:28,285 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /static/js/lib.js HTTP/1.1" 200 -
+2026-12-13 04:09:28,314 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /api/pulse HTTP/1.1" 200 -
+2026-12-13 04:09:28,337 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "[33mGET /favicon.ico HTTP/1.1[0m" 404 -
+2026-12-13 04:09:28,954 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "GET /net-tool/upload HTTP/1.1" 200 -
+2026-12-13 04:09:28,980 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "[36mGET /static/js/lib.js HTTP/1.1[0m" 304 -
+2026-12-13 04:09:28,981 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:28] "[36mGET /static/js/sys-notify.js HTTP/1.1[0m" 304 -
+2026-12-13 04:09:29,014 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /api/pulse HTTP/1.1" 200 -
+2026-12-13 04:09:29,743 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /tickets/1 HTTP/1.1" 200 -
+2026-12-13 04:09:29,767 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /static/css/incidents.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:29,771 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /static/js/net-tool-card.js?v=1797103447 HTTP/1.1" 200 -
+2026-12-13 04:09:29,772 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /static/css/ticket-detail.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:29,772 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /static/css/diag.css?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:29,778 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /static/js/lightbox.js?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:29,780 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /static/js/upload-preview.js?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:29,786 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /static/js/ticket-history.js?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:29,789 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /static/js/copy.js?v=1797099495 HTTP/1.1" 200 -
+2026-12-13 04:09:29,791 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "[36mGET /static/js/lib.js HTTP/1.1[0m" 304 -
+2026-12-13 04:09:29,792 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "[36mGET /static/js/sys-notify.js HTTP/1.1[0m" 304 -
+2026-12-13 04:09:29,850 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /tickets/1/poll?after=0 HTTP/1.1" 200 -
+2026-12-13 04:09:29,857 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:09:29] "GET /api/pulse HTTP/1.1" 200 -

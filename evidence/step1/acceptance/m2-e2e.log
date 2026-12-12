@@ -1,4 +1,4 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.54s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.49s
      Running tests\m2_e2e.rs (target\debug\build\sdu-net-scanner/8ab0df2e7e28eb0e\out\m2_e2e-8ab0df2e7e28eb0e.exe)
 
 running 1 test
@@ -13,11 +13,11 @@ collect_progress stage=perf pct=72 message=正在探测链路质量…
 collect_progress stage=traceroute pct=82 message=正在探测链路（Tracert）…
 collect_progress stage=speed pct=92 message=正在测速…
 collect_progress stage=done pct=100 message=采集完成
-collect_full ok: access=not_campus, precheck=ok, wifi_status=ok, wifi_count=26, perf_targets=1, trace_targets=1, trace_first_hop=192.168.100.1, speed=unreachable
-report ok: bytes=10810, hash=c1518a3568e1872393b240d17f2e1d093e747a8d8d77a4b9cc939a060027ec01, verdict=ok, issue_count=0
-upload ok: code=DIAG-6D4ETJ, ticket_no=ZX-TEST-0001
-{"access":"not_campus","bytes":10810,"code":"DIAG-6D4ETJ","ok":true,"perf":1,"precheck":"ok","report_hash":"c1518a3568e1872393b240d17f2e1d093e747a8d8d77a4b9cc939a060027ec01","speed":"unreachable","ticket_no":"ZX-TEST-0001","trace":1,"verdict_level":"warn","wifi":26}
+collect_full ok: access=not_campus, precheck=ok, wifi_status=ok, wifi_count=14, perf_targets=1, trace_targets=1, trace_first_hop=192.168.100.1, speed=unreachable
+report ok: bytes=8499, hash=c2ebc58ca2d3e3fbfb7499c10df5407b6b6a424c4ef3bc1da92a02967c47fede, verdict=ok, issue_count=0
+upload ok: code=DIAG-YMPTYB, ticket_no=ZX-TEST-0001
+{"access":"not_campus","bytes":8499,"code":"DIAG-YMPTYB","ok":true,"perf":1,"precheck":"ok","report_hash":"c2ebc58ca2d3e3fbfb7499c10df5407b6b6a424c4ef3bc1da92a02967c47fede","speed":"unreachable","ticket_no":"ZX-TEST-0001","trace":1,"verdict_level":"warn","wifi":14}
 test m2_full_end_to_end_collect_report_upload ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 56.98s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.82s
 

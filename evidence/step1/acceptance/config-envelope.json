@@ -5,9 +5,9 @@
     "kid": "test-2026-12",
     "payload": {
       "schema_version": 1,
-      "config_id": "CFG-64c7e33dc34a452592c6ee401271a38e",
-      "iat": "2026-12-12T20:04:57Z",
-      "exp": "2026-12-19T20:04:57Z",
+      "config_id": "CFG-434ed21ec3b744df96a7f9084ddba048",
+      "iat": "2026-12-12T20:08:23Z",
+      "exp": "2026-12-19T20:08:23Z",
       "ticket": {
         "id": 1,
         "no": "ZX-TEST-0001",
@@ -19,9 +19,9 @@
         "upload_path": "/api/net-tool/report"
       },
       "token": {
-        "value": "v1.eyJleHAiOiIyMDI2LTEyLTE5VDIwOjA0OjU3WiIsImp0aSI6IjI3YTNmNWNmMTNmMzQxYWNhMDMyNGE3ZmUzNmMyMWI2Iiwia2lkIjoidGVzdC0yMDI2LTEyIiwidGlkIjoxfQ.3ca0892f63e616bd04dd2a98c916dad1e7137fb4c317ceda2b369f3c28072bdd",
-        "expires_at": "2026-12-19T20:04:57Z",
-        "jti": "27a3f5cf13f341aca0324a7fe36c21b6"
+        "value": "v1.eyJleHAiOiIyMDI2LTEyLTE5VDIwOjA4OjIzWiIsImp0aSI6ImIzZWFmZWE1ZjRhODRhYTc5MTc1NDk2YTc4ZDliOWM3Iiwia2lkIjoidGVzdC0yMDI2LTEyIiwidGlkIjoxfQ.a5bdc37e193cc912674831c13122ffc3159e60d25544f5449133e72f50ff414f",
+        "expires_at": "2026-12-19T20:08:23Z",
+        "jti": "b3eafea5f4a84aa79175496a78d9b9c7"
       },
       "network": {
         "ssids": [
@@ -110,7 +110,7 @@
         "logs": true
       }
     },
-    "sig": "Aawpk40dqWBpKHe9T6hk2i6HdCLsyX3BQlSWLlf4ggdzgXRs7Ju-LBAFe_w8-gF_Y61nnuc4o2zbiuAuWwygBw"
+    "sig": "TDOqj46A3iopBRLjbgxoc96cGCzATd65TgO-T8cz7ECu0hS_lck4NYRmMHNtp6Yxg1CfZQV8Ygh4xk3qufgcDA"
   },
   "public_key_b64": "JuffK7AMaHN832WFxlpGMJx4Zv0SLOF30YgDMr4UMJs=",
   "base_url": "http://127.0.0.1:5099",

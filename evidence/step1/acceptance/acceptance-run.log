@@ -1,30 +1,30 @@
 
-[04:04:55] 1/5 服务端准备（临时库 + 工单 + 签发配置）
+[04:08:21] 1/5 服务端准备（临时库 + 工单 + 签发配置）
 F:\sdu-ticket-system\.wt\scanner\integration\scripts\m1\m1_server_bootstrap.py:7: SyntaxWarning: invalid escape sequence '\.'
   $env:PYTHONPATH="��/step0/compat"; $env:TEMP="��\.test-artifacts\tmp"
-2026-12-13 04:04:56,289 INFO alembic.runtime.migration: Context impl SQLiteImpl.
-2026-12-13 04:04:56,290 INFO alembic.runtime.migration: Will assume non-transactional DDL.
-2026-12-13 04:04:56,303 INFO alembic.runtime.migration: Running upgrade  -> 0001, ���ߣ�v0.2 ������ʱ���������ṹ��
-2026-12-13 04:04:56,458 INFO alembic.runtime.migration: Running upgrade 0001 -> 0002, �û�������Ȩ��Ȩ�޵㣨users.permissions�����ŷָ����� ticket/permissions.py����
-2026-12-13 04:04:56,464 INFO alembic.runtime.migration: Running upgrade 0002 -> 0003, ������Ա������У����user_campuses����ֵ����ϵ��ʽ���¹������ѿ��أ�"�ҵ�ֵ��"ҳ�ɱ������ã���
-2026-12-13 04:04:56,481 INFO alembic.runtime.migration: Running upgrade 0003 -> 0004, ͳһΪ"�����У��"������ֵ��Ա��У������Ա������У������ user_campuses��֮ǰ��������"����У��"����
-2026-12-13 04:04:56,484 INFO alembic.runtime.migration: Running upgrade 0004 -> 0005, ������״̬ + У���ĸ���������ȡ��ֻ��״̬��������ϵͳ����Ա��ҳͳ�Ƹ�У����ѹʱ������ɨ��ʷ������
-2026-12-13 04:04:56,491 INFO alembic.runtime.migration: Running upgrade 0005 -> 0006, ��¼�����������ʱ��У��������ʱ��ʵ�ʽӵ��ˡ�
-2026-12-13 04:04:56,512 INFO alembic.runtime.migration: Running upgrade 0006 -> 0007, �����¼�������������չ֪ͨ
-2026-12-13 04:04:56,566 INFO alembic.runtime.migration: Running upgrade 0007 -> 0008, ��¼�¼��᰸���ݸ�ɾ������һ��ͨ��ʱ�䡣
-2026-12-13 04:04:56,581 INFO alembic.runtime.migration: Running upgrade 0008 -> 0009, У��¥��Ŀ¼�����������볣ס���ᡣ
-2026-12-13 04:04:56,608 INFO alembic.runtime.migration: Running upgrade 0009 -> 0010, ���������¼������Ų�����
-2026-12-13 04:04:56,616 INFO alembic.runtime.migration: Running upgrade 0010 -> 0011, �������������ϱ������diagnostic_reports����֧�ֶ������������
-2026-12-13 04:04:56,629 INFO alembic.runtime.migration: Running upgrade 0011 -> 0012, ��ϱ������� campus_id��δ�󶨹����ı��水����������У����Ȩ��
-2026-12-13 04:04:56,650 INFO alembic.runtime.migration: Running upgrade 0012 -> 0013, ����ͼƬ�����ϴ���/У��������δ�����ݸ�ͼ�� owner ��ͬУ������Ȩ����Ȩ��
-2026-12-13 04:04:56,672 INFO alembic.runtime.migration: Running upgrade 0013 -> 0014, ������Ϲ��ߣ�net_tool����diagnostic_reports ��̽��Ԫ��Ϣ�� + 7 �ű�
+2026-12-13 04:08:22,205 INFO alembic.runtime.migration: Context impl SQLiteImpl.
+2026-12-13 04:08:22,206 INFO alembic.runtime.migration: Will assume non-transactional DDL.
+2026-12-13 04:08:22,216 INFO alembic.runtime.migration: Running upgrade  -> 0001, ���ߣ�v0.2 ������ʱ���������ṹ��
+2026-12-13 04:08:22,357 INFO alembic.runtime.migration: Running upgrade 0001 -> 0002, �û�������Ȩ��Ȩ�޵㣨users.permissions�����ŷָ����� ticket/permissions.py����
+2026-12-13 04:08:22,362 INFO alembic.runtime.migration: Running upgrade 0002 -> 0003, ������Ա������У����user_campuses����ֵ����ϵ��ʽ���¹������ѿ��أ�"�ҵ�ֵ��"ҳ�ɱ������ã���
+2026-12-13 04:08:22,381 INFO alembic.runtime.migration: Running upgrade 0003 -> 0004, ͳһΪ"�����У��"������ֵ��Ա��У������Ա������У������ user_campuses��֮ǰ��������"����У��"����
+2026-12-13 04:08:22,383 INFO alembic.runtime.migration: Running upgrade 0004 -> 0005, ������״̬ + У���ĸ���������ȡ��ֻ��״̬��������ϵͳ����Ա��ҳͳ�Ƹ�У����ѹʱ������ɨ��ʷ������
+2026-12-13 04:08:22,390 INFO alembic.runtime.migration: Running upgrade 0005 -> 0006, ��¼�����������ʱ��У��������ʱ��ʵ�ʽӵ��ˡ�
+2026-12-13 04:08:22,409 INFO alembic.runtime.migration: Running upgrade 0006 -> 0007, �����¼�������������չ֪ͨ
+2026-12-13 04:08:22,458 INFO alembic.runtime.migration: Running upgrade 0007 -> 0008, ��¼�¼��᰸���ݸ�ɾ������һ��ͨ��ʱ�䡣
+2026-12-13 04:08:22,470 INFO alembic.runtime.migration: Running upgrade 0008 -> 0009, У��¥��Ŀ¼�����������볣ס���ᡣ
+2026-12-13 04:08:22,489 INFO alembic.runtime.migration: Running upgrade 0009 -> 0010, ���������¼������Ų�����
+2026-12-13 04:08:22,496 INFO alembic.runtime.migration: Running upgrade 0010 -> 0011, �������������ϱ������diagnostic_reports����֧�ֶ������������
+2026-12-13 04:08:22,510 INFO alembic.runtime.migration: Running upgrade 0011 -> 0012, ��ϱ������� campus_id��δ�󶨹����ı��水����������У����Ȩ��
+2026-12-13 04:08:22,530 INFO alembic.runtime.migration: Running upgrade 0012 -> 0013, ����ͼƬ�����ϴ���/У��������δ�����ݸ�ͼ�� owner ��ͬУ������Ȩ����Ȩ��
+2026-12-13 04:08:22,556 INFO alembic.runtime.migration: Running upgrade 0013 -> 0014, ������Ϲ��ߣ�net_tool����diagnostic_reports ��̽��Ԫ��Ϣ�� + 7 �ű�
 ��import_codes / config_issues / uploads / releases / downloads / logs / settings����
-{"ok": true, "config": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\acceptance\\config-envelope.json", "state": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\acceptance\\state.json", "ticket_no": "ZX-TEST-0001", "db": "sqlite:///F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_gu7uwybx\\test.db"}
-[04:04:57] 2/5 启动本地服务端
-[04:04:58] 服务端就绪
-[04:04:58] 3/5 M2 E2E 上传真实 probe 报告（供 A12 展示）
-[04:05:55] m2_e2e 通过
-[04:05:55] 4/5 Playwright 截图 A21/A28/A12
+{"ok": true, "config": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\acceptance\\config-envelope.json", "state": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\acceptance\\state.json", "ticket_no": "ZX-TEST-0001", "db": "sqlite:///F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_zrvj427a\\test.db"}
+[04:08:23] 2/5 启动本地服务端（先清理端口占用）
+[04:08:28] 服务端就绪
+[04:08:28] 3/5 M2 E2E 上传真实 probe 报告（供 A12 展示）
+[04:09:26] m2_e2e 通过
+[04:09:26] 4/5 Playwright 截图 A21/A28/A12
 session cookie ready: True
 [{"case": "A21", "url": "http://127.0.0.1:5099/net-tool", "title": "������Ϲ�������", "shot": "A21-download-page.png"}, {"case": "A28", "url": "http://127.0.0.1:5099/net-tool/upload", "title": "�ϴ�������ϱ���", "shot": "A28-web-upload.png", "has_upload_form": true}, {"case": "A12", "url": "http://127.0.0.1:5099/tickets/1", "has_probe_marker": true, "shot": "A12-ticket-probe.png"}]
-[04:06:01] 5/5 验收截图完成
+[04:09:31] 5/5 验收截图完成
