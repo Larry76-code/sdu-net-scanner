@@ -1,9 +1,15 @@
-## Step 1 最终提交清单（2026-12-13 最终版）
+## Step 1 最终提交清单（2026-12-13 第三轮后最终版）
 
-### scanner（F:\\SDU-Ticket-System\\sdu-net-scanner）
+### scanner
 main: 6dccef8 chore(step0): 初始化干净仓库并整理 Step 0 交付物
 tag step1-base -> 6dccef8
-integration branch feat/net-tool-scanner commits: 104
+integration feat/net-tool-scanner commits: 110
+f277257 docs(step1): T29 主 review 记录（232 tests/1472 proptest/A31 仿真 PASS）+ 清理 worktree
+acd8d65 docs(step1): T29 后更新（第9类 DONE/proptest 1472；A31 PASS(仿真) → PASS 23/PARTIAL 8）
+38ae2ac merge(scanner): T29 proptest 契约属性 1472 例 + PARTIAL 组件证据 + A31 debug 注册失败仿真
+ddfa0f2 test(step1): proptest 契约属性 1472 例 + 9 项 PARTIAL 组件证据 + A31 debug 注册失败仿真
+1219f8b docs(step1): 第三轮任务 T29（proptest 契约属性 + 证据补强 + A31 仿真）
+6c2c80c docs(step1): 最终门禁 v2（scanner 108 Vitest/218 nextest、T20 UI E2E 63 断言 0 失败）+ 最终提交清单
 cb63a41 docs(step1): T20 最终复跑（63 断言 0 失败）+ test-plan/report 验收计数更新；清理第二轮 worktree
 90e27ef docs(step1): T20 复跑结论（A22/A23/A27 PASS、A31 PARTIAL）+ 验收矩阵/报告更新（PASS 22/PARTIAL 9/GAP 0/DEFERRED 1）
 e574bff merge(scanner): A27 导出 full 快照修复 + 回归单测（report_export 核心抽取）
@@ -109,8 +115,7 @@ b8d343e docs(step1): 处理 rev-arch 10 项必须修 + T01 勘察结论并入队
 87465f2 docs(step1): tasks.md 任务队列（M0-M5、26 任务卡、关键路径 150h、写范围矩阵、Deferred to Step 2 macOS）
 b9db9cf docs(step1): architecture/service_logic v1.2 + D35-D43 + macOS deferred + architecture-delta
 
-
-### server（F:\\SDU-Ticket-System\\sdu-ticket-system）
+### server
 baseline origin/main: c201ee7
 branch feat/net-tool-service commits: 18
 2fb42e3 refactor(net-tool): 拆出 net_tool_sections（helpers+perf 分区），analyzer 349 行满足 test_code_limits≤400
@@ -132,9 +137,7 @@ fc564ca feat(net-tool): T06 Ed25519 配置签名与 payload 组装（D38 契约�
 9b99504 feat(net-tool): T05 0014 迁移与 net_tool 模型/配置（7 表 + diagnostic_reports 探针列）
 a0749a1 feat(net-tool): T27 服务端共享骨架（蓝图/卡片/导航/CSRF/测试密钥）
 
-
 ### 状态
-scanner clean: True
+scanner clean: False
 server clean: True
-scanner remote: (none)
-server pushed: no
+scanner remote: none ; pushed: no

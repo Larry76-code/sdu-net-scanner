@@ -11,7 +11,7 @@
 | Prettier | npx prettier --check . | exit 0 |
 | rustfmt | cargo fmt --all --check | exit 0 |
 | clippy | cargo clippy --all-targets -- -D warnings | exit 0 |
-| nextest | cargo nextest run --workspace | **218 passed, 4 skipped** |
+| nextest | cargo nextest run --workspace | **232 passed, 4 skipped** |
 | cargo-audit | cargo audit | exit 0（4 条 unmaintained 传递依赖警告，无漏洞、无修复版本） |
 
 ## server（feat/net-tool-service）
@@ -30,7 +30,7 @@
 |---|---|
 | 命令 | pwsh scripts/e2e/run-ui-e2e.ps1 -AppExe <debug exe>（约 68s） |
 | 断言 | **63 条：必测失败 0，非必测失败 0** |
-| 结论 | A22=PASS、A23=PASS、A27=PASS、A31=PARTIAL |
+| 结论 | A22=PASS、A23=PASS、A27=PASS、A31=PASS(debug 仿真) |
 | 环境 | tauri-driver 2.2.0 + msedgedriver/WebView2 159.0.4402.55 |
 
 ## 环境
@@ -42,4 +42,9 @@
 
 - A27 导出空壳：`report_export` 抽核心 + full 快照优先（回归单测）→ T20 复跑 A27 PASS。
 - A23 剪贴板：T27 已改 Tauri clipboard 插件 → T20 复跑 A23 PASS。
-- 验收矩阵：**PASS 22 / PARTIAL 9 / GAP 0 / DEFERRED 1（macOS）**。
+- 验收矩阵：**PASS 23 / PARTIAL 8 / GAP 0 / DEFERRED 1（macOS）**。
+## 第三轮补充（T29，2026-12-13 05:22）
+- Rust proptest 契约属性 1472 例（canonical/信封/深链/报告/float）→ 第 9 类测试 DONE；证据 evidence/step1/acceptance/contract-properties.log。
+- 9 项 PARTIAL 的组件证据留档：evidence/step1/acceptance/component-evidence.txt（17/17 PASS）。
+- A31 debug-only 注册失败仿真 PASS：截图 + 日志 event=protocol result=failed（真实 HKCU 拦截仍人工复核）。
+- 最终验收计数：PASS 23 / PARTIAL 8 / GAP 0 / DEFERRED 1（macOS）。
