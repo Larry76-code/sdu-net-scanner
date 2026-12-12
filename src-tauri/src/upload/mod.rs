@@ -11,6 +11,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use url::Url;
 
+pub mod pending;
+
 use crate::config::default_server;
 use crate::encoding;
 use crate::ipc::{codes, AppError};
@@ -586,5 +588,36 @@ mod tests {
     fn export_filename_is_sanitized() {
         assert_eq!(sanitize_filename("ZX/../../evil"), "ZXevil");
         assert_eq!(sanitize_filename(""), "");
+    }
+
+    /// A11（组件/单测层）：mock 服务端持续 500 → 上传失败 → 导出文件为合法报告 JSON。
+    #[tokio::test]
+    async fn mock_upload_failure_exports_valid_report_json() {
+        let body = serde_json::json!({"ok": false, "message": "boom"}).to_string();
+        let server = spawn_http_mock(vec![MockResponse::json(500, body)]).await;
+        let built = crate::report::build_trimmed(crate::report::ReportInput {
+            ticket_no: Some("ZX-20260308-0001"),
+            snapshot: None,
+        })
+        .expect("组装报告");
+        let error = upload_report(
+            &client(),
+            request(&server.base_url, TOKEN, &built.bytes),
+            &RetryPolicy::immediate(),
+        )
+        .await
+        .expect_err("mock 持续 500 必须失败");
+        assert_eq!(error.code(), codes::UPLOAD_FAILED);
+        assert_eq!(server.requests().len(), 4, "初始 + 3 次重试");
+
+        // 失败兜底：导出文件存在且为合法报告 JSON（schema_version/ticket 可读）。
+        let dir = TempDir::new();
+        let path = export_report_at(dir.path(), &built.bytes, built.ticket_no.as_deref())
+            .expect("失败必须导出兜底文件");
+        assert!(path.exists());
+        let value: Value = serde_json::from_slice(&std::fs::read(&path).expect("读取导出文件"))
+            .expect("导出文件必须是合法 JSON");
+        assert_eq!(value["schema_version"], 1);
+        assert_eq!(value["ticket"]["no"], "ZX-20260308-0001");
     }
 }

@@ -3,6 +3,7 @@ import {
   STANDALONE_UPLOAD_HINT,
   TICKET_CLOSED,
   TICKET_LINK_HINT,
+  TICKET_OPEN_BLOCKED,
   TOKEN_EXPIRED,
   UPLOAD_FAILED_NO_PATH,
   WEB_FALLBACK_GUIDE,
@@ -13,6 +14,7 @@ import {
   verdictLabel,
 } from "../copy";
 import type { CurrentConfig, ExportResult, UploadFailure, UploadResult } from "../ipc";
+import { resolveTicketUrl } from "../opener";
 import {
   actions,
   actionButton,
@@ -34,6 +36,10 @@ export interface UploadStepProps {
   readonly onExport: () => void;
   readonly onBack: () => void;
   readonly onOpenSettings: () => void;
+  /** T19：复制文本到系统剪贴板（插件化；失败返回 false → 提示手动复制）。 */
+  readonly onCopyText: (text: string) => Promise<boolean>;
+  /** T19：用系统浏览器打开工单链接（仅 https/白名单域，校验在 controller）。 */
+  readonly onOpenTicket: (url: string) => void;
 }
 
 /** 上传失败主文案：B11（令牌过期）/B12（工单已结束）优先，其余走 BR-12 兜底文案。 */
@@ -51,24 +57,25 @@ function failureCopy(failure: UploadFailure): string {
 }
 
 /**
- * 复制工单链接到剪贴板（不依赖 opener/浏览器打开能力）。
+ * 复制工单链接到剪贴板（T19：走注入的剪贴板端口 = tauri 剪贴板插件）。
  * 无剪贴板权限时提示用户手动选中输入框文本复制。
  */
-async function copyTicketUrl(text: string, button: HTMLButtonElement): Promise<void> {
-  try {
-    const clipboard = globalThis.navigator?.clipboard;
-    if (clipboard === undefined || typeof clipboard.writeText !== "function") {
-      throw new Error("clipboard unavailable");
-    }
-    await clipboard.writeText(text);
-    button.textContent = "已复制";
-  } catch {
-    button.textContent = "请手动选中复制";
-  }
+async function copyTicketUrl(
+  text: string,
+  button: HTMLButtonElement,
+  onCopyText: (text: string) => Promise<boolean>,
+): Promise<void> {
+  const copied = await onCopyText(text);
+  button.textContent = copied ? "已复制" : "请手动选中复制";
 }
 
-/** 有 ticket_url 时展示只读链接输入框 + 复制按钮（内容可选中/复制）。 */
-function renderTicketLink(ticketUrl: string): HTMLElement {
+/**
+ * 有 ticket_url 时展示只读链接输入框 + 复制/打开按钮。
+ *
+ * T19：`打开工单` 仅在 `ticket_url` 可解析为 https（或配置白名单域）时展示；
+ * 不安全链接只保留复制入口并提示（不调用 opener）。
+ */
+function renderTicketLink(ticketUrl: string, props: UploadStepProps): HTMLElement {
   const linkInput = el("input", {
     className: "input ticket-link-input",
     attrs: { type: "text", readonly: "", "aria-label": "工单链接" },
@@ -76,11 +83,25 @@ function renderTicketLink(ticketUrl: string): HTMLElement {
   linkInput.value = ticketUrl;
   const copyButton = actionButton("复制链接", "copy-ticket-url", undefined, { variant: "text" });
   copyButton.addEventListener("click", () => {
-    void copyTicketUrl(ticketUrl, copyButton);
+    void copyTicketUrl(ticketUrl, copyButton, props.onCopyText);
   });
+  const openUrl = resolveTicketUrl(ticketUrl, props.config?.server_host ?? "");
+  const row = el("span", { className: "ticket-link-row" }, [linkInput, copyButton]);
+  if (openUrl !== null) {
+    const openButton = actionButton(
+      "打开工单",
+      "open-ticket-url",
+      () => {
+        props.onOpenTicket(ticketUrl);
+      },
+      { variant: "secondary" },
+    );
+    row.append(openButton);
+  }
   return el("div", { className: "ticket-link", dataset: { ticketUrl } }, [
-    fieldNode("返回工单", el("span", { className: "ticket-link-row" }, [linkInput, copyButton])),
+    fieldNode("返回工单", row),
     muted(TICKET_LINK_HINT),
+    openUrl === null ? muted(TICKET_OPEN_BLOCKED) : "",
   ]);
 }
 
@@ -106,7 +127,7 @@ function renderSuccessCard(
   }
   const ticketUrl = upload.ticket_url?.trim() ?? "";
   card.append(
-    ticketUrl.length > 0 ? renderTicketLink(ticketUrl) : muted(RETURN_TO_TICKET),
+    ticketUrl.length > 0 ? renderTicketLink(ticketUrl, props) : muted(RETURN_TO_TICKET),
     actions(
       actionButton("返回结果", "back-result", props.onBack, { variant: "primary" }),
       actionButton("设置与关于", "open-settings", props.onOpenSettings, { variant: "text" }),

@@ -1,5 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { RETURN_TO_TICKET, TICKET_LINK_HINT, UPLOAD_FAILED_NO_PATH } from "../copy";
+import {
+  RETURN_TO_TICKET,
+  TICKET_LINK_HINT,
+  TICKET_OPEN_BLOCKED,
+  UPLOAD_FAILED_NO_PATH,
+} from "../copy";
 import type { CurrentConfig, UploadFailure, UploadSuccess } from "../ipc";
 import { renderUploadStep } from "./upload-step";
 import type { UploadStepProps } from "./upload-step";
@@ -42,6 +47,8 @@ function render(overrides: Partial<UploadStepProps> = {}): HTMLElement {
     onExport: vi.fn(),
     onBack: vi.fn(),
     onOpenSettings: vi.fn(),
+    onCopyText: vi.fn(async () => true),
+    onOpenTicket: vi.fn(),
     ...overrides,
   });
   document.body.append(element);
@@ -73,29 +80,54 @@ describe("上传结果页：ticket_url（T19-FE 修复 8）", () => {
     expect(root.textContent).toContain(RETURN_TO_TICKET);
   });
 
-  it("复制按钮写入剪贴板并回显「已复制」", async () => {
-    const writeText = vi.fn(async () => {
-      // 模拟剪贴板写入成功。
-    });
-    vi.stubGlobal("navigator", { clipboard: { writeText } });
-    const root = render({ upload: SUCCESS });
+  it("复制按钮经剪贴板端口写入并回显「已复制」", async () => {
+    const onCopyText = vi.fn(async () => true);
+    const root = render({ upload: SUCCESS, onCopyText });
 
     const button = root.querySelector<HTMLButtonElement>('[data-action="copy-ticket-url"]');
     button?.click();
 
     await vi.waitFor(() => {
-      expect(writeText).toHaveBeenCalledWith("/tickets/123");
+      expect(onCopyText).toHaveBeenCalledWith("/tickets/123");
     });
     expect(button?.textContent).toBe("已复制");
   });
 
   it("剪贴板不可用时提示手动选中复制（不抛异常）", async () => {
-    const root = render({ upload: SUCCESS });
+    const onCopyText = vi.fn(async () => false);
+    const root = render({ upload: SUCCESS, onCopyText });
     const button = root.querySelector<HTMLButtonElement>('[data-action="copy-ticket-url"]');
     button?.click();
     await vi.waitFor(() => {
       expect(button?.textContent).toBe("请手动选中复制");
     });
+  });
+
+  it("T19：有 ticket_url 时展示「打开工单」按钮，点击交给 opener", () => {
+    const onOpenTicket = vi.fn();
+    const root = render({ upload: SUCCESS, onOpenTicket });
+    const button = root.querySelector<HTMLButtonElement>('[data-action="open-ticket-url"]');
+    expect(button).not.toBeNull();
+    expect(button?.textContent).toBe("打开工单");
+    button?.click();
+    expect(onOpenTicket).toHaveBeenCalledWith("/tickets/123");
+    // 相对路径由页面解析为 https 绝对地址（配置 server_host 为白名单域）
+    expect(root.textContent).toContain(TICKET_LINK_HINT);
+  });
+
+  it("T19：无 ticket_url 时不展示打开/复制按钮", () => {
+    const withoutUrl: UploadSuccess = { ...SUCCESS, ticket_url: undefined };
+    const root = render({ upload: withoutUrl });
+    expect(root.querySelector('[data-action="open-ticket-url"]')).toBeNull();
+    expect(root.querySelector('[data-action="copy-ticket-url"]')).toBeNull();
+  });
+
+  it("T19：ticket_url 非 https/非白名单域 → 不展示打开按钮并提示复制", () => {
+    const insecure: UploadSuccess = { ...SUCCESS, ticket_url: "http://evil.example.com/tickets/1" };
+    const root = render({ upload: insecure });
+    expect(root.querySelector('[data-action="open-ticket-url"]')).toBeNull();
+    expect(root.querySelector('[data-action="copy-ticket-url"]')).not.toBeNull();
+    expect(root.textContent).toContain(TICKET_OPEN_BLOCKED);
   });
 });
 

@@ -8,7 +8,8 @@ pub mod config;
 pub mod encoding;
 pub mod fix;
 pub mod http;
-mod ipc;
+// A11/A18：集成测试直接调用命令核心实现（AppState / build_and_upload_report）。
+pub mod ipc;
 pub mod log;
 pub mod platform;
 pub mod probe;
@@ -44,11 +45,15 @@ pub fn run() {
     builder
         .plugin(tauri_plugin_deep_link::init())
         .plugin(tauri_plugin_clipboard_manager::init())
+        // T19：系统浏览器打开工单链接（仅 https / 配置白名单域，URL 校验在 UI 层）。
+        .plugin(tauri_plugin_opener::init())
         .manage(ipc::AppState::new())
         .setup(|app| {
             // T19：首次运行注册自定义 URL 协议（HKCU，免管理员；失败只记日志并降级）。
             workflow::deep_link::ensure_protocol_registered();
             ipc::setup_deep_link(app.handle());
+            // A18/B10：启动检测未上传报告并 emit pending_report_found（前端首屏提示续传）。
+            ipc::setup_pending_report(app.handle());
             // T21：Android 启动后申请运行时权限（定位/周边 WiFi）并自动读取剪贴板导入配置
             // （D32/BR-28；拒绝时平台层降级并标注 scan_status=denied）。
             #[cfg(target_os = "android")]
@@ -71,6 +76,9 @@ pub fn run() {
             ipc::logging_enabled,
             ipc::report_build_and_upload,
             ipc::report_export,
+            ipc::pending_report_get,
+            ipc::pending_report_retry,
+            ipc::pending_report_discard,
             ipc::version_check,
         ])
         .run(tauri::generate_context!())

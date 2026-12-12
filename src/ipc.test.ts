@@ -12,7 +12,9 @@ import { invoke, isTauri } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import {
   EVENT_COLLECT_PROGRESS,
+  EVENT_IMPORT_FAILED,
   EVENT_IMPORT_PENDING,
+  EVENT_PENDING_REPORT_FOUND,
   IpcError,
   createIpc,
   isUsableUploadSuccess,
@@ -77,6 +79,10 @@ describe("ipc 契约封装", () => {
       { run: () => client.collectMinimal(), command: "collect_minimal" },
       { run: () => client.reportBuildAndUpload(), command: "report_build_and_upload" },
       { run: () => client.reportExport(), command: "report_export" },
+      // A18：未上传报告续传（pending_report_get / retry / discard）
+      { run: () => client.pendingReportGet(), command: "pending_report_get" },
+      { run: () => client.pendingReportRetry(), command: "pending_report_retry" },
+      { run: () => client.pendingReportDiscard(), command: "pending_report_discard" },
       { run: () => client.versionCheck(), command: "version_check" },
       // M2 命令（ipc-contract §2A）
       { run: () => client.collectFull(), command: "collect_full", args: {} },
@@ -248,5 +254,41 @@ describe("ipc 契约封装", () => {
     expect(first[0]).toBe(EVENT_IMPORT_PENDING);
     first[1]({ payload: { import_id: "imp-1", preview: PREVIEW } });
     expect(handler).toHaveBeenCalledWith({ import_id: "imp-1", preview: PREVIEW });
+  });
+});
+describe("A18/T19：新增事件订阅", () => {
+  it("订阅 pending_report_found 并解包 payload（bytes/ticket_no/created_at）", async () => {
+    listenMock.mockResolvedValue(() => {});
+    const handler = vi.fn();
+    await createIpc().onPendingReportFound(handler);
+
+    const calls = listenMock.mock.calls;
+    const first = calls[0];
+    if (first === undefined) {
+      throw new Error("缺少 listen 调用");
+    }
+    expect(first[0]).toBe(EVENT_PENDING_REPORT_FOUND);
+    first[1]({
+      payload: { bytes: 12345, ticket_no: "ZX-20260308-0001", created_at: "2026-12-13T04:00:00Z" },
+    });
+    expect(handler).toHaveBeenCalledWith({
+      bytes: 12345,
+      ticket_no: "ZX-20260308-0001",
+      created_at: "2026-12-13T04:00:00Z",
+    });
+  });
+
+  it("订阅 import_failed 并只透传错误码", async () => {
+    listenMock.mockResolvedValue(() => {});
+    const handler = vi.fn();
+    await createIpc().onImportFailed(handler);
+
+    const first = listenMock.mock.calls[0];
+    if (first === undefined) {
+      throw new Error("缺少 listen 调用");
+    }
+    expect(first[0]).toBe(EVENT_IMPORT_FAILED);
+    first[1]({ payload: { code: "config_expired" } });
+    expect(handler).toHaveBeenCalledWith({ code: "config_expired" });
   });
 });

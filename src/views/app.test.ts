@@ -2,17 +2,27 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CANCELLED_KEEP,
   COLLECT_DEGRADED,
+  CONFIG_EXPIRED,
+  CONFIG_NETWORK_ERROR,
   CONSENT_REQUIRED,
   FOOTER_PRIVACY,
+  PENDING_REPORT_DISCARDED,
+  PENDING_REPORT_PROMPT,
+  PENDING_REPORT_RESTART_NEED_CONSENT,
   PLATFORM_UNSUPPORTED,
   PROTOCOL_NOT_REGISTERED,
+  SIGNATURE_INVALID,
   SPEED_UNAVAILABLE,
   TICKET_CLOSED,
   TICKET_LINK_HINT,
+  TICKET_OPEN_BLOCKED,
+  TICKET_OPEN_FAILED,
   UPLOAD_FAILED_NO_PATH,
   importConfirm,
   standaloneExport,
 } from "../copy";
+import type { ControllerDependencies } from "../controller";
+import type { ClipboardPort } from "../clipboard";
 import {
   COLLECT_FULL,
   COLLECT_FULL_SPEED_UNREACHABLE,
@@ -30,10 +40,13 @@ import type {
   CurrentConfig,
   ExportResult,
   FixApplyResult,
+  ImportFailedPayload,
   ImportPendingPayload,
   ImportPreview,
   IpcClient,
   LocationManual,
+  PendingReportFoundPayload,
+  PendingReportInfo,
   UploadFailure,
   UploadResult,
   UploadSuccess,
@@ -101,18 +114,40 @@ const UPLOAD_SUCCESS: UploadSuccess = {
   report_hash: "0123456789abcdef0123456789abcdef",
 };
 
+/** A18：最近一次未上传报告。 */
+const PENDING_INFO: PendingReportInfo = {
+  bytes: 12345,
+  hash: "0123456789abcdef0123456789abcdef",
+  ticket_no: CONFIG.ticket_no,
+  created_at: "2026-12-13T04:00:00+08:00",
+  path: "C:\\Users\\student\\AppData\\Local\\SDU\\NetScanner\\pending-report.json",
+};
+
+/** A18：pending_report_found 事件 payload。 */
+const PENDING_FOUND: PendingReportFoundPayload = {
+  bytes: PENDING_INFO.bytes,
+  ticket_no: PENDING_INFO.ticket_no,
+  created_at: PENDING_INFO.created_at,
+};
+
 interface FakeIpc {
   client: IpcClient;
   readonly progressHandlers: Array<(progress: CollectProgress) => void>;
   readonly importHandlers: Array<(pending: ImportPendingPayload) => void>;
+  readonly importFailedHandlers: Array<(payload: ImportFailedPayload) => void>;
+  readonly pendingFoundHandlers: Array<(payload: PendingReportFoundPayload) => void>;
   emitProgress(progress: CollectProgress): void;
   emitImportPending(pending: ImportPendingPayload): void;
+  emitImportFailed(payload: ImportFailedPayload): void;
+  emitPendingFound(payload: PendingReportFoundPayload): void;
 }
 
 /** 构造可注入的 IPC 替身；事件订阅可手动触发，模拟 Tauri emit。 */
 function createFakeIpc(overrides: Partial<IpcClient> = {}): FakeIpc {
   const progressHandlers: Array<(progress: CollectProgress) => void> = [];
   const importHandlers: Array<(pending: ImportPendingPayload) => void> = [];
+  const importFailedHandlers: Array<(payload: ImportFailedPayload) => void> = [];
+  const pendingFoundHandlers: Array<(payload: PendingReportFoundPayload) => void> = [];
 
   const client: IpcClient = {
     appInfo: vi.fn(async () => APP_INFO),
@@ -160,6 +195,31 @@ function createFakeIpc(overrides: Partial<IpcClient> = {}): FakeIpc {
         };
       },
     ),
+    onImportFailed: vi.fn(
+      async (handler: (payload: ImportFailedPayload) => void): Promise<() => void> => {
+        importFailedHandlers.push(handler);
+        return () => {
+          const index = importFailedHandlers.indexOf(handler);
+          if (index >= 0) {
+            importFailedHandlers.splice(index, 1);
+          }
+        };
+      },
+    ),
+    pendingReportGet: vi.fn(async (): Promise<PendingReportInfo | null> => null),
+    pendingReportRetry: vi.fn(async (): Promise<UploadResult> => UPLOAD_SUCCESS),
+    pendingReportDiscard: vi.fn(async () => ({ ok: true, cleared: true })),
+    onPendingReportFound: vi.fn(
+      async (handler: (payload: PendingReportFoundPayload) => void): Promise<() => void> => {
+        pendingFoundHandlers.push(handler);
+        return () => {
+          const index = pendingFoundHandlers.indexOf(handler);
+          if (index >= 0) {
+            pendingFoundHandlers.splice(index, 1);
+          }
+        };
+      },
+    ),
     ...overrides,
   };
 
@@ -167,6 +227,8 @@ function createFakeIpc(overrides: Partial<IpcClient> = {}): FakeIpc {
     client,
     progressHandlers,
     importHandlers,
+    importFailedHandlers,
+    pendingFoundHandlers,
     emitProgress(progress) {
       for (const handler of progressHandlers) {
         handler(progress);
@@ -177,21 +239,35 @@ function createFakeIpc(overrides: Partial<IpcClient> = {}): FakeIpc {
         handler(pending);
       }
     },
+    emitImportFailed(payload) {
+      for (const handler of importFailedHandlers) {
+        handler(payload);
+      }
+    },
+    emitPendingFound(payload) {
+      for (const handler of pendingFoundHandlers) {
+        handler(payload);
+      }
+    },
   };
 }
 
-function setup(fake: FakeIpc): { root: HTMLElement; controller: ReturnType<typeof createAppView> } {
+function setup(
+  fake: FakeIpc,
+  dependencies: ControllerDependencies = {},
+): { root: HTMLElement; controller: ReturnType<typeof createAppView> } {
   const root = document.createElement("div");
   document.body.append(root);
-  const controller = createAppView(root, fake.client);
+  const controller = createAppView(root, fake.client, dependencies);
   return { root, controller };
 }
 
 /** 启动 + 同意隐私说明 + 完成一次检测（默认全量 fixture）。 */
 async function runDetection(
   fake: FakeIpc,
+  dependencies: ControllerDependencies = {},
 ): Promise<{ root: HTMLElement; controller: ReturnType<typeof createAppView> }> {
-  const context = setup(fake);
+  const context = setup(fake, dependencies);
   await context.controller.start();
   context.controller.setPrivacyConsent(true);
   await context.controller.startDetection();
@@ -737,5 +813,254 @@ describe("T19-FE 前端修复批次（rev-client M1/T18 评审）", () => {
     const link = root.querySelector<HTMLInputElement>('[aria-label="工单链接"]');
     expect(link?.value).toBe("/tickets/123");
     expect(root.textContent).toContain(TICKET_LINK_HINT);
+  });
+});
+describe("A18/B10 未上传报告续传提示（首屏）", () => {
+  it("启动 pending_report_get 有报告 → 首屏展示工单/时间/大小与三动作", async () => {
+    const fake = createFakeIpc({ pendingReportGet: vi.fn(async () => PENDING_INFO) });
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    expect(controller.store.getState().pendingReport).toEqual(PENDING_INFO);
+    expect(root.textContent).toContain("发现未上传报告");
+    expect(root.textContent).toContain(CONFIG.ticket_no);
+    expect(root.textContent).toContain(PENDING_REPORT_PROMPT);
+    expect(root.textContent).toContain("12.1 KB");
+    expect(root.querySelector('[data-action="pending-continue"]')).not.toBeNull();
+    expect(root.querySelector('[data-action="pending-restart"]')).not.toBeNull();
+    expect(root.querySelector('[data-action="pending-discard"]')).not.toBeNull();
+  });
+
+  it("pending_report_found 事件 → 首屏弹出续传提示（事件晚到也生效）", async () => {
+    const fake = createFakeIpc();
+    const { root, controller } = setup(fake);
+    await controller.start();
+    expect(controller.store.getState().pendingReport).toBeNull();
+
+    fake.emitPendingFound(PENDING_FOUND);
+
+    expect(controller.store.getState().pendingReport?.bytes).toBe(PENDING_INFO.bytes);
+    expect(root.textContent).toContain("发现未上传报告");
+  });
+
+  it("继续上传成功 → 清除 pending 提示并进入上传结果页", async () => {
+    const fake = createFakeIpc({
+      configCurrent: vi.fn(async () => CONFIG),
+      pendingReportGet: vi.fn(async () => PENDING_INFO),
+    });
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    await controller.continuePendingReport();
+
+    expect(fake.client.pendingReportRetry).toHaveBeenCalledTimes(1);
+    const state = controller.store.getState();
+    expect(state.pendingReport).toBeNull();
+    expect(state.upload?.ok).toBe(true);
+    expect(state.screen).toBe("upload");
+    expect(root.textContent).toContain("DIAG-ABC123");
+    expect(root.textContent).not.toContain("发现未上传报告");
+  });
+
+  it("继续上传失败 → 保持 pending 并展示兜底（含保存路径）", async () => {
+    const fake = createFakeIpc({
+      pendingReportGet: vi.fn(async () => PENDING_INFO),
+      pendingReportRetry: vi.fn(async () => UPLOAD_FAILURE),
+    });
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    await controller.continuePendingReport();
+
+    const state = controller.store.getState();
+    expect(state.pendingReport).toEqual(PENDING_INFO);
+    expect(state.screen).toBe("detect");
+    expect(fake.client.pendingReportDiscard).not.toHaveBeenCalled();
+    expect(root.textContent).toContain(UPLOAD_FAILURE.saved_path);
+    expect(root.textContent).toContain("上传离线报告");
+    expect(root.textContent).toContain("发现未上传报告");
+  });
+
+  it("重新采集 → 保留原报告文件（不调用 discard），同意后开始新采集", async () => {
+    const fake = createFakeIpc({ pendingReportGet: vi.fn(async () => PENDING_INFO) });
+    const { root, controller } = setup(fake);
+    await controller.start();
+    controller.setPrivacyConsent(true);
+
+    root.querySelector<HTMLButtonElement>('[data-action="pending-restart"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(fake.client.collectFull).toHaveBeenCalledTimes(1);
+    });
+    expect(fake.client.pendingReportDiscard).not.toHaveBeenCalled();
+    expect(controller.store.getState().pendingReport).toBeNull();
+    expect(controller.store.getState().screen).toBe("result");
+  });
+
+  it("重新采集但未同意隐私 → 提示先同意，不发起采集", async () => {
+    const fake = createFakeIpc({ pendingReportGet: vi.fn(async () => PENDING_INFO) });
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    await controller.restartAfterPending();
+
+    expect(fake.client.collectFull).not.toHaveBeenCalled();
+    expect(controller.store.getState().pendingReport).toBeNull();
+    expect(root.textContent).toContain(PENDING_REPORT_RESTART_NEED_CONSENT);
+  });
+
+  it("丢弃 → 调用 pending_report_discard 并清除提示", async () => {
+    const fake = createFakeIpc({ pendingReportGet: vi.fn(async () => PENDING_INFO) });
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    await controller.discardPendingReport();
+
+    expect(fake.client.pendingReportDiscard).toHaveBeenCalledTimes(1);
+    expect(controller.store.getState().pendingReport).toBeNull();
+    expect(root.textContent).toContain(PENDING_REPORT_DISCARDED);
+    expect(root.textContent).not.toContain("发现未上传报告");
+  });
+
+  it("本次上传成功 → 同步清除 pending 提示（Rust 已清 pending 文件）", async () => {
+    const fake = createFakeIpc({
+      configCurrent: vi.fn(async () => CONFIG),
+      pendingReportGet: vi.fn(async () => PENDING_INFO),
+    });
+    const { root, controller } = await runDetection(fake);
+    expect(controller.store.getState().pendingReport).toEqual(PENDING_INFO);
+
+    await controller.uploadReport();
+
+    expect(controller.store.getState().pendingReport).toBeNull();
+    expect(root.textContent).not.toContain("发现未上传报告");
+  });
+});
+
+describe("T19：import_failed 事件 → §6 具体文案", () => {
+  it.each([
+    ["config_expired", CONFIG_EXPIRED],
+    ["config_tampered", SIGNATURE_INVALID],
+    ["config_network", CONFIG_NETWORK_ERROR],
+    ["config_ticket_closed", TICKET_CLOSED],
+  ])("%s → 展示对应文案且不回显错误码", async (code, text) => {
+    const fake = createFakeIpc();
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    fake.emitImportFailed({ code });
+
+    expect(controller.store.getState().error?.code).toBe(code);
+    expect(root.textContent).toContain(text);
+    expect(root.textContent).not.toContain(code);
+  });
+});
+
+describe("T19：剪贴板插件化与 opener 打开工单", () => {
+  it("从剪贴板导入走注入的 ClipboardPort（不再用 navigator.clipboard）", async () => {
+    const readText = vi.fn(async () => "sdunetscanner://import?code=abc");
+    const clipboard: ClipboardPort = { readText, writeText: vi.fn(async () => {}) };
+    const fake = createFakeIpc();
+    const { controller } = setup(fake, { clipboard });
+    await controller.start();
+
+    await controller.importFromClipboard();
+
+    expect(readText).toHaveBeenCalledTimes(1);
+    expect(fake.client.configImportPreview).toHaveBeenCalledWith("sdunetscanner://import?code=abc");
+    expect(controller.store.getState().screen).toBe("import");
+  });
+
+  it("剪贴板插件不可用 → 保留手动粘贴提示，不调用 IPC", async () => {
+    const clipboard: ClipboardPort = {
+      readText: vi.fn(async () => {
+        throw new Error("clipboard denied");
+      }),
+      writeText: vi.fn(async () => {}),
+    };
+    const fake = createFakeIpc();
+    const { root, controller } = setup(fake, { clipboard });
+    await controller.start();
+
+    await controller.importFromClipboard();
+
+    expect(root.textContent).toContain("无法读取剪贴板");
+    expect(fake.client.configImportPreview).not.toHaveBeenCalled();
+  });
+
+  it("copyText 经剪贴板端口写入（成功 true / 失败 false）", async () => {
+    const writeText = vi.fn(async () => {});
+    const clipboard: ClipboardPort = { readText: vi.fn(async () => ""), writeText };
+    const fake = createFakeIpc();
+    const { controller } = setup(fake, { clipboard });
+    await controller.start();
+
+    await expect(controller.copyText("https://net-tool.test.invalid/tickets/1")).resolves.toBe(
+      true,
+    );
+    expect(writeText).toHaveBeenCalledWith("https://net-tool.test.invalid/tickets/1");
+
+    const failing: ClipboardPort = {
+      readText: vi.fn(async () => ""),
+      writeText: vi.fn(async () => {
+        throw new Error("denied");
+      }),
+    };
+    const second = setup(createFakeIpc(), { clipboard: failing });
+    await second.controller.start();
+    await expect(second.controller.copyText("x")).resolves.toBe(false);
+  });
+
+  it("上传成功页「打开工单」→ opener 打开 https 绝对地址（相对路径按配置域补全）", async () => {
+    const open = vi.fn(async () => {});
+    const fake = createFakeIpc({
+      configCurrent: vi.fn(async () => CONFIG),
+      reportBuildAndUpload: vi.fn(async () => ({
+        ...UPLOAD_SUCCESS,
+        ticket_url: "/tickets/123",
+      })),
+    });
+    const { root, controller } = await runDetection(fake, { opener: { open } });
+    await controller.uploadReport();
+    expect(controller.store.getState().screen).toBe("upload");
+
+    root.querySelector<HTMLButtonElement>('[data-action="open-ticket-url"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(open).toHaveBeenCalledWith("https://net-tool.test.invalid/tickets/123");
+    });
+  });
+
+  it("opener 打开失败 → 提示复制链接兜底", async () => {
+    const open = vi.fn(async () => {
+      throw new Error("no browser");
+    });
+    const fake = createFakeIpc({
+      configCurrent: vi.fn(async () => CONFIG),
+      reportBuildAndUpload: vi.fn(async () => ({
+        ...UPLOAD_SUCCESS,
+        ticket_url: "https://net-tool.test.invalid/tickets/123",
+      })),
+    });
+    const { root, controller } = await runDetection(fake, { opener: { open } });
+    await controller.uploadReport();
+
+    root.querySelector<HTMLButtonElement>('[data-action="open-ticket-url"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(controller.store.getState().notice).toBe(TICKET_OPEN_FAILED);
+    });
+    expect(root.textContent).toContain(TICKET_OPEN_FAILED);
+  });
+
+  it("不安全 ticket_url → 阻止打开并提示复制（不调用 opener）", async () => {
+    const open = vi.fn(async () => {});
+    const fake = createFakeIpc({ configCurrent: vi.fn(async () => CONFIG) });
+    const { controller } = await runDetection(fake, { opener: { open } });
+
+    await controller.openTicket("http://evil.example.com/tickets/1");
+
+    expect(open).not.toHaveBeenCalled();
+    expect(controller.store.getState().notice).toBe(TICKET_OPEN_BLOCKED);
   });
 });

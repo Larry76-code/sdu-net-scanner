@@ -14,6 +14,10 @@ import { listen } from "@tauri-apps/api/event";
 export const EVENT_COLLECT_PROGRESS = "collect_progress";
 /** 深链/剪贴板收到配置时的事件名（ipc-contract §3）。 */
 export const EVENT_IMPORT_PENDING = "import_pending";
+/** 深链/剪贴板导入失败事件名（payload 只含错误码，不携带 URL/导入码；§3）。 */
+export const EVENT_IMPORT_FAILED = "import_failed";
+/** 启动时发现未上报报告事件名（A18/B10 续传提示；payload {bytes,ticket_no,created_at}）。 */
+export const EVENT_PENDING_REPORT_FOUND = "pending_report_found";
 
 /** 平台支持状态；macOS 构建返回 unsupported（D35，前端只显示"本平台暂不支持"）。 */
 export type PlatformStatus =
@@ -137,6 +141,33 @@ export interface CollectProgress {
 export interface ImportPendingPayload {
   readonly import_id: string;
   readonly preview: ImportPreview;
+}
+
+/** 最近一次未上传报告信息（A18 续传提示；pending_report_get 返回，无报告为 null）。 */
+export interface PendingReportInfo {
+  readonly bytes: number;
+  readonly hash: string;
+  readonly ticket_no: string | null;
+  readonly created_at: string;
+  readonly path: string;
+}
+
+/** `pending_report_found` 事件 payload（只含前端提示所需字段）。 */
+export interface PendingReportFoundPayload {
+  readonly bytes: number;
+  readonly ticket_no: string | null;
+  readonly created_at: string;
+}
+
+/** `import_failed` 事件 payload（只含错误码，不含 URL/导入码等敏感信息）。 */
+export interface ImportFailedPayload {
+  readonly code: string;
+}
+
+/** `pending_report_discard` 返回。 */
+export interface PendingReportDiscardResult {
+  readonly ok: boolean;
+  readonly cleared: boolean;
 }
 
 /** 报告严重级别（服务端分析结果）。 */
@@ -687,6 +718,16 @@ export interface IpcClient {
   onCollectProgress(handler: (progress: CollectProgress) => void): Promise<Unlisten>;
   /** 订阅配置待导入事件（§3）。 */
   onImportPending(handler: (payload: ImportPendingPayload) => void): Promise<Unlisten>;
+  /** 订阅导入失败事件（§3；只含错误码，前端映射 §6 文案）。 */
+  onImportFailed(handler: (payload: ImportFailedPayload) => void): Promise<Unlisten>;
+  /** 读取最近一次未上传报告（A18；无报告返回 null）。 */
+  pendingReportGet(): Promise<PendingReportInfo | null>;
+  /** 复用同一报告 bytes/hash 重试上传；成功清除 pending（A18）。 */
+  pendingReportRetry(): Promise<UploadResult>;
+  /** 丢弃未上传报告（A18）。 */
+  pendingReportDiscard(): Promise<PendingReportDiscardResult>;
+  /** 订阅启动发现未上传报告事件（A18/B10）。 */
+  onPendingReportFound(handler: (payload: PendingReportFoundPayload) => void): Promise<Unlisten>;
 }
 
 /** 创建 IPC 封装；默认使用 Tauri invoke/listen。 */
@@ -747,6 +788,12 @@ export function createIpc(dependencies: IpcDependencies = {}): IpcClient {
       }),
     onCollectProgress: (handler) => subscribe<CollectProgress>(EVENT_COLLECT_PROGRESS, handler),
     onImportPending: (handler) => subscribe<ImportPendingPayload>(EVENT_IMPORT_PENDING, handler),
+    onImportFailed: (handler) => subscribe<ImportFailedPayload>(EVENT_IMPORT_FAILED, handler),
+    pendingReportGet: () => run<PendingReportInfo | null>("pending_report_get"),
+    pendingReportRetry: () => run<UploadResult>("pending_report_retry"),
+    pendingReportDiscard: () => run<PendingReportDiscardResult>("pending_report_discard"),
+    onPendingReportFound: (handler) =>
+      subscribe<PendingReportFoundPayload>(EVENT_PENDING_REPORT_FOUND, handler),
   };
 }
 

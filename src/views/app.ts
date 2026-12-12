@@ -1,5 +1,5 @@
 import { compareVersions, createController } from "../controller";
-import type { AppController } from "../controller";
+import type { AppController, ControllerDependencies } from "../controller";
 import type { IpcClient } from "../ipc";
 import { FOOTER_PRIVACY, PLATFORM_UNSUPPORTED } from "../copy";
 import { createInitialState, createStore } from "../state";
@@ -19,9 +19,13 @@ import { banner, createCard, el, muted } from "./dom";
  * 应用外壳视图：页头 + 全局提示条 + 当前页面 + 页脚。
  * 视图仅负责渲染；所有 IPC/状态流转在 controller 中。
  */
-export function createAppView(root: HTMLElement, client: IpcClient): AppController {
+export function createAppView(
+  root: HTMLElement,
+  client: IpcClient,
+  dependencies: ControllerDependencies = {},
+): AppController {
   const store = createStore(createInitialState());
-  const controller = createController(client, store);
+  const controller = createController(client, store, dependencies);
 
   /** 用户已输入但尚未提交的配置文本（busy 重渲染时保留）。 */
   let draftImportText = "";
@@ -249,10 +253,16 @@ function renderScreen(
           void controller.exportStandalone();
         },
         onBack: () => {
-          controller.store.setState({ screen: "result" });
+          // A18：启动后直接续传时没有本次采集结果，返回首屏而不是空白的采集页。
+          const hasCollect = state.collect !== null || state.minimalCollect !== null;
+          controller.store.setState({ screen: hasCollect ? "result" : "detect" });
         },
         onOpenSettings: () => {
           controller.openSettings();
+        },
+        onCopyText: (text) => controller.copyText(text),
+        onOpenTicket: (url) => {
+          void controller.openTicket(url);
         },
       });
     case "settings":
@@ -314,6 +324,16 @@ function renderDetectScreen(
     },
     onOpenSettings: () => {
       controller.openSettings();
+    },
+    pendingReport: state.pendingReport,
+    onPendingContinue: () => {
+      void controller.continuePendingReport();
+    },
+    onPendingRestart: () => {
+      void controller.restartAfterPending();
+    },
+    onPendingDiscard: () => {
+      void controller.discardPendingReport();
     },
   });
 }

@@ -27,6 +27,8 @@ tauri = { version = "2.13.0", features = [] }
 tauri-plugin-android-sensors = { path = "plugins/android-sensors" }
 tauri-plugin-clipboard-manager = "2.5.0"
 tauri-plugin-deep-link = "2.6.3"
+# T19：系统默认浏览器打开工单链接（https/白名单域校验在 UI 层完成）
+tauri-plugin-opener = "2.7.3"
 tauri-plugin-single-instance = "2.5.5"
 
 # 序列化 / 异步运行时

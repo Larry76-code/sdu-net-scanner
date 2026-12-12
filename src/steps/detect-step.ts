@@ -4,13 +4,16 @@ import {
   NO_CONFIG_NOTICE,
   NO_WIFI_ADAPTER,
   NOT_CAMPUS,
+  PENDING_REPORT_NO_TICKET,
+  PENDING_REPORT_PROMPT,
   PERMISSION_DENIED,
   PRIVACY_CONSENT_LABEL,
   PRIVACY_NOTICE,
   PROTOCOL_NOT_REGISTERED,
+  formatBytes,
   formatDateTime,
 } from "../copy";
-import type { CurrentConfig } from "../ipc";
+import type { CurrentConfig, PendingReportInfo } from "../ipc";
 import { actions, actionButton, createCard, el, field, muted, pageHeading } from "../views/dom";
 
 /** 连接检查页属性（首屏：隐私同意 / 当前配置 / 导入入口 / 开始检测）。 */
@@ -26,6 +29,43 @@ export interface DetectStepProps {
   readonly onImportClipboard: () => void;
   readonly onStart: () => void;
   readonly onOpenSettings: () => void;
+  /** A18/B10：最近一次未上传报告（null 表示无，不展示续传提示）。 */
+  readonly pendingReport: PendingReportInfo | null;
+  /** A18：继续上传（复用同一报告）。 */
+  readonly onPendingContinue: () => void;
+  /** A18：重新采集（保留原报告文件，新报告生成后替换 pending）。 */
+  readonly onPendingRestart: () => void;
+  /** A18：丢弃未上传报告。 */
+  readonly onPendingDiscard: () => void;
+}
+
+/** 渲染 A18 未上传报告提示卡片（首屏续传/重采/丢弃三动作）。 */
+function renderPendingCard(props: DetectStepProps): HTMLElement {
+  const pending = props.pendingReport;
+  if (pending === null) {
+    return el("div");
+  }
+  return createCard(
+    "发现未上传报告",
+    el("p", { className: "guide-text", text: PENDING_REPORT_PROMPT }),
+    field("工单号", pending.ticket_no ?? PENDING_REPORT_NO_TICKET),
+    field("生成时间", formatDateTime(pending.created_at)),
+    field("报告大小", formatBytes(pending.bytes)),
+    actions(
+      actionButton("继续上传", "pending-continue", props.onPendingContinue, {
+        variant: "primary",
+        disabled: props.busy,
+      }),
+      actionButton("重新采集", "pending-restart", props.onPendingRestart, {
+        variant: "secondary",
+        disabled: props.busy,
+      }),
+      actionButton("丢弃", "pending-discard", props.onPendingDiscard, {
+        variant: "danger",
+        disabled: props.busy,
+      }),
+    ),
+  );
 }
 
 /** 渲染「连接检查」页（M2 首屏：知情同意 + 开始检测）。 */
@@ -126,6 +166,8 @@ export function renderDetectStep(props: DetectStepProps): HTMLElement {
 
   return el("div", { className: "screen" }, [
     pageHeading("连接检查", "确认当前工单配置与网络接入方式，然后开始检测。"),
+    // A18/B10：启动发现未上传报告时，先给出继续上传/重新采集/丢弃三选一。
+    renderPendingCard(props),
     privacyCard,
     configCard,
     importCard,
