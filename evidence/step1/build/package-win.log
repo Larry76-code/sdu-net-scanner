@@ -1,6 +1,6 @@
 
-[03:58:20] D40: 未注入 NET_TOOL_DEFAULT_BASE_URL（Step 1 无正式域名），使用 NET_TOOL_ALLOW_NO_BASE_URL=1；正式发布必须注入 https 域名
-[03:58:20] 1) 构建前端 + Tauri release（--no-bundle）
+[04:46:23] D40: 未注入 NET_TOOL_DEFAULT_BASE_URL（Step 1 无正式域名），使用 NET_TOOL_ALLOW_NO_BASE_URL=1；正式发布必须注入 https 域名
+[04:46:23] 1) 构建前端 + Tauri release（--no-bundle）
 
 > sdu-net-scanner@0.1.0 build
 > tsc --noEmit && vite build
@@ -14,7 +14,7 @@ dist/index.html                  0.65 kB │ gzip:  0.43 kB
 dist/assets/index-BOkHK05n.css  14.18 kB │ gzip:  2.70 kB
 dist/assets/index-CPlERHZO.js   56.24 kB │ gzip: 19.68 kB
 
-✓ built in 78ms
+✓ built in 85ms
         Info Looking up installed tauri packages to check mismatched versions...
      Running beforeBuildCommand `npm run build`
 
@@ -30,11 +30,12 @@ dist/index.html                  0.65 kB │ gzip:  0.43 kB
 dist/assets/index-BQ9BmkYu.css  14.17 kB │ gzip:  2.70 kB
 dist/assets/index-DxmKveqo.js   54.44 kB │ gzip: 18.99 kB
 
-✓ built in 72ms
+✓ built in 83ms
+   Compiling tauri-plugin-android-sensors v0.1.0 (F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\plugins\android-sensors)
    Compiling sdu-net-scanner v0.1.0 (F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri)
-    Finished `release` profile [optimized] target(s) in 2m 16s
+    Finished `release` profile [optimized] target(s) in 2m 44s
        Built application at: F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\target\release\sdu-net-scanner.exe
-[04:00:41] exe: F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\target\release\sdu-net-scanner.exe (11299328 bytes)
-[04:00:42] 产物: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\sdu-net-scanner-v0.1.0-win11-x64.zip  bytes=4202227  sha256=fb32d9c6f12304d02a88163933df1b04e52c6d4a08b00785bcbb7ff50138b267
-[04:00:42] 元数据: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\build-meta.json
-[04:00:42] 完成
+[04:49:13] exe: F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\target\release\sdu-net-scanner.exe (11351040 bytes)
+[04:49:42] 产物: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\sdu-net-scanner-v0.1.0-win10-x64.zip  bytes=553467793  sha256=0e65e293f0af2941e4351bfc53f4d9ad9309325599dcc02d3e10ab5882e6c389
+[04:49:42] 元数据: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\build-meta.json
+[04:49:42] 完成
