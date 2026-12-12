@@ -156,7 +156,7 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 |---|---|---|---|---|---|---|
 | T00 | ✅ 已完成 | 主 | 2 | b9db9cf（含 env-check/kickoff） | evidence/step1/env-check.txt | — |
 | T01 | ✅ 已完成 | impl-server | 3 | （证据文件由主 agent 随文档提交） | evidence/step1/server-recon.md（538 行） | 结论已并入 §10 |
-| T02 | 🟡 进行中 | impl-core | — | — | — | — |
+| T02 | ✅ 已完成 | impl-core | 6 | 41ada7f（merge 3513dc2） | fmt/check/clippy/nextest(5)/npm build/test/tsc 全绿 | 主 review 通过 |
 | T03 | ✅ 已完成 | 主 | 1 | f015c9b | evidence/step1/keys-fingerprint.txt（仅公钥/指纹；私钥在仓库外 .test-secrets） | — |
 | T04 | ✅ 已完成 | 主 | 2 | f015c9b | contract/vectors/*（canonical-json/config-envelope/token-format）+ docs/step1/contract.md | 主 review 通过 |
 | T27 | ⏳ 待开始 | 主（本轮由 impl-server 执行） | — | — | — | — |

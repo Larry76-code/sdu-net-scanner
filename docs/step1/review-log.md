@@ -74,6 +74,16 @@
 | 11 | ⚠️→✅ | G-5/G-6 已修（T27 计入 M0/累计/顺序/状态表；写范围矩阵按模块拆分） |
 | 12 | ❌→✅ | §11.2 白名单口径冲突已加限定语；G-3/G-4/G-7/G-9/G-10 已修 |
 
+## 3.2 T02 主 review 记录（impl-core）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | commit `41ada7f`（95 文件：Tauri2 脚手架 + 平台 trait + macOS Unsupported 占位 + 模块边界 + 图标/脚本） |
+| 门禁（主 agent 复跑） | `cargo fmt --check` ✅ / `cargo check` ✅ / `cargo clippy -D warnings` ✅ / `cargo nextest` 5 passed ✅ / `npm run build` ✅ / `npm run test` 2 passed ✅ / `npx tsc --noEmit` ✅ |
+| 合规检查 | 无 `std::process::Command`/系统命令；无 CDN/UI 框架；macOS 仅 `Unsupported{deferred_to_step2}`；无密钥；capabilities 最小集 |
+| 兼容性记录 | Node 26 无阻塞（Vite 8.4.2/Vitest 5.1.2/Tauri CLI 2.13 实测通过）；TypeScript 6.0.3（typescript-eslint peer <6.1）；reqwest rustls 用 aws-lc-rs（需 CMake，本机已有）；rustup 安装同版本 1.100.1（非升降级） |
+| 结论 | **放行**，已 `--no-ff` 合并（3513dc2）；遗留：`bundle.targets=all`/`webviewInstallMode=downloadBootstrapper` 留 T19 调整 |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
