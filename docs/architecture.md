@@ -954,6 +954,8 @@ flowchart LR
 
 ### 10.3 报告 JSON schema（`schema_version=1`，≤2MB，节选）
 
+> **数值约定（D38/契约 §4）**：报告 JSON **禁止浮点数**——速率用 `*_kbps`（整数）、坐标用 `lat_e6/lng_e6`（1e-6 度整数）、精度用 `accuracy_dm`（分米整数）、百分比用整数。下述示例已按此调整。
+
 ```json
 {
   "schema_version": 1,
@@ -975,7 +977,7 @@ flowchart LR
   "network": {
     "adapters": [{"name": "WLAN", "type": "wifi", "mac": "24:EB:16:4C:96:9F",
       "driver": {"name": "Intel(R) Wi-Fi 7 BE202", "version": "...", "date": "..."},
-      "status": "up", "link_speed_mbps": 866.7,
+      "status": "up", "link_speed_kbps": 866700,
       "ipv4": [{"address": "10.x.x.x", "prefix": 24, "gateway": "10.x.x.1"}],
       "ipv6": [], "dns": ["10.2.12.153"], "mtu": 1500, "is_virtual": false}],
     "routes": [{"dst": "0.0.0.0/0", "gateway": "10.x.x.1", "iface": "WLAN", "metric": 0}],
@@ -989,13 +991,13 @@ flowchart LR
     "scan_status": "ok",
     "current": {"ssid": "sdu_net", "bssid": "AA:BB:CC:DD:EE:FF", "rssi_dbm": -55,
       "frequency_mhz": 5745, "channel": 149, "width_mhz": 80, "standard": "11ax",
-      "security": "WPA2-Enterprise", "link_speed_mbps": 866, "oui_vendor": "..."},
+      "security": "WPA2-Enterprise", "link_speed_kbps": 866700, "oui_vendor": "..."},
     "scan": [{"ssid": "sdu_net", "bssid": "...", "rssi_dbm": -55, "frequency_mhz": 5745,
       "band": "5G", "channel": 149, "width_mhz": 80, "standard": "11ax",
       "security": "WPA2-Enterprise", "hidden": false}]
   },
   "location": {
-    "primary": {"source": "system", "lat": 36.67, "lng": 117.05, "accuracy_m": 30, "timestamp": "..."},
+    "primary": {"source": "system", "lat_e6": 36670000, "lng_e6": 117050000, "accuracy_dm": 300, "timestamp": "..."},
     "all_sources": [{"source": "cell", "cells": [{"type": "lte", "mcc": 460, "mnc": 0,
       "tac": 1234, "cid": 5678, "pci": 123, "rsrp": -90}]}],
     "manual": {"campus_code": "ZX", "building": "3号楼", "room": "301"},
@@ -1013,7 +1015,7 @@ flowchart LR
   },
   "perf": {
     "targets": [{"key": "gateway", "host": "10.x.x.1", "method": "icmp",
-      "sent": 10, "received": 9, "loss_pct": 10.0,
+      "sent": 10, "received": 9, "loss_pct": 10,
       "min_ms": 2, "median_ms": 3, "p90_ms": 5, "max_ms": 8, "jitter_ms": 1}],
     "skew_sec": 2
   },
@@ -1024,7 +1026,7 @@ flowchart LR
         "min_ms": 2, "median_ms": 3, "max_ms": 5, "jitter_ms": 1}
      ]}
   ],
-  "speed": {"status": "ok", "down_mbps": 92.3, "up_mbps": 8.1, "ping_ms": 8,
+  "speed": {"status": "ok", "down_kbps": 92300, "up_kbps": 8100, "ping_ms": 8,
             "jitter_ms": 2, "server": "test.sdu.edu.cn", "elapsed_ms": 10500},
   "fixes": [
     {"key": "clock", "detected": {"skew_sec": 300}, "result": "fixed", "detail": "..."},
