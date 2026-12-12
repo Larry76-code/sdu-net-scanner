@@ -20,6 +20,29 @@ pub const SCHEMA_VERSION: u32 = 1;
 pub const MAX_REPORT_BYTES: usize = 2 * 1024 * 1024;
 /// 工具版本。
 pub const TOOL_VERSION: &str = env!("CARGO_PKG_VERSION");
+/// 报告顶层键白名单（architecture §10.3 / 服务端 net_tool_report.ALLOWED_TOP_LEVEL）。
+///
+/// 客户端生成的报告顶层键必须 ⊆ 该集合：服务端 API-07 对集合外键直接返回 400
+/// invalid_payload（跨仓契约；回归测试见 report::tests::top_level_keys_within_server_whitelist）。
+/// 注意：**不含 cancelled**——采集取消状态写入 logs 步骤，避免顶层键漂移导致上传被拒。
+pub const ALLOWED_TOP_LEVEL_KEYS: [&str; 16] = [
+    "schema_version",
+    "tool_version",
+    "platform",
+    "arch",
+    "generated_at",
+    "ticket",
+    "precheck",
+    "network",
+    "wifi",
+    "location",
+    "system",
+    "perf",
+    "traceroute",
+    "speed",
+    "fixes",
+    "logs",
+];
 
 /// 报告组装输入。
 #[derive(Debug, Clone, Copy)]
@@ -80,10 +103,9 @@ pub struct Report {
     pub speed: Option<Value>,
     /// 修复记录（T17 填充）。
     pub fixes: Vec<Value>,
-    /// 本地日志分区。
+    /// 本地日志分区（取消状态以 stage=collect/msg=cancelled 记录，见 architecture §10.3：
+    /// 报告顶层不含 cancelled 键，服务端 API-07 顶层白名单以此为准）。
     pub logs: LogsSection,
-    /// 是否取消。
-    pub cancelled: bool,
 }
 
 /// 工单引用。
@@ -408,9 +430,17 @@ impl Report {
             speed: None,
             fixes: Vec::new(),
             logs: LogsSection { steps: Vec::new() },
-            cancelled: false,
         }
     }
+}
+
+/// 记录采集取消（architecture §10.3 顶层无 cancelled；用 logs 步骤承载该信息）。
+fn record_cancelled(report: &mut Report) {
+    report.logs.steps.push(LogStep {
+        t: 0,
+        stage: "collect".to_string(),
+        msg: "cancelled".to_string(),
+    });
 }
 
 /// 组装报告（不裁剪）。
@@ -419,7 +449,9 @@ pub fn build_report(input: ReportInput<'_>) -> Report {
     let Some(snapshot) = input.snapshot else {
         return report;
     };
-    report.cancelled = snapshot.cancelled;
+    if snapshot.cancelled {
+        record_cancelled(&mut report);
+    }
     if let Some(precheck) = &snapshot.precheck {
         report.precheck = precheck_section(precheck);
     }
@@ -675,7 +707,9 @@ pub fn build_from_full(
     full: &crate::collect::full::CollectFull,
 ) -> Report {
     let mut report = Report::minimal(ticket_no);
-    report.cancelled = full.cancelled;
+    if full.cancelled {
+        record_cancelled(&mut report);
+    }
     report.precheck = precheck_section(&full.precheck);
     report.network = NetworkSection {
         adapters: full
@@ -1021,6 +1055,61 @@ mod tests {
         assert!(
             crate::canonical::canonical_bytes(&value).is_ok(),
             "报告禁止 float"
+        );
+    }
+
+    fn assert_top_level_within_whitelist(value: &Value, label: &str) {
+        let object = value.as_object().expect("报告必须是 JSON 对象");
+        for key in object.keys() {
+            assert!(
+                ALLOWED_TOP_LEVEL_KEYS.contains(&key.as_str()),
+                "{label} 报告顶层出现服务端白名单外键: {key}"
+            );
+        }
+        assert!(
+            object.get("cancelled").is_none(),
+            "{label} 报告顶层不得输出 cancelled（architecture §10.3 / 服务端白名单）"
+        );
+    }
+
+    #[test]
+    fn top_level_keys_within_server_whitelist() {
+        // 1) minimal（未采集）
+        let built = finalize(Report::minimal(None), MAX_REPORT_BYTES).expect("minimal 应成功");
+        let value: Value = serde_json::from_slice(&built.bytes).expect("报告 JSON");
+        assert_top_level_within_whitelist(&value, "minimal");
+
+        // 2) CollectSnapshot 路径（取消场景：取消状态只能出现在 logs）
+        let mut snapshot = snapshot();
+        snapshot.cancelled = true;
+        let built = build_trimmed(ReportInput {
+            ticket_no: Some("ZX-20260308-0001"),
+            snapshot: Some(&snapshot),
+        })
+        .expect("snapshot 报告应成功");
+        let value: Value = serde_json::from_slice(&built.bytes).expect("报告 JSON");
+        assert_top_level_within_whitelist(&value, "snapshot");
+        assert_eq!(value["logs"]["steps"][0]["msg"], "cancelled");
+
+        // 3) CollectFull 路径（取消场景）
+        let full = crate::collect::full::CollectFull {
+            cancelled: true,
+            ..Default::default()
+        };
+        let built = finalize(
+            build_from_full(Some("ZX-20260308-0001"), &full),
+            MAX_REPORT_BYTES,
+        )
+        .expect("full 报告应成功");
+        let value: Value = serde_json::from_slice(&built.bytes).expect("报告 JSON");
+        assert_top_level_within_whitelist(&value, "full");
+        assert!(
+            value["logs"]["steps"]
+                .as_array()
+                .expect("logs.steps 必须是数组")
+                .iter()
+                .any(|step| step["msg"] == "cancelled"),
+            "取消状态应记录到 logs 步骤"
         );
     }
 

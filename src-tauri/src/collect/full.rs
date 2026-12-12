@@ -779,6 +779,8 @@ pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
         })
         .collect::<Vec<_>>();
     let measured = crate::probe::join_all(latency_futures).await;
+    // 与 §2A 契约一致：perf.targets 保留全部已解析目标（含 100% 丢包/解析失败/TCP 回退失败），
+    // 不按可达性过滤——失败目标本身就是诊断证据（服务端 analyzer 依据 loss/jitter 出判定）。
     result.perf = PerfSection {
         targets: measured.into_iter().map(PingStats::from).collect(),
     };
@@ -1164,6 +1166,59 @@ mod tests {
         }
     }
 
+    /// 全失败引擎：解析/ICMP/TCP/测速均失败，用于验证失败目标不被过滤。
+    struct FailingEngines;
+
+    impl LatencyProbe for FailingEngines {
+        fn ping(&self, _target: Ipv4Addr, _timeout: Duration) -> LatencyFuture<'_, Option<u32>> {
+            Box::pin(async { None })
+        }
+
+        fn tcp_connect(
+            &self,
+            _target: Ipv4Addr,
+            _port: u16,
+            _timeout: Duration,
+        ) -> LatencyFuture<'_, Option<u32>> {
+            Box::pin(async { None })
+        }
+
+        fn resolve(
+            &self,
+            _host: String,
+            _dns_servers: Vec<Ipv4Addr>,
+        ) -> LatencyFuture<'_, Option<Ipv4Addr>> {
+            Box::pin(async { None })
+        }
+    }
+
+    impl TraceProbe for FailingEngines {
+        fn probe_v4(
+            &self,
+            _target: Ipv4Addr,
+            _ttl: u8,
+            _timeout: Duration,
+        ) -> TraceFuture<'_, Option<(Ipv4Addr, u32)>> {
+            Box::pin(async { None })
+        }
+
+        fn probe_v6(
+            &self,
+            _target: std::net::Ipv6Addr,
+            _hop_limit: u8,
+            _timeout: Duration,
+        ) -> TraceFuture<'_, Option<(std::net::Ipv6Addr, u32)>> {
+            Box::pin(async { None })
+        }
+    }
+
+    impl SpeedProbe for FailingEngines {
+        fn measure(&self, config: &SpeedConfig) -> SpeedFuture<'_, SpeedSummary> {
+            let server = config.server.clone();
+            Box::pin(async move { SpeedSummary::unreachable(&server) })
+        }
+    }
+
     fn context() -> CollectContext {
         CollectContext {
             config: None,
@@ -1269,6 +1324,54 @@ mod tests {
             crate::canonical::canonical_bytes(&json).is_ok(),
             "CollectFull 禁止 float"
         );
+    }
+
+    #[tokio::test]
+    async fn perf_keeps_unreachable_targets_as_evidence() {
+        // §2A perf.targets 保留全部已解析目标（不按可达性过滤）：全失败时仍输出
+        // sent=10/loss=100 的目标行，供服务端 analyzer 判定。
+        let platform = MockPlatform {
+            adapters: Vec::new(),
+            wifi: WifiSnapshot::no_hardware(),
+        };
+        let probe = MockProbe {
+            all_ok: false,
+            calls: Mutex::new(Vec::new()),
+        };
+        let handles = FailingEngines;
+        let engines = CollectEngines {
+            latency: &handles,
+            trace: &handles,
+            speed: &handles,
+        };
+        let full = collect_full(
+            &platform,
+            &probe,
+            &engines,
+            &context(),
+            "run-failing".to_string(),
+            Arc::new(AtomicBool::new(false)),
+            &|_, _, _| {},
+        )
+        .await;
+        assert!(
+            !full.perf.targets.is_empty(),
+            "默认目标不应因不可达而被过滤"
+        );
+        assert!(
+            full.perf
+                .targets
+                .iter()
+                .all(|target| target.received == 0 && target.loss_pct == 100),
+            "失败目标应保留且记录 100% 丢包: {:?}",
+            full.perf.targets
+        );
+        assert!(
+            full.perf.targets.iter().all(|target| target.sent == 10),
+            "默认每目标 10 次采样: {:?}",
+            full.perf.targets
+        );
+        assert_eq!(full.speed.status, "unreachable");
     }
 
     #[tokio::test]
