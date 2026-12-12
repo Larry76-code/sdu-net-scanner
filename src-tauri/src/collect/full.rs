@@ -14,7 +14,10 @@ use crate::platform::{
     AdapterSnapshot, DohInfo, DriverInfo, LocationFix, Platform, ProxyInfo, RouteSnapshot,
     SystemSnapshot, WifiSnapshot,
 };
+use crate::probe::latency::{self, LatencyConfig, LatencyProbe};
 use crate::probe::precheck::{self, PrecheckProbe, PrecheckResult};
+use crate::probe::speed::{self, SpeedConfig, SpeedProbe};
+use crate::probe::traceroute::{self, TraceConfig, TraceProbe};
 
 /// 默认采集预算（契约 timeout_ms 默认 90000）。
 pub const DEFAULT_TIMEOUT_MS: u64 = 90_000;
@@ -249,6 +252,67 @@ pub struct SpeedResult {
     pub elapsed_ms: u64,
 }
 
+impl From<latency::PingSummary> for PingStats {
+    fn from(summary: latency::PingSummary) -> Self {
+        Self {
+            key: summary.key,
+            host: summary.host,
+            method: summary.method,
+            sent: summary.sent,
+            received: summary.received,
+            loss_pct: summary.loss_pct,
+            min_ms: summary.min_ms,
+            median_ms: summary.median_ms,
+            p90_ms: summary.p90_ms,
+            max_ms: summary.max_ms,
+            jitter_ms: summary.jitter_ms,
+        }
+    }
+}
+
+impl From<traceroute::HopSummary> for HopStats {
+    fn from(hop: traceroute::HopSummary) -> Self {
+        Self {
+            ttl: hop.ttl,
+            addrs: hop.addrs,
+            sent: hop.sent,
+            recv: hop.recv,
+            loss_pct: hop.loss_pct,
+            min_ms: hop.min_ms,
+            median_ms: hop.median_ms,
+            max_ms: hop.max_ms,
+            jitter_ms: hop.jitter_ms,
+        }
+    }
+}
+
+impl From<traceroute::TraceSummary> for TraceResult {
+    fn from(trace: traceroute::TraceSummary) -> Self {
+        Self {
+            key: trace.key,
+            target: trace.target,
+            family: trace.family,
+            method: trace.method,
+            reached: trace.reached,
+            hops: trace.hops.into_iter().map(HopStats::from).collect(),
+        }
+    }
+}
+
+impl From<speed::SpeedSummary> for SpeedResult {
+    fn from(summary: speed::SpeedSummary) -> Self {
+        Self {
+            status: summary.status,
+            down_kbps: summary.down_kbps,
+            up_kbps: summary.up_kbps,
+            ping_ms: summary.ping_ms,
+            jitter_ms: summary.jitter_ms,
+            server: summary.server,
+            elapsed_ms: summary.elapsed_ms,
+        }
+    }
+}
+
 impl SpeedResult {
     /// 跳过（M2 中未启用/不可达）。
     pub fn skipped(server: &str) -> Self {
@@ -299,6 +363,46 @@ pub struct CollectFull {
     /// 修复记录（T17 填充）。
     #[serde(default)]
     pub fixes: Vec<serde_json::Value>,
+}
+
+/// 采集引擎（延迟/Tracert/测速），组件测试可注入 mock。
+pub struct CollectEngines<'a> {
+    /// 延迟 / 抖动 / 丢包探测。
+    pub latency: &'a dyn LatencyProbe,
+    /// 自研 Tracert 探测。
+    pub trace: &'a dyn TraceProbe,
+    /// LibreSpeed 测速。
+    pub speed: &'a dyn SpeedProbe,
+}
+
+/// 真实引擎持有者（借出 CollectEngines 用）。
+pub struct OwnedCollectEngines {
+    /// 延迟探测。
+    pub latency: crate::probe::latency::SystemLatencyProbe,
+    /// Tracert 探测。
+    pub trace: crate::probe::traceroute::SystemTraceProbe,
+    /// 测速。
+    pub speed: crate::probe::speed::SystemSpeedProbe,
+}
+
+impl OwnedCollectEngines {
+    /// 创建真实引擎。
+    pub fn new(http: reqwest::Client) -> Self {
+        Self {
+            latency: crate::probe::latency::SystemLatencyProbe,
+            trace: crate::probe::traceroute::SystemTraceProbe,
+            speed: crate::probe::speed::SystemSpeedProbe::new(http),
+        }
+    }
+
+    /// 借用为 CollectEngines。
+    pub fn engines(&self) -> CollectEngines<'_> {
+        CollectEngines {
+            latency: &self.latency,
+            trace: &self.trace,
+            speed: &self.speed,
+        }
+    }
 }
 
 /// 采集上下文（配置 + 目标 + 手动定位）。
@@ -491,6 +595,7 @@ impl<'a> Progress<'a> {
 pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
     platform: &P,
     prober: &B,
+    engines: &CollectEngines<'_>,
     context: &CollectContext,
     run_id: String,
     cancel: Arc<AtomicBool>,
@@ -568,7 +673,7 @@ pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
     }
 
     let gateway = super::select_gateway(&adapters);
-    let targets = super::NetworkTargets {
+    let network_targets = super::NetworkTargets {
         campus_dns: super::NetworkTargets::from_payload(
             config.unwrap_or(&ConfigPayload::default()),
         )
@@ -580,9 +685,9 @@ pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
     let precheck_result = precheck::run_precheck(
         prober,
         gateway_for_precheck,
-        targets.campus_dns.clone(),
-        targets.campus_sites.clone(),
-        targets.internet_sites.clone(),
+        network_targets.campus_dns.clone(),
+        network_targets.campus_sites.clone(),
+        network_targets.internet_sites.clone(),
     )
     .await;
     result.precheck = precheck_result;
@@ -642,23 +747,128 @@ pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
     }
     result.network.dns.queries = queries;
 
-    // 6) 性能（T17 填充真实引擎；T16 输出空列表）
+    let dns_addrs: Vec<std::net::Ipv4Addr> = result
+        .network
+        .dns
+        .servers
+        .iter()
+        .filter_map(|server| server.parse().ok())
+        .collect();
+    let probe_targets = resolve_targets(config, &context.targets, &adapters);
+
+    // 6) 性能：真实延迟/抖动/丢包引擎（每目标 10 次、目标并行）
     if progress.stage("perf", 72, "正在探测链路质量…") {
         return finish_cancelled(result);
     }
-    result.perf = PerfSection::default();
+    let latency_config = LatencyConfig::for_samples(
+        config
+            .map(|config| config.collect.latency_samples)
+            .unwrap_or(0),
+    );
+    let latency_futures = probe_targets
+        .iter()
+        .map(|target| {
+            latency::measure(
+                engines.latency,
+                &target.key,
+                &target.host,
+                &dns_addrs,
+                latency_config,
+                &progress.cancel,
+            )
+        })
+        .collect::<Vec<_>>();
+    let measured = crate::probe::join_all(latency_futures).await;
+    result.perf = PerfSection {
+        targets: measured.into_iter().map(PingStats::from).collect(),
+    };
+    if progress.cancel.load(Ordering::Relaxed) {
+        return finish_cancelled(result);
+    }
 
-    // 7) Tracert（T17 填充）
+    // 7) Tracert：TTL 1..30、每跳 5 次、双栈；目标并行、跳内串行
     if progress.stage("traceroute", 82, "正在探测链路（Tracert）…") {
         return finish_cancelled(result);
     }
-    result.traceroute = Vec::new();
+    let trace_config = TraceConfig::for_config(
+        config
+            .map(|config| config.collect.traceroute_hops)
+            .unwrap_or(0),
+        config
+            .map(|config| config.collect.traceroute_probes)
+            .unwrap_or(0),
+    );
+    let trace_targets: Vec<CollectTarget> = match config {
+        Some(config) if !config.targets.trace.is_empty() => config
+            .targets
+            .trace
+            .iter()
+            .take(3)
+            .map(|target| CollectTarget {
+                key: target.key.clone(),
+                host: target.host.clone(),
+            })
+            .collect(),
+        _ => probe_targets.iter().take(3).cloned().collect(),
+    };
+    // 本机存在全局 IPv6 地址时才执行 v6 tracert（architecture §6.7：有对应地址族出口）。
+    let has_global_ipv6 = adapters.iter().any(|adapter| {
+        adapter.status == "up"
+            && adapter.ipv6.iter().any(|address| {
+                !address.starts_with("fe80") && address != "::1" && !address.starts_with("::")
+            })
+    });
+    let mut resolved_trace_targets = Vec::with_capacity(trace_targets.len());
+    for target in &trace_targets {
+        let (v4, v6) = traceroute::resolve_target(&target.host, &dns_addrs).await;
+        resolved_trace_targets.push((target.clone(), v4, v6.filter(|_| has_global_ipv6)));
+    }
+    let trace_futures = resolved_trace_targets
+        .iter()
+        .map(|(target, v4, v6)| {
+            traceroute::trace(
+                engines.trace,
+                &target.key,
+                &target.host,
+                *v4,
+                *v6,
+                &trace_config,
+                &progress.cancel,
+            )
+        })
+        .collect::<Vec<_>>();
+    let traces = crate::probe::join_all(trace_futures).await;
+    result.traceroute = traces
+        .into_iter()
+        .flatten()
+        .map(TraceResult::from)
+        .collect();
+    if progress.cancel.load(Ordering::Relaxed) {
+        return finish_cancelled(result);
+    }
 
-    // 8) 测速（T17 填充；T16 标注 skipped）
+    // 8) 测速：LibreSpeed（约 5s 下行 + 5s 上行；失败 status=unreachable）
     if progress.stage("speed", 92, "正在测速…") {
         return finish_cancelled(result);
     }
-    result.speed = SpeedResult::skipped("test.sdu.edu.cn");
+    let speed_enabled = config.map(|config| config.features.speed).unwrap_or(true);
+    if speed_enabled {
+        let speed_config = match config {
+            Some(config) => SpeedConfig::from_seconds(
+                speed::DEFAULT_SPEED_SERVER,
+                config.collect.speed_down_seconds,
+                config.collect.speed_up_seconds,
+            ),
+            None => SpeedConfig::for_server(speed::DEFAULT_SPEED_SERVER),
+        };
+        let summary = engines.speed.measure(&speed_config).await;
+        result.speed = SpeedResult::from(summary);
+    } else {
+        result.speed = SpeedResult::skipped(speed::DEFAULT_SPEED_SERVER);
+    }
+    if progress.cancel.load(Ordering::Relaxed) {
+        return finish_cancelled(result);
+    }
 
     let _ = progress.stage("done", 100, "采集完成");
     finish(result)
@@ -723,7 +933,10 @@ mod tests {
     use crate::platform::{
         DohInfo, Ipv4Config, PlatformError, ProxyInfo, RouteSnapshot, SystemSnapshot,
     };
+    use crate::probe::latency::{LatencyFuture, LatencyProbe};
     use crate::probe::precheck::{PrecheckProbe, ProbeFuture};
+    use crate::probe::speed::{SpeedConfig, SpeedFuture, SpeedProbe, SpeedSummary};
+    use crate::probe::traceroute::{TraceFuture, TraceProbe};
     use std::sync::Mutex;
 
     fn adapter(name: &str, kind: &str, virtual_adapter: bool, gateway: &str) -> AdapterSnapshot {
@@ -880,6 +1093,77 @@ mod tests {
         }
     }
 
+    /// 组件测试用探测引擎 mock（不触网）。
+    struct MockEngines;
+
+    impl LatencyProbe for MockEngines {
+        fn ping(&self, _target: Ipv4Addr, _timeout: Duration) -> LatencyFuture<'_, Option<u32>> {
+            Box::pin(async { Some(3) })
+        }
+
+        fn tcp_connect(
+            &self,
+            _target: Ipv4Addr,
+            _port: u16,
+            _timeout: Duration,
+        ) -> LatencyFuture<'_, Option<u32>> {
+            Box::pin(async { Some(5) })
+        }
+
+        fn resolve(
+            &self,
+            _host: String,
+            _dns_servers: Vec<Ipv4Addr>,
+        ) -> LatencyFuture<'_, Option<Ipv4Addr>> {
+            Box::pin(async { Some(Ipv4Addr::new(10, 1, 2, 1)) })
+        }
+    }
+
+    impl TraceProbe for MockEngines {
+        fn probe_v4(
+            &self,
+            target: Ipv4Addr,
+            ttl: u8,
+            _timeout: Duration,
+        ) -> TraceFuture<'_, Option<(Ipv4Addr, u32)>> {
+            Box::pin(async move {
+                if ttl == 1 && target != Ipv4Addr::new(10, 1, 2, 1) {
+                    Some((Ipv4Addr::new(10, 1, 2, 1), 2))
+                } else if ttl <= 2 {
+                    Some((target, 4))
+                } else {
+                    None
+                }
+            })
+        }
+
+        fn probe_v6(
+            &self,
+            _target: std::net::Ipv6Addr,
+            _hop_limit: u8,
+            _timeout: Duration,
+        ) -> TraceFuture<'_, Option<(std::net::Ipv6Addr, u32)>> {
+            Box::pin(async { None })
+        }
+    }
+
+    impl SpeedProbe for MockEngines {
+        fn measure(&self, config: &SpeedConfig) -> SpeedFuture<'_, SpeedSummary> {
+            let server = config.server.clone();
+            Box::pin(async move {
+                SpeedSummary {
+                    status: "ok".to_string(),
+                    down_kbps: 92_300,
+                    up_kbps: 8_100,
+                    ping_ms: 8,
+                    jitter_ms: 2,
+                    server,
+                    elapsed_ms: 100,
+                }
+            })
+        }
+    }
+
     fn context() -> CollectContext {
         CollectContext {
             config: None,
@@ -908,9 +1192,16 @@ mod tests {
             stages.lock().unwrap().push((stage.to_string(), pct));
         };
         let cancel = Arc::new(AtomicBool::new(false));
+        let probes = MockEngines;
+        let engines = CollectEngines {
+            latency: &probes,
+            trace: &probes,
+            speed: &probes,
+        };
         let full = collect_full(
             &platform,
             &probe,
+            &engines,
             &context(),
             "run-test".to_string(),
             cancel,
@@ -942,6 +1233,37 @@ mod tests {
         assert_eq!(full.wifi.scan_status, "ok");
         assert_eq!(full.system.os_name, "Windows 11 Pro");
         assert!(full.location.manual.is_some());
+        // T17：perf/traceroute/speed 由真实引擎填充（此处为 mock）。
+        assert!(!full.perf.targets.is_empty(), "perf 目标不能为空");
+        assert!(
+            full.perf.targets.iter().all(|target| target.sent == 10),
+            "默认每目标 10 次采样: {:?}",
+            full.perf.targets
+        );
+        assert!(
+            full.perf
+                .targets
+                .iter()
+                .any(|target| target.method == "icmp"),
+            "mock ICMP 应成功: {:?}",
+            full.perf.targets
+        );
+        assert!(!full.traceroute.is_empty(), "traceroute 不能为空");
+        assert!(
+            full.traceroute.iter().any(|trace| trace.reached),
+            "至少一个目标应到达: {:?}",
+            full.traceroute
+        );
+        assert!(
+            full.traceroute
+                .iter()
+                .flat_map(|trace| trace.hops.iter())
+                .all(|hop| hop.sent > 0),
+            "每跳至少 1 次探测"
+        );
+        assert_eq!(full.speed.status, "ok");
+        assert_eq!(full.speed.down_kbps, 92_300);
+        assert_eq!(full.speed.up_kbps, 8_100);
         let json = serde_json::to_value(&full).expect("CollectFull 必须可序列化");
         assert!(
             crate::canonical::canonical_bytes(&json).is_ok(),
@@ -960,9 +1282,16 @@ mod tests {
             calls: Mutex::new(Vec::new()),
         };
         let cancel = Arc::new(AtomicBool::new(true));
+        let probes = MockEngines;
+        let engines = CollectEngines {
+            latency: &probes,
+            trace: &probes,
+            speed: &probes,
+        };
         let full = collect_full(
             &platform,
             &probe,
+            &engines,
             &context(),
             "run-cancel".to_string(),
             cancel,
@@ -984,9 +1313,16 @@ mod tests {
             all_ok: false,
             calls: Mutex::new(Vec::new()),
         };
+        let probes = MockEngines;
+        let engines = CollectEngines {
+            latency: &probes,
+            trace: &probes,
+            speed: &probes,
+        };
         let full = collect_full(
             &platform,
             &probe,
+            &engines,
             &context(),
             "run-offline".to_string(),
             Arc::new(AtomicBool::new(false)),
@@ -996,7 +1332,8 @@ mod tests {
         assert_eq!(full.network.access, "no_network");
         assert_eq!(full.precheck.classification, "C");
         assert!(full.network.adapters.is_empty());
-        assert!(full.traceroute.is_empty());
+        // 无网卡时仍会按默认 DNS 目标运行探测引擎（mock），报告不因缺网卡而 panic。
+        assert!(full.perf.targets.len() <= 1);
     }
 
     #[test]
@@ -1038,19 +1375,31 @@ mod tests {
     }
 
     #[tokio::test]
-    #[ignore = "真机全量采集证据（T16 手工执行）"]
+    #[ignore = "真机全量采集证据（T16/T17 手工执行）"]
     async fn collects_real_full_windows() {
+        // 真机测试关闭测速（T17 测速另有组件测试），避免额外 10s 网络耗时。
+        let config = crate::config::ConfigPayload {
+            features: crate::config::FeaturesInfo {
+                location: true,
+                speed: false,
+                logs: false,
+            },
+            ..crate::config::ConfigPayload::default()
+        };
         let context = CollectContext {
-            config: None,
+            config: Some(config),
             targets: Vec::new(),
             manual: None,
             timeout_ms: DEFAULT_TIMEOUT_MS,
         };
         let run_id = super::super::new_run_id();
         let progress = |_stage: &str, _pct: u8, _message: &str| {};
+        let owned = OwnedCollectEngines::new(reqwest::Client::new());
+        let engines = owned.engines();
         let full = collect_full(
             crate::platform::current(),
             &crate::probe::precheck::SystemProbe::new(),
+            &engines,
             &context,
             run_id,
             Arc::new(AtomicBool::new(false)),
@@ -1073,6 +1422,24 @@ mod tests {
                 "display": full.system.display_screen,
                 "location": full.location.primary.is_some(),
                 "dns_queries": full.network.dns.queries.len(),
+                "perf": full.perf.targets.len(),
+                "perf_targets": full.perf.targets.iter().map(|target| serde_json::json!({
+                    "key": target.key,
+                    "method": target.method,
+                    "sent": target.sent,
+                    "received": target.received,
+                    "loss_pct": target.loss_pct,
+                    "min_ms": target.min_ms,
+                    "median_ms": target.median_ms,
+                    "max_ms": target.max_ms,
+                })).collect::<Vec<_>>(),
+                "traceroute": full.traceroute.iter().map(|trace| serde_json::json!({
+                    "key": trace.key,
+                    "family": trace.family,
+                    "reached": trace.reached,
+                    "hops": trace.hops.len(),
+                })).collect::<Vec<_>>(),
+                "speed": full.speed.status,
             })
         );
         assert!(!full.system.os_name.is_empty());

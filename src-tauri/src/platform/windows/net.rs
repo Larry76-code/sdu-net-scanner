@@ -7,16 +7,17 @@ use std::time::Duration;
 
 use windows::Win32::Foundation::{ERROR_BUFFER_OVERFLOW, HANDLE, NO_ERROR};
 use windows::Win32::NetworkManagement::IpHelper::{
-    FreeMibTable, GetAdaptersAddresses, GetIpForwardTable2, IcmpCloseHandle, IcmpCreateFile,
-    IcmpSendEcho, IcmpSendEcho2, GAA_FLAG_INCLUDE_GATEWAYS, GAA_FLAG_INCLUDE_PREFIX,
-    GET_ADAPTERS_ADDRESSES_FLAGS, ICMP_ECHO_REPLY, IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211,
-    IF_TYPE_PPP, IF_TYPE_SOFTWARE_LOOPBACK, IF_TYPE_TUNNEL, IP_ADAPTER_ADDRESSES_LH,
-    IP_ADAPTER_DNS_SERVER_ADDRESS_XP, IP_ADAPTER_GATEWAY_ADDRESS_LH, IP_ADAPTER_UNICAST_ADDRESS_LH,
-    IP_OPTION_INFORMATION, MIB_IPFORWARD_TABLE2,
+    FreeMibTable, GetAdaptersAddresses, GetIpForwardTable2, Icmp6CreateFile, Icmp6SendEcho2,
+    IcmpCloseHandle, IcmpCreateFile, IcmpSendEcho, IcmpSendEcho2, GAA_FLAG_INCLUDE_GATEWAYS,
+    GAA_FLAG_INCLUDE_PREFIX, GET_ADAPTERS_ADDRESSES_FLAGS, ICMPV6_ECHO_REPLY_LH, ICMP_ECHO_REPLY,
+    IF_TYPE_ETHERNET_CSMACD, IF_TYPE_IEEE80211, IF_TYPE_PPP, IF_TYPE_SOFTWARE_LOOPBACK,
+    IF_TYPE_TUNNEL, IP_ADAPTER_ADDRESSES_LH, IP_ADAPTER_DNS_SERVER_ADDRESS_XP,
+    IP_ADAPTER_GATEWAY_ADDRESS_LH, IP_ADAPTER_UNICAST_ADDRESS_LH, IP_OPTION_INFORMATION,
+    MIB_IPFORWARD_TABLE2,
 };
 use windows::Win32::NetworkManagement::Ndis::IfOperStatusUp;
 use windows::Win32::Networking::WinSock::{
-    AF_INET, AF_INET6, AF_UNSPEC, SOCKADDR_IN, SOCKADDR_IN6, SOCKET_ADDRESS,
+    AF_INET, AF_INET6, AF_UNSPEC, IN6_ADDR, IN6_ADDR_0, SOCKADDR_IN, SOCKADDR_IN6, SOCKET_ADDRESS,
 };
 
 use super::super::{AdapterSnapshot, DriverInfo, Ipv4Config, PlatformError, RouteSnapshot};
@@ -400,9 +401,100 @@ pub fn icmp_ping_ttl(target: Ipv4Addr, ttl: u8, timeout: Duration) -> Option<(Ip
     }
 }
 
+/// 带 HopLimit 的 IPv6 ICMP 探测（Tracert 用，Icmp6SendEcho2 + IP_OPTION_INFORMATION.Ttl）。
+pub fn icmp6_ping_ttl(
+    target: Ipv6Addr,
+    hop_limit: u8,
+    timeout: Duration,
+) -> Option<(Ipv6Addr, u64)> {
+    let timeout_ms = timeout.as_millis().clamp(1, u32::MAX as u128) as u32;
+    unsafe {
+        let handle: HANDLE = Icmp6CreateFile().ok()?;
+        let payload = [0u8; 32];
+        let mut reply_buffer = vec![0u8; size_of::<ICMPV6_ECHO_REPLY_LH>() + payload.len() + 64];
+        // Icmp6SendEcho2 的源地址使用未指定地址，由系统选择出口；HopLimit 通过 Ttl 字段传递。
+        let source = SOCKADDR_IN6 {
+            sin6_family: AF_INET6,
+            ..Default::default()
+        };
+        let destination = SOCKADDR_IN6 {
+            sin6_family: AF_INET6,
+            sin6_addr: IN6_ADDR {
+                u: IN6_ADDR_0 {
+                    Byte: target.octets(),
+                },
+            },
+            ..Default::default()
+        };
+        let options = IP_OPTION_INFORMATION {
+            Ttl: hop_limit,
+            ..Default::default()
+        };
+        let replies = Icmp6SendEcho2(
+            handle,
+            None,
+            None,
+            None,
+            &source,
+            &destination,
+            payload.as_ptr() as *const c_void,
+            payload.len() as u16,
+            Some(&options),
+            reply_buffer.as_mut_ptr() as *mut c_void,
+            reply_buffer.len() as u32,
+            timeout_ms,
+        );
+        let _ = IcmpCloseHandle(handle);
+        if replies == 0 {
+            return None;
+        }
+        let reply = &*(reply_buffer.as_ptr() as *const ICMPV6_ECHO_REPLY_LH);
+        // 0 = IP_SUCCESS（到达目标），11013 = 传输中 TTL 过期（中间跳）。
+        if reply.Status != 0 && reply.Status != 11013 {
+            return None;
+        }
+        // IPV6_ADDRESS_EX 为 packed 结构，按值拷贝后再取地址（避免非对齐引用）。
+        let address = reply.Address;
+        Some((ipv6_address(&address), u64::from(reply.RoundTripTime)))
+    }
+}
+
+/// IPV6_ADDRESS_EX -> Ipv6Addr（16 字节按网络序存储，逐 u16 还原内存字节）。
+fn ipv6_address(
+    address: &windows::Win32::NetworkManagement::IpHelper::IPV6_ADDRESS_EX,
+) -> Ipv6Addr {
+    // packed 结构：按值拷贝字段，避免创建非对齐引用。
+    let words: [u16; 8] = address.sin6_addr;
+    let mut octets = [0u8; 16];
+    for (index, word) in words.iter().enumerate() {
+        octets[index * 2..index * 2 + 2].copy_from_slice(&word.to_ne_bytes());
+    }
+    Ipv6Addr::from(octets)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn converts_ipv6_address_ex() {
+        // sin6_addr 在内存中按网络序保存 16 字节（packed 结构，按值拷贝后再转换）。
+        let mut octets = [0u8; 16];
+        octets[0] = 0x20;
+        octets[1] = 0x01;
+        octets[2] = 0x0d;
+        octets[3] = 0xb8;
+        octets[15] = 1;
+        let mut address = windows::Win32::NetworkManagement::IpHelper::IPV6_ADDRESS_EX::default();
+        unsafe {
+            std::ptr::copy_nonoverlapping(
+                octets.as_ptr(),
+                std::ptr::addr_of_mut!(address.sin6_addr) as *mut u8,
+                octets.len(),
+            );
+        }
+        assert_eq!(ipv6_address(&address).to_string(), "2001:db8::1");
+    }
 
     #[test]
     fn classifies_adapter_types() {
