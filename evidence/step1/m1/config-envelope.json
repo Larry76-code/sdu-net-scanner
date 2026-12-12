@@ -1,0 +1,118 @@
+{
+  "envelope": {
+    "envelope_version": 1,
+    "alg": "Ed25519",
+    "kid": "test-2026-12",
+    "payload": {
+      "schema_version": 1,
+      "config_id": "CFG-a06deab47e6b4b20aba5a4b834d1a7d5",
+      "iat": "2026-12-12T18:52:28Z",
+      "exp": "2026-12-19T18:52:28Z",
+      "ticket": {
+        "id": 1,
+        "no": "ZX-TEST-0001",
+        "campus_code": "ZX",
+        "status": "new"
+      },
+      "server": {
+        "base_url": "http://127.0.0.1:5099",
+        "upload_path": "/api/net-tool/report"
+      },
+      "token": {
+        "value": "v1.eyJleHAiOiIyMDI2LTEyLTE5VDE4OjUyOjI4WiIsImp0aSI6ImUzZWVjOGExMjk1ZDQwZjk4Mzc3MTNlMGUxOTIyODdhIiwia2lkIjoidGVzdC0yMDI2LTEyIiwidGlkIjoxfQ.86b92afd95ca21af822c187b1fda60b4bc5d5ae07522242df9cd106376b3c7e5",
+        "expires_at": "2026-12-19T18:52:28Z",
+        "jti": "e3eec8a1295d40f9837713e0e192287a"
+      },
+      "network": {
+        "ssids": [
+          "sdu_net"
+        ],
+        "campus_cidrs": [
+          "10.0.0.0/8",
+          "202.194.0.0/16"
+        ],
+        "gateway_cidrs": [
+          "10.0.0.0/8"
+        ],
+        "campus_dns": [
+          "10.2.12.153"
+        ]
+      },
+      "targets": {
+        "ping": [
+          {
+            "key": "campus_dns",
+            "host": "10.2.12.153"
+          }
+        ],
+        "trace": [
+          {
+            "key": "gateway",
+            "host": "10.0.0.1"
+          }
+        ]
+      },
+      "dns_presets": [
+        {
+          "label": "校内 DNS",
+          "servers": [
+            "10.2.12.153"
+          ]
+        }
+      ],
+      "campuses": [
+        {
+          "code": "ZX",
+          "name": "中心校区"
+        },
+        {
+          "code": "HJL",
+          "name": "洪家楼校区"
+        },
+        {
+          "code": "BTQ",
+          "name": "趵突泉校区"
+        },
+        {
+          "code": "QFS",
+          "name": "千佛山校区"
+        },
+        {
+          "code": "XLS",
+          "name": "兴隆山校区"
+        },
+        {
+          "code": "RJY",
+          "name": "软件园校区"
+        },
+        {
+          "code": "WH",
+          "name": "威海校区"
+        },
+        {
+          "code": "QD",
+          "name": "青岛校区"
+        }
+      ],
+      "collect": {
+        "latency_samples": 10,
+        "traceroute_hops": 30,
+        "traceroute_probes": 5,
+        "speed_down_seconds": 5,
+        "speed_up_seconds": 5
+      },
+      "upload": {
+        "max_bytes": 2097152
+      },
+      "features": {
+        "location": true,
+        "speed": true,
+        "logs": true
+      }
+    },
+    "sig": "7JiQlJAsYDK1dpI-zCXsSPK-qbK3mAPwW1JsE-_RCnvvo4e3namPFMlfQN5cKbj2hyxStCXmPgwYYWSTpEhfDA"
+  },
+  "public_key_b64": "JuffK7AMaHN832WFxlpGMJx4Zv0SLOF30YgDMr4UMJs=",
+  "base_url": "http://127.0.0.1:5099",
+  "ticket_no": "ZX-TEST-0001"
+}
