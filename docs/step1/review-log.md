@@ -274,6 +274,17 @@
 | 主 agent 复跑（集成分支 fcb8652） | ruff ✅ / mypy 114 files ✅ / CI marker 收集 **235**（integration+functional 且非 e2e）/ 新增 M5 文件 **39 passed** / **混沌 5 passed**（设 TOXIPROXY_BIN 后真实执行）/ 全量 non-e2e **604 passed, 7 skipped, 79 deselected**（skip：toxiproxy×2 未设 env、前端 node_modules×1 等） |
 | 结论 | **放行**（主 agent 复跑门禁通过） |
 
+## 3.18 T20 Windows 冒烟（打包/协议注册/深链单实例，2026-12-13 04:00）
+
+| 项 | 结果 |
+|---|---|
+| 打包（含 T19 注册代码） | win11 zip **4,202,227 B**，SHA-256 fb32d9c6f12304d02a88163933df1b04e52c6d4a08b00785bcbb7ff50138b267；exe 11,299,328 B |
+| D40 构建期 | build.rs 强制 release 注入；Step 1 无正式域名 → 打包脚本显式设置 NET_TOOL_ALLOW_NO_BASE_URL=1 并写入 build-meta（正式发布必须注入 https 域名） |
+| HKCU 协议注册 | ✅ key 存在；shell\open\command = `"<exe>" "%1"`；URL Protocol 空值（正确语义） |
+| 深链唤起/单实例 | ✅ Start-Process sdunetscanner://import?... 后进程数 1→1（转发到主实例），主窗口标题正常 |
+| 未自动化 | 导入确认 UI 视觉、剪贴板导入、协议被拦截降级 → A22/A23/A31 标 PARTIAL（需人工/后续 tauri-driver） |
+| 证据 | evidence/step1/build/{README.md,build-meta.json,sdu-net-scanner-*.zip(本地)}、evidence/step1/m2/windows-smoke/windows-smoke.txt |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

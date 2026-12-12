@@ -1,0 +1,9 @@
+packaged_exe: evidence\step1\build\stage-win11\sdu-net-scanner.exe
+exe_size: 11299328
+hkcu_key_exists: True
+hkcu_url_protocol: 
+hkcu_command: "F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\stage-win11\sdu-net-scanner.exe" "%1"
+deep_link_procs_before: 1
+deep_link_procs_after: 1
+deep_link_titles: SDU 网络诊断工具
+conclusion: HKCU 协议注册与深链唤起/单实例转发已自动化验证；导入确认 UI 视觉证据需人工（A22 PARTIAL，A23/A31 同）

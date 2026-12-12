@@ -23,6 +23,12 @@ $log = Join-Path $OutDir "package-win.log"
 function Log([string]$m) { $line = "[{0}] {1}" -f (Get-Date -Format "HH:mm:ss"), $m; Write-Host $line; Add-Content -Path $log -Value $line }
 Set-Content -Path $log -Value ""
 
+# D40：release 构建必须显式注入 NET_TOOL_DEFAULT_BASE_URL；Step 1 尚无正式域名，
+# 未注入时显式设置 NET_TOOL_ALLOW_NO_BASE_URL=1（构建期校验放行）并如实记录。
+if (-not $env:NET_TOOL_DEFAULT_BASE_URL) {
+  if (-not $env:NET_TOOL_ALLOW_NO_BASE_URL) { $env:NET_TOOL_ALLOW_NO_BASE_URL = "1" }
+  Log "D40: 未注入 NET_TOOL_DEFAULT_BASE_URL（Step 1 无正式域名），使用 NET_TOOL_ALLOW_NO_BASE_URL=1；正式发布必须注入 https 域名"
+} else { Log "D40: NET_TOOL_DEFAULT_BASE_URL=$env:NET_TOOL_DEFAULT_BASE_URL" }
 Log "1) 构建前端 + Tauri release（--no-bundle）"
 Push-Location $repo
 try {
@@ -95,7 +101,9 @@ if ($Variant -in @("win10","both")) {
 $meta = [pscustomobject]@{
   built_at = (Get-Date -Format o); variant = $Variant; exe_bytes = (Get-Item $exe).Length;
   version = $version; artifacts = $results;
-  note = "win10 变体需内置 WebView2 固定版运行时；本仓库不提交运行时二进制（体积大），打包机按需下载。"
+  note = "win10 变体需内置 WebView2 固定版运行时；本仓库不提交运行时二进制（体积大），打包机按需下载。";
+  base_url_injected = $env:NET_TOOL_DEFAULT_BASE_URL;
+  allow_no_base_url = $env:NET_TOOL_ALLOW_NO_BASE_URL
 }
 $metaPath = Join-Path $OutDir "build-meta.json"
 $meta | ConvertTo-Json -Depth 6 | Set-Content -Path $metaPath -Encoding utf8
