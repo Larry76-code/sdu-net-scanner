@@ -175,7 +175,11 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T13 | ✅ 已完成（待合并） | impl-core | 12 | ba1d6e2 | 网卡/系统信息/自研 DNS/HTTPS/TCP 预检 | 待合并门禁 |
 | **T15** | ✅ 已完成 | 主 | 8 | 2ac4ab4 + 72cb790/161b2e8 | evidence/step1/m1/（m1-smoke.log/verify.json/m1-e2e.log）；DIAG-S6RX8U 绑定工单 | 主 review 通过（发现 D44） |
 | T18 | ✅ 已完成 | impl-ui-2 | 40 | 5c044ac（merge ef0ec23） | 48 Vitest passed/build/tsc/eslint/prettier 全绿；WiFi/链路/测速/修复/9 stage/知情同意 | 主 review 通过 |
-| T09–T10、T15–T26 | ⏳ 待开始 | 见任务卡 | — | — | — | — |
+| T10 | ✅ 已完成（待复核合并） | impl-server | 14 | 8f0a998 | 网页兜底上传/probe 展示/原始 JSON | 待合并门禁 + rev-server 修复 |
+| T16 | ✅ 已完成 | impl-core | 40 | b237a6a（merge 208f512） | 116 Rust tests；真机 7 网卡/43 BSS/定位/precheck=ok | 主 review 通过 |
+| T17 | 🟡 进行中 | impl-core-2 | — | — | 探测引擎/修复/提权助手 | — |
+| T19（Rust 部分） | 🟡 待 T17 后 | 主 + impl-ui | — | — | 深链注册/单实例转发/opener | — |
+| T11–T18 其余、T20–T26 | 见上方各自状态 | — | — | — | — | — |
 
 > 阶段 1 文档已提交：`b9db9cf`（v1.2 + delta + D35–D43）；评审修正 `b8d343e`/`3626254`/`67d69a6`。
 > 阶段 1 门禁：rev-arch 有条件放行 → 10 项必须修 + 二轮 3 项残留全部处理 → **放行**（review-log §3）。

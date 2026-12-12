@@ -197,6 +197,16 @@
 | 遗留 Rust 配合 | D44 ok 态在 Rust classify（T16 已派）；Rust 成功响应 code 非空；version_check default_base_url 显式 null（已派 impl-core） |
 | 结论 | **放行**，已合并 de9ac85 |
 
+## 3.11 T16 主 review 记录（impl-core）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | b237a6a（合并 208f512）：Windows 平台全量（网卡+驱动/路由/系统/GPU/屏幕/语言/IANA 时区/代理三源/DoH/WiFi IE 解析/当前 AP/WinRT 定位）+ collect_full/cancel_collect + BR-02 access 字段 + D44 classification=ok + 报告全分区映射 + rev-client Rust 修复（上传严格成功判定/store ReplaceFileW 原子替换+启动重验签/DNS 源校验/version null/日志开关/build.rs D40） |
+| 门禁（主 agent 复跑） | build ✅ / 75 Vitest ✅ / tsc ✅ / eslint ✅ / fmt ✅ / clippy ✅ / nextest **116 passed, 2 skipped**（ignored 真机测试） |
+| 真机证据 | 7 适配器、3 默认路由、WiFi 扫描 43 BSS + 当前 AP 可读、GPU RTX 5070 Ti、屏幕、WinRT 定位成功、DNS 查询、D44 precheck=ok、access=not_campus（本机不在校园网） |
+| 偏差（接受） | network 增 access 字段（BR-02/03 暴露）；报告 adapter prefix 暂 0、IPv6 暂空；WiFi 带宽/标准为 IE 近似；DoH 尽力而为；T17 分区占位（perf/traceroute 空、speed=skipped） |
+| 结论 | 放行（T17 完成后重跑 M2 端到端并复核报告全分区） |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
