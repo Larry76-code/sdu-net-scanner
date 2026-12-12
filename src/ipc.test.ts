@@ -1,25 +1,179 @@
-import { describe, expect, it } from "vitest";
-import type { AppInfo } from "./ipc";
-import { createIpc } from "./ipc";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-describe("ipc 冒烟测试", () => {
-  it("app_info 通过注入的 invoker 调用后端命令并返回应用信息", async () => {
-    const calls: string[] = [];
-    const fakeInfo: AppInfo = { name: "sdu-net-scanner", version: "0.1.0", platform: "windows" };
-    const invoker = <T>(command: string): Promise<T> => {
-      calls.push(command);
-      return Promise.resolve(fakeInfo as unknown as T);
-    };
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn(),
+  isTauri: vi.fn(),
+}));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(),
+}));
 
-    const info = await createIpc(invoker).appInfo();
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import {
+  EVENT_COLLECT_PROGRESS,
+  EVENT_IMPORT_PENDING,
+  IpcError,
+  createIpc,
+  normalizeIpcError,
+} from "./ipc";
+import type { CollectProgress, ImportPreview } from "./ipc";
 
-    expect(calls).toEqual(["app_info"]);
-    expect(info).toEqual(fakeInfo);
+/** 非泛型替身，便于断言命令名与参数（真实 invoke 是泛型函数）。 */
+const invokeMock = vi.mocked(
+  invoke as unknown as (command: string, args?: Record<string, unknown>) => Promise<unknown>,
+);
+const isTauriMock = vi.mocked(isTauri);
+const listenMock = vi.mocked(
+  listen as unknown as (
+    eventName: string,
+    handler: (event: { payload: unknown }) => void,
+  ) => Promise<() => void>,
+);
+
+const PREVIEW: ImportPreview = {
+  import_id: "imp-1",
+  kind: "import_code_link",
+  ticket_no: "ZX-20260308-0001",
+  campus_code: "ZX",
+  campus_name: "中心校区",
+  server_host: "net-tool.test.invalid",
+  expires_at: "2026-12-20T00:00:00Z",
+  kid: "test-2026-12",
+  requires_network: true,
+  warnings: [],
+};
+
+beforeEach(() => {
+  invokeMock.mockReset();
+  listenMock.mockReset();
+  isTauriMock.mockReset();
+  isTauriMock.mockReturnValue(true);
+  invokeMock.mockResolvedValue(null);
+});
+
+describe("ipc 契约封装", () => {
+  it("按 ipc-contract 调用每个命令（命令名与参数 snake_case）", async () => {
+    const client = createIpc();
+    const cases: ReadonlyArray<{
+      readonly run: () => Promise<unknown>;
+      readonly command: string;
+      readonly args?: Record<string, unknown>;
+    }> = [
+      { run: () => client.appInfo(), command: "app_info" },
+      { run: () => client.configCurrent(), command: "config_current" },
+      {
+        run: () => client.configImportPreview("sdunetscanner://import?code=abc"),
+        command: "config_import_preview",
+        args: { text: "sdunetscanner://import?code=abc" },
+      },
+      {
+        run: () => client.configImportConfirm("imp-1"),
+        command: "config_import_confirm",
+        args: { import_id: "imp-1" },
+      },
+      { run: () => client.configClear(), command: "config_clear" },
+      { run: () => client.collectMinimal(), command: "collect_minimal" },
+      { run: () => client.reportBuildAndUpload(), command: "report_build_and_upload" },
+      { run: () => client.reportExport(), command: "report_export" },
+      { run: () => client.versionCheck(), command: "version_check" },
+    ];
+
+    for (const item of cases) {
+      invokeMock.mockClear();
+      await item.run();
+      const calls = invokeMock.mock.calls;
+      expect(calls.length).toBe(1);
+      const first = calls[0];
+      if (first === undefined) {
+        throw new Error("缺少 invoke 调用");
+      }
+      expect(first[0]).toBe(item.command);
+      expect(first[1]).toEqual(item.args);
+    }
   });
 
-  it("后端错误原样向上抛出，供 UI 降级处理", async () => {
-    const invoker = <T>(): Promise<T> => Promise.reject(new Error("ipc unavailable"));
+  it("默认实现透传 invoke 的返回值", async () => {
+    invokeMock.mockResolvedValue(PREVIEW);
+    await expect(createIpc().configImportPreview("x")).resolves.toEqual(PREVIEW);
+  });
 
-    await expect(createIpc(invoker).appInfo()).rejects.toThrow("ipc unavailable");
+  it("注入 invoker 时使用替身而不触碰 Tauri", async () => {
+    const calls: Array<{ command: string; args?: Record<string, unknown> }> = [];
+    const client = createIpc({
+      invoke: async <T>(command: string, args?: Record<string, unknown>): Promise<T> => {
+        calls.push({ command, args });
+        return null as T;
+      },
+    });
+
+    await client.configImportConfirm("imp-9");
+    expect(calls).toEqual([{ command: "config_import_confirm", args: { import_id: "imp-9" } }]);
+    expect(invokeMock).not.toHaveBeenCalled();
+  });
+
+  it("非 Tauri 环境 (jsdom) 抛 IpcError 而非 TypeError", async () => {
+    isTauriMock.mockReturnValue(false);
+    const client = createIpc();
+    await expect(client.appInfo()).rejects.toBeInstanceOf(IpcError);
+    await expect(client.appInfo()).rejects.toMatchObject({ code: "internal" });
+  });
+
+  it("后端错误对象归一化为 IpcError（code 可用于文案映射）", async () => {
+    invokeMock.mockRejectedValue({ code: "config_tampered", message: "签名校验失败" });
+    const client = createIpc();
+
+    await expect(client.configImportPreview("bad")).rejects.toMatchObject({
+      code: "config_tampered",
+      message: "签名校验失败",
+    });
+  });
+
+  it("normalizeIpcError 兼容字符串 / Error / 空值", () => {
+    expect(normalizeIpcError("boom")).toMatchObject({ code: "internal", message: "boom" });
+    expect(normalizeIpcError(new Error("oops"))).toMatchObject({
+      code: "internal",
+      message: "oops",
+    });
+    expect(normalizeIpcError(null)).toMatchObject({ code: "internal" });
+  });
+
+  it("订阅 collect_progress 事件并解包 payload", async () => {
+    listenMock.mockResolvedValue(() => {});
+    const progress: CollectProgress = {
+      run_id: "run-1",
+      stage: "adapters",
+      pct: 42,
+      message: "正在读取网卡信息…",
+    };
+    const handler = vi.fn();
+
+    await createIpc().onCollectProgress(handler);
+
+    const calls = listenMock.mock.calls;
+    expect(calls.length).toBe(1);
+    const first = calls[0];
+    if (first === undefined) {
+      throw new Error("缺少 listen 调用");
+    }
+    expect(first[0]).toBe(EVENT_COLLECT_PROGRESS);
+    first[1]({ payload: progress });
+    expect(handler).toHaveBeenCalledWith(progress);
+  });
+
+  it("订阅 import_pending 事件并解包 payload", async () => {
+    listenMock.mockResolvedValue(() => {});
+    const handler = vi.fn();
+
+    await createIpc().onImportPending(handler);
+
+    const calls = listenMock.mock.calls;
+    const first = calls[0];
+    if (first === undefined) {
+      throw new Error("缺少 listen 调用");
+    }
+    expect(first[0]).toBe(EVENT_IMPORT_PENDING);
+    first[1]({ payload: { import_id: "imp-1", preview: PREVIEW } });
+    expect(handler).toHaveBeenCalledWith({ import_id: "imp-1", preview: PREVIEW });
   });
 });

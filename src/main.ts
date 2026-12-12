@@ -1,22 +1,30 @@
 import "./styles/main.css";
-import { ipc } from "./ipc";
-import { createAppView } from "./views/app";
+import { ipc, isTauri } from "./ipc";
+import { createAppView, renderBrowserPreviewNotice } from "./views/app";
 
-async function bootstrap(): Promise<void> {
+function getRoot(): HTMLElement {
   const root = document.querySelector<HTMLElement>("#app");
   if (root === null) {
     throw new Error("未找到应用挂载点 #app");
   }
-
-  const view = createAppView(root);
-  try {
-    view.showAppInfo(await ipc.appInfo());
-  } catch {
-    // 浏览器预览（非 Tauri 环境）下 invoke 不可用，降级展示。
-    view.showAppInfoUnavailable();
-  }
+  return root;
 }
 
-void bootstrap().catch((error: unknown) => {
+function bootstrap(): void {
+  const root = getRoot();
+  if (!isTauri()) {
+    // 浏览器预览（非 Tauri 环境）下 invoke 不可用，展示降级页。
+    renderBrowserPreviewNotice(root);
+    return;
+  }
+  const controller = createAppView(root, ipc);
+  void controller.start().catch((error: unknown) => {
+    console.error("应用启动失败", error);
+  });
+}
+
+try {
+  bootstrap();
+} catch (error) {
   console.error("应用启动失败", error);
-});
+}
