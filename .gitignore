@@ -30,3 +30,6 @@ contract/test-keys.json
 Thumbs.db
 evidence/step1/m1/client-data/
 !evidence/step1/**/*.log
+evidence/step1/build/*.zip
+evidence/step1/build/stage-*
+evidence/step1/build/webview2-fixed
