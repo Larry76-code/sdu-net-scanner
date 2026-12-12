@@ -1,0 +1,20 @@
+# 构建产物与本地缓存
+target/
+node_modules/
+dist/
+build/
+*.log
+
+# 本地配置/密钥（不提交）
+.env
+.env.*
+*.local
+*.secret
+
+# 工作树/临时目录（Step 1 起的 git worktree 放在仓库外，此处兜底）
+.worktrees/
+.step1-worktrees/
+
+# OS
+.DS_Store
+Thumbs.db

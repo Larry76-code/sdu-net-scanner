@@ -1,0 +1,366 @@
+[
+ {
+  "id": "scope",
+  "header": "1/16 交付范围",
+  "question": "本阶段（Step 0）除 architecture.md 和 service_logic.md 外，是否还要产出接口契约/数据模型草案，或可运行的技术验证原型？是否允许本阶段修改 sdu-ticket-system 服务端代码？",
+  "options": [
+   {
+    "label": "仅两份文档，服务端只做设计（推荐）",
+    "description": "本阶段不改任何代码，服务端接口在文档中定义，后续阶段实施。"
+   },
+   {
+    "label": "文档 + 服务端接口契约与数据模型草案",
+    "description": "额外产出字段表/接口契约/迁移草案，仍不改代码。"
+   },
+   {
+    "label": "文档 + 可运行技术验证原型",
+    "description": "在 Windows 上先验证 WiFi 扫描、tracert、测速、上传等关键能力。"
+   },
+   {
+    "label": "文档 + 直接实现服务端上传接口",
+    "description": "本阶段就在 fix/security_bug_fix 分支改服务端代码。"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ],
+  "multi_select": true
+ },
+ {
+  "id": "repos",
+  "header": "2/16 仓库与分支",
+  "question": "sdu-net-scanner 目前是空目录且不是 git 仓库。辅助工具的代码和两份文档应放在哪里、如何管理版本？（服务端改动按你的要求只会在 sdu-ticket-system 的 fix/security_bug_fix 分支进行，该分支当前已检出）",
+  "options": [
+   {
+    "label": "在 sdu-net-scanner 初始化独立 git 仓库，用功能分支开发（推荐）",
+    "description": "与工单系统仓库分离，便于单独发布 Windows/macOS/Android 产物。"
+   },
+   {
+    "label": "放进 sdu-ticket-system 仓库（如 tools/net-scanner/）",
+    "description": "与现有服务端同仓管理、共享 CI，但仓库体积与发布耦合。"
+   },
+   {
+    "label": "不建 git，仅作为工作目录放文档和代码",
+    "description": "最简单，但没有版本与发布追溯。"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ]
+ },
+ {
+  "id": "stack",
+  "header": "3/16 技术栈与界面",
+  "question": "技术栈与界面形态的约束？（可多选；如果团队有更熟悉的语言请自定义说明）我在 git 历史中发现你们之前做过一版 Rust 探针（Windows x64 + Android，后被纯网页方案替换），可复用作基线。",
+  "options": [
+   {
+    "label": "复用上一版 Rust 探针：Rust core + 平台原生壳，接受 Rust 维护成本"
+   },
+   {
+    "label": "图形界面，向导式，面向普通学生（连网→采集→切网→上传）"
+   },
+   {
+    "label": "图形界面，功能全，面向网管值班员（参数可调、报告可导出）"
+   },
+   {
+    "label": "命令行即可（体积小、便于电话/远程指导用户运行）"
+   },
+   {
+    "label": "无偏好，由你比较后给出方案与理由"
+   }
+  ],
+  "multi_select": true
+ },
+ {
+  "id": "privilege",
+  "header": "4/16 提权与快速修复",
+  "question": "“快速修复”（修改 DNS / 系统时间 / 代理 / ARP 恢复）是否允许工具请求管理员权限并直接修改系统设置？",
+  "options": [
+   {
+    "label": "允许提权自动修复：每项修复前弹 UAC/sudo 授权 + 用户确认，失败可回滚（推荐）"
+   },
+   {
+    "label": "只检测不修改，输出修复指引由用户手动操作"
+   },
+   {
+    "label": "检测 + 仅自动修无需提权的项；需要提权的只引导"
+   },
+   {
+    "label": "桌面端（Windows/macOS）允许提权修复；Android 无 root 只检测/引导"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ]
+ },
+ {
+  "id": "signing",
+  "header": "5/16 代码签名",
+  "question": "是否已有或计划申请 Windows 代码签名证书、Apple Developer ID（含 macOS 公证 notarization）？这决定安装体验（SmartScreen/Gatekeeper 拦截）、以及“每工单重新签名”方案是否可行。",
+  "options": [
+   {
+    "label": "两者都有，可实现无警告安装（Windows Authenticode + macOS notarization）"
+   },
+   {
+    "label": "只有 Windows 签名证书，macOS 接受右键打开/手动放行"
+   },
+   {
+    "label": "只有 Apple Developer，Windows 接受 SmartScreen 提示"
+   },
+   {
+    "label": "都没有，接受拦截并附手动放行说明"
+   },
+   {
+    "label": "不确定/需要先评估申请成本与流程"
+   }
+  ]
+ },
+ {
+  "id": "ticket_embed",
+  "header": "6/16 工单 ID 注入",
+  "question": "“执行文件下发时带对应工单 ID”如何实现？另外请说明工单 ID 指 ticket_no（如 ZX-20260308-0001）还是数据库数字 id。",
+  "options": [
+   {
+    "label": "下载时按工单动态生成并重新签名（最安全，需要在线签名服务/密钥，成本最高）"
+   },
+   {
+    "label": "签名一次 + 工单 ID 放随附配置/sidecar/压缩包命名，程序启动读取（推荐，无需重签）"
+   },
+   {
+    "label": "签名一次 + 下载链接带一次性工单令牌，程序首次联网换取绑定（但采集需离线，要先联网一次）"
+   },
+   {
+    "label": "程序不带工单 ID，上传后返回短码由用户填入工单（旧方案，不满足“无需输入”）"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ]
+ },
+ {
+  "id": "platforms",
+  "header": "7/16 平台基线",
+  "question": "需要支持的最低系统版本、架构与 Android 分发方式？（可多选）",
+  "options": [
+   {
+    "label": "Windows 10 1809+ / 11，x64"
+   },
+   {
+    "label": "还要 Windows ARM64"
+   },
+   {
+    "label": "macOS 12+，Intel + Apple Silicon 双架构"
+   },
+   {
+    "label": "Android 8.0 (API 26)+，侧载 APK 即可（允许定位/附近 WiFi 权限）"
+   },
+   {
+    "label": "Android 12 (API 31)+（权限模型变化大，实现更可控）"
+   },
+   {
+    "label": "还必须上架应用商店 / 兼容纯血鸿蒙"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ],
+  "multi_select": true
+ },
+ {
+  "id": "location",
+  "header": "8/16 定位来源",
+  "question": "“收集当前设备位置”允许用哪些来源？（可多选，决定定位精度与合规）",
+  "options": [
+   {
+    "label": "系统定位：Windows Location API / macOS CoreLocation / Android GPS+网络定位"
+   },
+   {
+    "label": "WiFi BSSID 指纹映射到校内 AP 位置库（学校有现成 AP 资产库可提供）"
+   },
+   {
+    "label": "WiFi BSSID 采集后由服务端逐步建立指纹库（目前无现成资产库）"
+   },
+   {
+    "label": "基站三点定位（需要基站坐标库或高德/腾讯/Google LBS API key，请说明能否提供）"
+   },
+   {
+    "label": "IP 归属地（精度低，只到校区/城市）"
+   },
+   {
+    "label": "用户手动选择校区/楼栋/房间作为兜底"
+   }
+  ],
+  "multi_select": true
+ },
+ {
+  "id": "privacy",
+  "header": "9/16 隐私与采集边界",
+  "question": "采集范围与隐私红线？（可多选）",
+  "options": [
+   {
+    "label": "全量采集：含周边所有 SSID/BSSID、网卡 MAC、硬件序列号；仅授权人员可见"
+   },
+   {
+    "label": "采集但脱敏：MAC 做哈希/掩码、序列号不入库"
+   },
+   {
+    "label": "只采集学校 SSID（如 sdu_net）和当前连接 AP，不采集周边个人热点"
+   },
+   {
+    "label": "允许采集，但用户可勾选排除项/逐项授权"
+   },
+   {
+    "label": "系统信息只到型号/系统版本/驱动版本级，不采集用户名、已安装软件、进程列表"
+   }
+  ],
+  "multi_select": true
+ },
+ {
+  "id": "workflow",
+  "header": "10/16 业务流程澄清（关键）",
+  "question": "需求 2.1/2.2 存在歧义：“先检测能否接入互联网”与“采集时要求连 sdu_net/网线（无互联网）”如何排序？“若 sdu_net 未找到或网线拔出，则要求用户不连接互联网”具体指什么处理？",
+  "options": [
+   {
+    "label": "顺序：互联网预检 → 连 sdu_net/网线 → 采集 → 切移动网络 → 上传；找不到 sdu_net/网线拔出则中止采集并提示"
+   },
+   {
+    "label": "顺序：连 sdu_net/网线 → 采集（预检只查校园网内可达，不查互联网）→ 切移动网络 → 上传"
+   },
+   {
+    "label": "不强制 sdu_net/网线：有互联网（含手机热点）也可以采集"
+   },
+   {
+    "label": "其他（请写出完整顺序与每个分支的处理）"
+   }
+  ]
+ },
+ {
+  "id": "upload",
+  "header": "11/16 上传与报告模型",
+  "question": "采集完成、用户切到移动网络后，报告如何上传并归属工单？是否复用现有 DiagnosticReport（source=probe、短码 DIAG-XXXXXX、值班员同一面板查看、未绑定 24 小时清理、现上限 64KB）？",
+  "options": [
+   {
+    "label": "工具带工单令牌直接上传并自动绑定工单；另提供网页上传离线报告文件（推荐）"
+   },
+   {
+    "label": "工具上传后返回短码，用户自己填到工单（旧方案）"
+   },
+   {
+    "label": "复用现有报告模型与面板，但报告上限提高到 2MB、保留期另行确定"
+   },
+   {
+    "label": "新建独立模型/独立值班员页面"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ]
+ },
+ {
+  "id": "targets",
+  "header": "12/16 探测目标与参数",
+  "question": "ping/抖动/丢包的目标、tracert 协议（ICMP/TCP/UDP）、最大跳数、每跳探测次数、是否要求 IPv4+IPv6 双栈，由谁定义？",
+  "options": [
+   {
+    "label": "服务端下发可配置目标列表（管理员后台维护），离线时用内置默认（推荐）"
+   },
+   {
+    "label": "客户端硬编码固定目标（网关、校园 DNS 10.2.12.153、css/test/www/pass、公网对照）"
+   },
+   {
+    "label": "用户在界面选择/自定义目标"
+   },
+   {
+    "label": "由你给出默认参数（如 30 跳、每跳 5 次探测、IPv4+IPv6 双栈）"
+   },
+   {
+    "label": "其他（请写明具体要求）"
+   }
+  ],
+  "multi_select": true
+ },
+ {
+  "id": "speed",
+  "header": "13/16 测速实现",
+  "question": "test.sdu.edu.cn 是 LibreSpeed 站点（后端有 /backend/garbage.php、/backend/empty.php、/backend/getIP.php）。是否允许工具直接调用其后端做上下行测速，而不是打开网页？",
+  "options": [
+   {
+    "label": "允许，按官网同协议（约 5s 下行 + 5s 上行），结果需接近官网数值"
+   },
+   {
+    "label": "允许，但只用固定小块（如 1MB 下行 / 512KB 上行）快速测"
+   },
+   {
+    "label": "不允许直接调用后端，只能打开网页由用户查看/手填"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ]
+ },
+ {
+  "id": "fixes",
+  "header": "14/16 快速修复细节",
+  "question": "时钟、代理、ARP、DNS 四项的判定标准与动作由谁定？（请选择可接受的产品行为）",
+  "options": [
+   {
+    "label": "由你在架构中给默认值：时钟偏差>120s 提示/同步；代理不可达则临时禁用并在上传后恢复；网关 MAC 不一致则清 ARP 缓存/静态绑定；DNS 不可用推荐 223.5.5.5 / 119.29.29.29 / 114.114.114.114 并确认后修改"
+   },
+   {
+    "label": "必须逐项按我给的规格实现（请在自定义写明判定标准与动作）"
+   },
+   {
+    "label": "只检测并以报告/指引呈现，不改任何设置"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ]
+ },
+ {
+  "id": "acceptance",
+  "header": "15/16 测试与验收",
+  "question": "三平台如何验收？当前开发机只有 Windows，macOS/Android 测试资源如何解决？",
+  "options": [
+   {
+    "label": "提供 macOS/Android 真机或可用的远程测试机"
+   },
+   {
+    "label": "用 GitHub Actions（macOS runner + Android 构建/模拟器）自动构建与冒烟"
+   },
+   {
+    "label": "只有 Windows 能实测，其余平台按文档交付、后续再验"
+   },
+   {
+    "label": "由你制定测试策略并给出证据要求"
+   }
+  ],
+  "multi_select": true
+ },
+ {
+  "id": "misc",
+  "header": "16/16 其他硬性约束",
+  "question": "还有哪些硬性约束？（可多选或自定义补充）",
+  "options": [
+   {
+    "label": "安装包体积上限（如 <15MB）与启动时间（如 <3s）"
+   },
+   {
+    "label": "纯中文界面、离线可用、不依赖 CDN/外网"
+   },
+   {
+    "label": "需要自动更新/版本检查"
+   },
+   {
+    "label": "需要开源可审计，避免 GPL/闭源商业组件"
+   },
+   {
+    "label": "需要崩溃/使用日志上报"
+   },
+   {
+    "label": "无特殊要求"
+   }
+  ],
+  "multi_select": true
+ }
+]

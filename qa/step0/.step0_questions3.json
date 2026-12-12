@@ -1,0 +1,81 @@
+[
+ {
+  "id": "stack3",
+  "header": "1/4 非 Rust 技术栈",
+  "question": "Tauri 的后端固定 Rust、无法替换。与它“Web UI + 原生后端、一套代码三端”最接近的非 Rust 方案是 Capacitor+Electron（Web UI + Node 后端；Android 用 Capacitor）；单一代码库单 UI 的主流方案是 Flutter / Kotlin Multiplatform / .NET MAUI。请选择方向（architecture.md 会论证）：",
+  "options": [
+   {
+    "label": "Flutter（Dart 一套 UI；Win/macOS/Android 都是一等支持；WiFi 可用 layrz_wifi 插件或自写平台通道；其余系统 API 用 Kotlin/Swift/C++/C# 原生模块；体积约 25-40MB，无 WebView2 依赖）（推荐）"
+   },
+   {
+    "label": "Capacitor + Electron（TypeScript/Web UI 一套；Android 用 Capacitor + Kotlin 插件，Win/macOS 用 Electron 主进程调系统命令/原生模块；最接近“非 Rust 的 Tauri”，团队 JS 上手快；体积约 100MB+、内存占用高、每工单分发包大）"
+   },
+   {
+    "label": "Kotlin Multiplatform + Compose（Kotlin 一套 UI；Android 原生，Win/macOS 走 JVM + JNA；打包约 60-100MB，macOS 分发较复杂）"
+   },
+   {
+    "label": ".NET MAUI（C# 一套 UI；Win/Android 可在 Windows 构建，macOS 需 Mac + Mac Catalyst；系统 API 用 P/Invoke/绑定）"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ]
+ },
+ {
+  "id": "location_lbs",
+  "header": "2/4 基站定位可行性",
+  "question": "你选择了“基站三点定位”，但第一轮未说明能否提供基站坐标库或第三方 LBS API key。请确认：",
+  "options": [
+   {
+    "label": "可提供高德/腾讯 LBS API key（或离线基站库），工具调用基站定位"
+   },
+   {
+    "label": "不能提供；不做基站三角定位，Android 用系统 GPS/网络定位（系统本身会参考基站），只上报 CellInfo 原始数据供服务端后续分析（推荐）"
+   },
+   {
+    "label": "只上报 CellInfo 原始数据，定位由服务端后续用自有数据映射"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ]
+ },
+ {
+  "id": "precheck",
+  "header": "3/4 互联网预检具体做法",
+  "question": "请把“互联网预检”定义清楚：在哪个网络状态下、探测哪些目标、各结果分别走什么分支？特别地，sdu_net 本身可能没有互联网时如何处理？",
+  "options": [
+   {
+    "label": "在用户当前（故障）网络上按 默认网关 → 校内 DNS 10.2.12.153 → 校内站点 → 公网 的顺序探测，用来区分“AP/线路正常但无互联网”“终端配置问题”“AP/线路离线”；预检失败仍继续采集（推荐）"
+   },
+   {
+    "label": "预检只在“已连上校园网”后判定校园网内可达性，不判公网；公网可达性留到切移动网络上传阶段"
+   },
+   {
+    "label": "先让用户临时切到可用网络（手机热点）确认设备本身能上网，再切回 sdu_net 采集"
+   },
+   {
+    "label": "其他（请写出预检顺序/目标/分支）"
+   }
+  ]
+ },
+ {
+  "id": "sidecar_mac",
+  "header": "4/4 Windows/macOS 配置注入",
+  "question": "外置 sidecar 在 macOS 上会因用户只把 .app 拖进“应用程序”而丢失配置（当前无代码签名，修改 App 包不会破坏签名）。Windows/macOS 采用哪种方式？",
+  "options": [
+   {
+    "label": "每工单把配置注入 macOS App 包 Resources / Windows exe 资源；用户随便移动也不丢；将来加签名时改为每工单重签（推荐）"
+   },
+   {
+    "label": "坚持外置 sidecar（zip 内 exe/app + config.json），读取失败时提示重新下载或扫码"
+   },
+   {
+    "label": "macOS 用 .pkg 安装器把配置写入 Application Support（需要 macOS 构建机）"
+   },
+   {
+    "label": "其他（请自定义说明）"
+   }
+  ]
+ }
+]
