@@ -30,7 +30,7 @@
 | 服务端 | `.venv\Scripts\python.exe -m pytest`、`ruff check/format`、`mypy`、`bandit`、`pip-audit`、`coverage` | Python 3.13.12 / pytest 9.2.0 |
 | 契约/端到端 | `scripts\run-m1-smoke.ps1`、tauri-driver 2.2.0 + msedgedriver 159.0.4402.55、Playwright（服务端 e2e） | 已装 |
 | 混沌 | toxiproxy 2.12.0（`.test-tools\bin\toxiproxy-server.exe`）+ 进程内故障开关/mock | 已装 |
-| Android | `cargo tauri android build --target x86_64/aarch64`、AVD `Medium_Phone_API_37.0`、adb 37.0.3 | SDK 37 / NDK 29.0.13846066 / Gradle 9.9.2 / JBR 25.0.4.1 |
+| Android | `cargo tauri android build --target x86_64/aarch64`、AVD `Medium_Phone_API_37.0`、adb 37.0.3 | SDK 37 / NDK 29.0.13846066 / **Gradle 以 Tauri 模板 wrapper 为准（首构建下载并记录；env-check 未预装全局 gradle）** / JBR 25.0.4.1 |
 
 > 服务端测试注意：worktree 内无 `.venv`/`.test-tools`（gitignored），统一用主仓库绝对路径的 Python 与 toxiproxy；证据中记录实际命令与工作目录。
 
@@ -86,6 +86,24 @@
 | A30 默认服务地址更新 | 客户端单元 + 服务端 mock | 返回新 https 地址 | 持久化断言 | ⏳ |
 | A31 协议注册失败降级 | Windows 实机（模拟 HKCU 写失败） | 提示剪贴板 | 截图 | ⏳ |
 | A32 Android 自动读剪贴板 | AVD | 复制后打开工具 | 截图 | ⏳ |
+
+## 4.1 Deferred to Step 2 (macOS) 用例清单（逐条，Step 1 不执行、不计入通过率）
+
+| 用例 | 内容 | 状态 |
+|---|---|---|
+| D-M01 | macOS universal（x86_64+arm64）构建 + ad-hoc 签名 + entitlements | DEFERRED(STEP2) |
+| D-M02 | macOS 启动/UI 渲染/冷启动性能 | DEFERRED(STEP2) |
+| D-M03 | CoreWLAN WiFi 扫描/BSSID/当前 AP（+定位权限/entitlement） | DEFERRED(STEP2) |
+| D-M04 | CoreLocation 定位 + 权限拒绝降级 | DEFERRED(STEP2) |
+| D-M05 | 系统信息（IOKit/SystemConfiguration）/网卡/驱动/DNS/代理 | DEFERRED(STEP2) |
+| D-M06 | ICMP datagram + IP_TTL 自研 ping/tracert（双栈） | DEFERRED(STEP2) |
+| D-M07 | 时钟/代理/DNS 提权修复（Authorization Services + 回滚） | DEFERRED(STEP2) |
+| D-M08 | Info.plist URL Types 协议注册 + 剪贴板导入 | DEFERRED(STEP2) |
+| D-M09 | Gatekeeper 放行路径（右键打开/xattr）说明验证 | DEFERRED(STEP2) |
+| D-M10 | A19 全部子项（含 DoH 检测提示、降级路径） | DEFERRED(STEP2) |
+| D-M11 | macOS 产物登记 + 下载页变体 + 报告 platform/arch 枚举 | DEFERRED(STEP2) |
+
+> 约束口径：**产品运行时不调用任何系统命令**；测试/构建中若使用 `tracert`/`codesign`/`xattr` 等**仅作对照/打包**，必须记录命令与证据，且不得进入产品代码路径（A17 的系统 tracert 对照同理）。
 
 ## 5. API-01~12 契约测试矩阵
 

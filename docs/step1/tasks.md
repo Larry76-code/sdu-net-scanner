@@ -18,6 +18,20 @@
 - **完成定义**：服务端 + Windows + Android 实现并验收通过（A01–A18、A20–A32；API-01~12；11 类测试；安全/隐私/可用性）；`docs/step1/report.md` 明示 macOS 未完成；证据齐全且可复跑。
 - **硬约束**：纯本地、不 push、无云端/远程 CI；main 只读；不调用系统命令；不提交密钥；不伪造测试结果；版本冻结（见 architecture §16.3）。
 
+## 0.1 用户授权与预设决策（2026-12-13，规则 1 的显式授权依据）
+
+用户对"无人值守执行"的授权（原话要点，已记录）：
+
+| 断点 | 授权处理 |
+|---|---|
+| **Node 26 ↔ Vite/Tauri 兼容性** | **必须用尽手段反复提醒用户（含播放音频提醒）**；若 **1 小时内无用户确认动作 → 停止当前轮**。不得自行升级/降级 Node/Vite/Tauri。 |
+| AVD 启动失败 | 预设：AVD → MuMu → 用户 VM/真机 → 仍失败则 A20 标 **PARTIAL** 并继续，如实记录。 |
+| 关键路径预计 >160h | 预设：**不裁剪范围**，继续执行并在下一次汇报中报告；用户回来决策。 |
+| 迁移编号冲突 | 预设：按仓库实际 Alembic 链顺延并记录（**T01 已确认 0014 可用**，无需顺延）。 |
+| 验收人工环节（UAC 提权 A08–A10、切热点/断网 A01/A11、深链点击 A22、真实 WiFi/BSSID A05/A06、Win10 真机） | **全部留到用户在场时执行，排在最后**；无人值守期间标 **PARTIAL / UNVERIFIED**，不伪造。 |
+| 决策 D36/D40/D41 | **用户全部同意**（D36 API37+arm64/x86_64；D40 构建期注入；D41 Win10 仅构建+Win11 冒烟）。 |
+| 正式域名 | **暂未确定**：按 D40 用可配置占位；测试先跑 localhost（仅 debug/test profile 允许 http loopback）。 |
+
 ## 1. 执行顺序总览（关键路径与并行组）
 
 ```text
@@ -140,8 +154,8 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | ID | 状态 | 负责人 | 实际人时 | commit | 证据路径 | 评审结论 |
 |---|---|---|---|---|---|---|
 | T00 | ✅ 已完成 | 主 | 2 | b9db9cf（含 env-check/kickoff） | evidence/step1/env-check.txt | — |
-| T01 | ⏳ 待开始 | impl-server | — | — | evidence/step1/server-recon.md | — |
-| T02 | ⏳ 待开始 | 主+impl-core | — | — | — | — |
+| T01 | ✅ 已完成 | impl-server | 3 | （证据文件由主 agent 随文档提交） | evidence/step1/server-recon.md（538 行） | 结论已并入 §10 |
+| T02 | 🟡 进行中 | impl-core | — | — | — | — |
 | T03 | ⏳ 待开始 | 主 | — | — | evidence/step1/keys-fingerprint.txt | — |
 | T04 | ⏳ 待开始 | impl-server | — | — | contract/vectors/ | — |
 | T05–T26 | ⏳ 待开始 | 见任务卡 | — | — | — | — |
@@ -176,3 +190,35 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | MS6 | macOS 产物登记与下载页变体 + 文档（放行说明：右键打开/xattr） | MS4 | 6h | `net_tool_releases` 登记、`/net-tool` 页面 | 下载页出现 macOS 变体且 SHA-256 正确；用户放行说明发布 |
 
 **Step 2 验收条件（整体）**：MS1–MS6 完成 + A19 通过 + 代码审查（含"不调用系统命令"复核）+ macOS 构建产物 SHA-256 + 在 macOS VM 的完整主流程（导入→采集→上传→工单详情可见）证据。**Step 1 报告中 macOS 一律表述为"未完成 / deferred"，不得出现在完成清单中。**
+
+## 10. T01 勘察结论与队列修订（2026-12-13）
+
+> T01 报告：`evidence/step1/server-recon.md`（538 行，含 `文件:行号` 证据）。以下为对本队列的**有效修订**，与任务卡冲突时以本节为准。
+
+### 10.1 已确认事实（D37 落定）
+
+| 项 | 结论 |
+|---|---|
+| 迁移链 | `ticket/migrations/versions/` 共 13 个（0001–0013），线性；head=`0013`（主仓库同）；**`0014_net_tool` 可用，固定 0014**，`down_revision="0013"` |
+| 迁移执行 | `create_app()` → `ticket.schema.upgrade()`（线程锁）→ `flask_migrate.upgrade()` → WAL；`/readyz` 比对 head |
+| 测试建库 | 普通用例 `db.drop_all(); db.create_all()`（不跑迁移）；仅 `test_schema.py` 空库跑真实迁移 + `compare_metadata` → **模型与迁移必须同步改，FK/索引名显式一致（参考 0012/0013 batch 写法）** |
+| CSRF | 全局 `csrf.init_app(app)` 零豁免；**API-06/07/09 必须逐视图 `csrf.exempt`**（否则 400 HTML，且测试 client 默认关 CSRF 覆盖不到） |
+| 路由 | main 蓝图已有绝对路径先例；**建议蓝图按模块拆文件**，解除 T07→T10 单文件串行 |
+| 分析器 | 现有 `ticket_diag_views()` 对所有 source 无条件用 web 分析器，值班员模板强依赖 `sections.network/perf/targets/client/...` → `net_tool_analyzer` 必须产出**同键 sections** 并复用 `build_staff_insights`，展示端按 `source` 分派（D42） |
+| 2MB/64KB | 现有 64KB 在 diag 蓝图（`_read_body` + `DIAG_POST_MAX_BYTES=1MB` before_request）；**API-07/10 必须放独立 net_tool 蓝图**，另写流式 2MB 读取 + JSON 413 |
+| 测试硬门禁（Windows） | venv 无 `fcntl` → 必须 `PYTHONPATH=F:/SDU-Ticket-System/step0/compat`（worktree 下 test_chain 找不到该目录，需外部导出）；新代码须过 `test_schema/test_code_limits(400/300)/test_icons(subset_icons.py)/test_frontend_assets(md-*)/test_query_budget(详情页≤42 条)` |
+
+### 10.2 新增/调整任务
+
+| ID | 变化 | 内容 |
+|---|---|---|
+| **T27（新增）** | 主 agent，P0.5，4h，依赖 T01 | **服务端共享骨架提交**：蓝图注册（`ticket/__init__.py`）、`detail.html` 卡片 include、`navigation.py`、`_stylesheets.html`+静态入口、`ticket/web.py` 的 PROFILE_EXEMPT 与 CSRFError 处理、`tests/_isolated_env.py` 测试密钥注入钩子、`.env.example` NET_TOOL_* 占位。**必须 T05 之前完成**，是当前最大接线风险 |
+| T05 | 写范围 + 验收 | 补 `ticket/config.py`（NET_TOOL_*）、`tests/_isolated_env.py`、`.env.example`；验收加 `pytest tests/test_schema.py` |
+| T06 | 依赖 | 改为 **T03,T04,T05**；签名密钥缺失返回 `503 signing_unavailable` |
+| T07 | 写范围 | 补 `ticket/__init__.py`（注册）、`ticket/templates/tickets/detail.html`（卡片 include）、`tickets/detail.py`（必要时）；蓝图拆为 `net_tool_config.py`/`net_tool_upload.py`/`net_tool_public.py` 以便 T07/T08/T09 并行 |
+| T08 | 依赖 + 写范围 | 依赖 **T05,T06,T07**；补 `ticket/services/diag_report.py`（`ticket_diag_views` 按 source 分流）；2MB 流式读取；`(token_jti, report_hash)` 唯一约束幂等 |
+| T09 | 写范围 | 补 `navigation.py`、`_stylesheets.html`、`net-tool.css`/`net-tool*.js`、material-icons subset 产物；API-12 用 `staff_required`+校区过滤（非 `admin_required`） |
+| T10 | 写范围 | 补 `diag_report.py`/`detail.py`/`detail.html`/`_detail_diag_*.html` 的 probe 分支；不得破坏详情页查询预算（≤42 条） |
+| T23 | 依赖 | 补 **T07、T10**；T04 向量文件落 `contract/`，服务端测试读取路径固化 |
+
+> T27 与 T02 同属"共享骨架"，均由主 agent 主导、串行执行；完成并合入集成分支后才允许 M1 任务大规模并行。
