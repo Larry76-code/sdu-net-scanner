@@ -324,6 +324,16 @@
 | 门禁 | 64 断言中 59 PASS / 5 FAIL（均为上述产品缺陷证据）/ **必测失败 0**，脚本退出码 0；clean |
 | 结论 | **放行（发现项已登记并派修）**；修复后在集成分支重建 debug exe 复跑本脚本，按结果更新 A23/A27 |
 
+## 3.22 T29 主 review 记录（impl-test2）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | ddfa0f2（合并 38ae2ac）：`contract_properties.rs`（12 条 proptest，**1472 例** + 2 契约断言）、`protocol.rs` debug-only 注册失败仿真钩子、`collect-component-evidence.ps1`、`simulate-protocol-failure.ps1`、component-evidence.txt（509 行 17/17 PASS）、A31 截图+日志 |
+| 第 9 类升级 | ✅ proptest 覆盖 canonical 幂等/键序无关、信封任意篡改必失败、深链随机输入不 panic、报告 2MB 裁剪/canonical/float 拒绝；配合 Hypothesis 25 → **第 9 类 DONE**（cargo-fuzz 保留为后续增强） |
+| A31 | ✅ **PASS（debug 仿真）**：仿真失败下 app 启动不阻塞、窗口正常、日志 `result=failed`、降级文案可见；真实 HKCU 拦截仍列人工复核 |
+| 门禁（主 agent 复跑） | build ✅ / Vitest 108 ✅ / tsc/eslint/prettier ✅ / fmt/clippy ✅ / nextest **232 passed, 4 skipped** |
+| 结论 | **放行**；验收计数更新为 PASS 23 / PARTIAL 8 / GAP 0 / DEFERRED 1 |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

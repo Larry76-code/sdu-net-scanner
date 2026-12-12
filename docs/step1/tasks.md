@@ -336,4 +336,4 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 
 | ID | 目标 | 人时 | 写范围 | 负责人 | 验收 |
 |---|---|---|---|---|---|
-| T29 | 11 类测试第 9 类升级（客户端 proptest 契约属性：canonical/信封/深链/报告）+ PARTIAL 项的组件测试证据留档 + A31 注册失败仿真（时间盒，可选） | 8 | `src-tauri/tests/**`、test 块、`scripts/acceptance/**`、`evidence/step1/acceptance/**`、protocol.rs（debug 钩子） | impl-test2（worktree `.wt/scanner/t29`） | proptest 稳定通过、component-evidence.txt 生成、门禁全绿；A31 仿真成功则更新矩阵，否则保留 PARTIAL 并说明 |
+| T29 | ✅ 已完成（ddfa0f2 → merge 38ae2ac） | 8 | （同上） | impl-test2 | **proptest 1472 例**（13 tests 4.9s）+ workspace **232 passed**；component-evidence.txt 17/17 PASS；**A31 debug 仿真 PASS**（截图+日志） |
