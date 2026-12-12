@@ -95,10 +95,17 @@ async fn query_udp(server: Ipv4Addr, name: &str, timeout: Duration) -> Result<u6
         .await
         .map_err(|err| DnsError::Network(err.to_string()))?;
     let mut buffer = [0u8; 1024];
-    let (length, _) = tokio::time::timeout(timeout, socket.recv_from(&mut buffer))
+    let (length, peer) = tokio::time::timeout(timeout, socket.recv_from(&mut buffer))
         .await
         .map_err(|_| DnsError::Network("UDP 查询超时".to_string()))?
         .map_err(|err| DnsError::Network(err.to_string()))?;
+    // 防本地伪造响应：源地址必须等于所探测的 DNS 服务器。
+    if peer.ip() != std::net::IpAddr::V4(server) {
+        return Err(DnsError::BadResponse(format!(
+            "响应源地址不匹配: {}",
+            peer.ip()
+        )));
+    }
     validate_response(&buffer[..length], id)?;
     Ok(start.elapsed().as_millis() as u64)
 }

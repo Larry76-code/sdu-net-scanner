@@ -284,12 +284,23 @@ fn classify_response(status: u16, body: &[u8]) -> SendOutcome {
         .to_string();
 
     if (200..300).contains(&status) {
+        // 严格成功判定：必须是 JSON 且 code 非空，ok 不得为 false（防“假成功”）。
+        let Some(payload) = json.as_ref() else {
+            return SendOutcome::Retryable("上传响应不是合法 JSON".to_string());
+        };
+        if payload.get("ok").and_then(Value::as_bool) == Some(false) {
+            return SendOutcome::Retryable("上传响应声明失败".to_string());
+        }
+        let code_value = payload
+            .get("code")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|code| !code.is_empty());
+        if code_value.is_none() {
+            return SendOutcome::Retryable("上传响应缺少报告短码".to_string());
+        }
         let success = UploadSuccess {
-            code: json
-                .as_ref()
-                .and_then(|value| value.get("code"))
-                .and_then(Value::as_str)
-                .map(str::to_string),
+            code: code_value.map(str::to_string),
             ticket_no: json
                 .as_ref()
                 .and_then(|value| value.get("ticket_no"))
@@ -526,6 +537,31 @@ mod tests {
         .expect_err("必须失败");
         assert_eq!(error.kind, UploadErrorKind::TicketClosed);
         assert_eq!(error.code(), codes::UPLOAD_TICKET_CLOSED);
+    }
+
+    #[tokio::test]
+    async fn rejects_fake_success_responses() {
+        let cases = [
+            MockResponse {
+                status: 200,
+                content_type: "text/html".to_string(),
+                body: "<html>OK</html>".to_string(),
+            },
+            MockResponse::json(200, "{}".to_string()),
+            MockResponse::json(200, "{\"ok\":true,\"code\":\"\"}".to_string()),
+        ];
+        for response in cases {
+            let server = spawn_http_mock(vec![response]).await;
+            let error = upload_report(
+                &client(),
+                request(&server.base_url, TOKEN, b"{}"),
+                &RetryPolicy::immediate(),
+            )
+            .await
+            .expect_err("假成功必须失败");
+            assert_eq!(error.kind, UploadErrorKind::Failed);
+            assert_eq!(server.requests().len(), 4, "假成功应重试后兜底导出");
+        }
     }
 
     #[test]
