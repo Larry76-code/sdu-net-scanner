@@ -61,6 +61,20 @@
 `invoke("version_check")` → `{"latest":"0.2.0","min_supported":"0.1.0","download_page":"/net-tool","default_base_url":null}`；失败返回 `null`（静默降级）。
 
 
+### 2.10 未上传报告续传（T27 / A18，命令总数 19）
+
+`invoke("pending_report_get")` → `null` 或
+```json
+{"bytes":1234,"ticket_no":"ZX-...","created_at":"2026-12-13T05:00:00Z"}
+```
+
+`invoke("pending_report_retry")` → `UploadResult`（复用 pending 的同一 bytes/hash 上传；成功清除 pending 并返回上传成功结果；失败保留 pending，`ok:false` + `saved_path` 指向 pending 文件）
+
+`invoke("pending_report_discard")` → `null`（清除 pending）
+
+事件：`pending_report_found` payload = `{"bytes","ticket_no","created_at"}`（启动时若存在未上传报告则 emit；UI 展示「继续上传 / 重新采集 / 丢弃」）。
+
+> 触发：采集完成即落盘 pending（退出未上传）、上传前落盘、上传失败/独立模式导出保留、上传成功/丢弃清除。
 ## 2A. M2（Windows 全量）命令扩展（T16/T17/T18 共用）
 
 > 本节为 M2 的共享边界：impl-core 按此实现 Rust，impl-ui 按此实现 UI（先用 mock 数据 + 组件测试，T20 接真实命令）。字段 snake_case，时间 ISO8601，**禁止 float**（坐标精度/速率如为小数，统一用整数表示：`accuracy_dm`=分米、`rate_kbps`=千比特/秒）。

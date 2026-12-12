@@ -77,3 +77,4 @@
 |---|---|---|
 | 2026-12-13 | v1.0 | 阶段 1 精调首版：G1–G15、D35–D43、macOS deferred、契约精化与一致性修订 |
 | 2026-12-13 | v1.1 | M1 端到端冒烟发现 **G16 / D44**：architecture §6.1 预检只定义 A/B/C（A=校内可达但无公网），未定义「全部正常」；实现用 classification=A + status=internet_ok 表达正常，导致服务端分析器把正常设备判为 bad。修订：§6.1 增补第 4 态 ok（或 status 作为权威判定），analyzer/值班员/UI 统一按 status 判正常；T16 落实。 |
+| 2026-12-13 | v1.2（实现后回填） | 新增 **G17–G21**：G17 `collect_full` IPC 投影为 §2A 嵌套形状（原扁平结构会使 Windows 结果页崩溃，已修+回归测试）；G18 未上传报告续传命令 pending_report_get/retry/discard（命令 16→19，契约 §2.10 回填，D45）；G19 剪贴板/opener 改用官方 Tauri 插件并收紧 capabilities；G20 Win10 变体本地验证需官方 Fixed Version 运行时（当前用本机 Evergreen 副本验证打包路径，真机仍 UNVERIFIED）；G21 A31 仅 debug 仿真钩子（D46，产品行为不变）。 |
