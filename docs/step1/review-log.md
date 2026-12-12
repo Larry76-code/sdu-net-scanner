@@ -134,6 +134,31 @@
 | 发现 | **D44 / G16**：architecture §6.1 预检无「全部正常」态；实现 classification=A + status=internet_ok，analyzer 因此判 bad（M1 最小分区也放大了该问题）→ T16 增加 classification=ok/status 权威判定，文档增补第 4 态 |
 | 后续 | M2 全量报告（wifi/perf/traceroute/speed/fixes 非空）后重跑 A01 并复核 analyzer verdict |
 
+## 3.8 rev-client 评审（M1 客户端 + T18，快照 ba44490）
+
+| 项 | 结论 |
+|---|---|
+| 结论 | **有条件放行**：M1 客户端（T11/T12/T13+T15）与 T18 UI 可放行；**M2 暂不放行**（T16/T17/T19 未补齐） |
+| 通过项 | 零系统命令/无 CDN/无框架/macOS 仅 Unsupported；canonical 与 D38 逐字节一致；信封校验/篡改/过期/未知 kid 拒绝；深链 srv https+白名单；预览不落盘、确认才保存；上传令牌/重试/兜底导出；报告禁 float+2MB 裁剪；§6 文案逐字对齐；隐私同意前不采集；48 Vitest + 95 Rust 测试有效 |
+
+### 3.8.1 严重问题与处置
+
+| # | 问题 | 处置 |
+|---|---|---|
+| S1 | **上传 2xx 任意响应即判成功**（200 HTML/`{}` 也会显示“报告编号 undefined”且不兜底） | ✅ 已派 impl-core：2xx 必须是 JSON 且 code 非空（校验 ok/ticket_no），否则失败+兜底导出；补单测 |
+| S2 | **D44 第 4 态 ok 未落地**（全通仍 classification=A+internet_ok，analyzer 判 bad） | ✅ 已派 impl-core（T16 落地 ok 态）+ 服务端 analyzer 兼容（已通知 impl-server）+ 前端类型/文案（impl-ui-3） |
+| S3 | M2 五命令（collect_full/cancel/fix_detect/fix_apply/location_manual_set）Rust 未注册 | ✅ 属 T16/T17 范围（impl-core M2 进行中）；M2 验收前不得标“全量可用” |
+
+### 3.8.2 一般问题处置
+
+| 组 | 问题 | 处置 |
+|---|---|---|
+| Rust | 重试幂等（重建报告导致新 hash）、store 非原子写/加载不重验、DNS 未校验响应源、version_check 字段省略、时区本地化名、日志开关无效、upload.max_bytes 未用、D40 构建期未强制 | ✅ 已全部派 impl-core（本轮修） |
+| 前端 | config_ticket_closed 文案缺失、B15 协议未注册文案、剪贴板用 navigator 而非插件、页脚隐私表述矛盾、platform_status 可选、default_base_url 类型、成功页缺 ticket_url | ✅ 已派 impl-ui-3（T19-FE）；剪贴板插件化与 opener 留 T19 主 agent |
+| 行为 | BR-10 上传前 readyz 校验、BR-02/03 AP 离线判定、预检 10s 预算、单项失败不降级、BR-06 异常标签/摘要、结果页复制摘要 | ✅ AP 离线/预算/降级并入 T16；readyz/摘要留 T17/T19 |
+| 文档 | §10.3 示例含浮点（与 D38 冲突）、字段名 x64/link_speed_mbps、结果页/上传等验收口径 | ✅ §10.3 已改整数（0706277）；其余 M5 文档定稿统一 |
+| 建议级 | store ACL/ReplaceFile、DNS 源端口、时区 IANA、单实例 argv 脱敏、raw code 过宽、导出文件名、CSP 生产化、unsupported 禁用开始 | ⏳ 接受，M5 前处理；逐条记入 tasks.md §12 待办 |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
