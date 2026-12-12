@@ -49,6 +49,9 @@ def main() -> int:
     from ticket import create_app
 
     app = create_app()
+    # 冒烟编排属于测试 profile（loopback http 允许，D40）
+    app.config["TESTING"] = True
+    app.config["NET_TOOL_DEFAULT_BASE_URL"] = str(state.get("base_url") or "")
     print(f"[m1-server] listening on http://127.0.0.1:{args.port} db={state.get(chr(100)+chr(97)+chr(116)+chr(97)+chr(98)+chr(97)+chr(115)+chr(101)+chr(95)+chr(117)+chr(114)+chr(108))}", flush=True)
     app.run(host="127.0.0.1", port=args.port, debug=False, use_reloader=False, threaded=True)
     return 0

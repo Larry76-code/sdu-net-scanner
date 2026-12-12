@@ -42,6 +42,9 @@ def main() -> int:
     import support
 
     app = create_app()
+    # 冒烟编排属于测试 profile：允许 loopback http 作为 server.base_url（D40；生产强制 https）
+    app.config["TESTING"] = True
+    app.config["NET_TOOL_DEFAULT_BASE_URL"] = args.base_url
     with app.app_context():
         ids = support.reset_db()
         ticket_id = support.make_ticket(ids["U001"], title=args.title)
