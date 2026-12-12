@@ -1,97 +1,257 @@
-import type { AppInfo } from "../ipc";
-import { WIZARD_STEPS } from "../steps";
+import { compareVersions, createController } from "../controller";
+import type { AppController } from "../controller";
+import type { IpcClient } from "../ipc";
+import { PLATFORM_UNSUPPORTED } from "../copy";
+import { createInitialState, createStore } from "../state";
+import type { AppState } from "../state";
+import { SCREENS } from "../steps";
+import type { ScreenId } from "../steps";
+import { renderCollectStep } from "../steps/collect-step";
+import { renderDetectStep } from "../steps/detect-step";
+import { renderImportStep } from "../steps/import-step";
+import { renderResultStep } from "../steps/result-step";
+import { renderSettingsStep } from "../steps/settings-step";
+import { renderUploadStep } from "../steps/upload-step";
+import { banner, createCard, el, muted } from "./dom";
 
-/** 应用外壳视图（无 UI 框架，纯 DOM 构建）。 */
-export interface AppView {
-  /** 展示 IPC 返回的应用信息。 */
-  showAppInfo(info: AppInfo): void;
-  /** IPC 不可用（浏览器预览）时降级展示。 */
-  showAppInfoUnavailable(): void;
-}
+/**
+ * 应用外壳视图：页头 + 全局提示条 + 当前页面 + 页脚。
+ * 视图仅负责渲染；所有 IPC/状态流转在 controller 中。
+ */
+export function createAppView(root: HTMLElement, client: IpcClient): AppController {
+  const store = createStore(createInitialState());
+  const controller = createController(client, store);
 
-/** 在 root 上构建应用外壳并返回视图控制器。 */
-export function createAppView(root: HTMLElement): AppView {
-  root.replaceChildren();
+  /** 用户已输入但尚未提交的配置文本（busy 重渲染时保留）。 */
+  let draftImportText = "";
 
-  const shell = document.createElement("div");
-  shell.className = "app-shell";
-
-  const header = document.createElement("header");
-  header.className = "app-header";
-  const title = document.createElement("h1");
-  title.className = "app-title";
-  title.textContent = "SDU 网络诊断工具";
-  const subtitle = document.createElement("p");
-  subtitle.className = "app-subtitle";
-  subtitle.textContent = "校园网络问题诊断与上报 · Step 1 脚手架";
-  header.append(title, subtitle);
-
-  const main = document.createElement("main");
-  main.className = "app-main";
-
-  const stepsCard = createCard("诊断流程", "按顺序完成，可在任意步骤取消。");
-  const stepList = document.createElement("ol");
-  stepList.className = "step-list";
-  WIZARD_STEPS.forEach((step, index) => {
-    const item = document.createElement("li");
-    item.className = "step-item";
-
-    const badge = document.createElement("span");
-    badge.className = "step-index";
-    badge.textContent = String(index + 1);
-
-    const body = document.createElement("div");
-    const stepTitle = document.createElement("h3");
-    stepTitle.className = "step-title";
-    stepTitle.textContent = step.title;
-    const stepDesc = document.createElement("p");
-    stepDesc.className = "muted";
-    stepDesc.textContent = step.description;
-    body.append(stepTitle, stepDesc);
-
-    item.append(badge, body);
-    stepList.append(item);
+  const main = el("main", { className: "app-main" });
+  const banners = el("div", { className: "banners" });
+  const chip = el("span", { className: "config-chip" });
+  const settingsButton = el("button", {
+    className: "btn btn-text header-settings",
+    attrs: { type: "button", "data-action": "open-settings" },
   });
-  stepsCard.append(stepList);
+  settingsButton.textContent = "设置";
+  settingsButton.addEventListener("click", () => {
+    if (settingsButton.dataset["action"] === "close-settings") {
+      controller.closeSettings();
+    } else {
+      controller.openSettings();
+    }
+  });
 
-  const infoCard = createCard("运行信息", "Tauri 后端占位命令 app_info 返回的信息。");
-  const status = document.createElement("p");
-  status.className = "app-status";
-  status.textContent = "正在读取运行信息…";
-  infoCard.append(status);
+  const shell = el("div", { className: "app-shell" }, [
+    el("header", { className: "app-header" }, [
+      el("div", { className: "app-header-main" }, [
+        el("h1", { className: "app-title", text: "SDU 网络诊断工具" }),
+        el("p", { className: "app-subtitle", text: "校园网络问题诊断与上报" }),
+      ]),
+      el("div", { className: "app-header-actions" }, [chip, settingsButton]),
+    ]),
+    banners,
+    main,
+    el("footer", { className: "app-footer", text: "本地诊断 · 不上传隐私数据" }),
+  ]);
+  root.replaceChildren(shell);
 
-  main.append(stepsCard, infoCard);
+  const render = (state: AppState): void => {
+    // 保留用户正在输入的配置文本，避免状态更新导致输入丢失。
+    const previousTextarea = main.querySelector<HTMLTextAreaElement>(
+      'textarea[data-field="import-text"]',
+    );
+    if (previousTextarea !== null) {
+      draftImportText = previousTextarea.value;
+    }
 
-  const footer = document.createElement("footer");
-  footer.className = "app-footer";
-  footer.textContent = "本地诊断 · 不上传隐私数据";
+    if (state.config === null) {
+      chip.textContent = "独立模式";
+      chip.dataset["mode"] = "standalone";
+    } else {
+      chip.textContent = `工单 ${state.config.ticket_no}`;
+      chip.dataset["mode"] = "configured";
+    }
+    const inSettings = state.screen === "settings";
+    settingsButton.textContent = inSettings ? "返回" : "设置";
+    settingsButton.dataset["action"] = inSettings ? "close-settings" : "open-settings";
 
-  shell.append(header, main, footer);
-  root.append(shell);
-
-  return {
-    showAppInfo(info) {
-      status.dataset.state = "ready";
-      status.textContent =
-        "运行信息：" + info.name + " " + info.version + " · 平台 " + info.platform;
-    },
-    showAppInfoUnavailable() {
-      status.dataset.state = "unavailable";
-      status.textContent = "当前不在 Tauri 运行环境（浏览器预览模式），IPC 暂不可用。";
-    },
+    renderBanners(banners, state);
+    main.replaceChildren(renderScreen(state, controller, draftImportText));
+    document.title = `${screenTitle(state.screen)} · SDU 网络诊断工具`;
   };
+
+  const unsubscribe = store.subscribe(render);
+  render(store.getState());
+
+  // 让 controller.dispose 同时解绑视图订阅。
+  const dispose = controller.dispose;
+  controller.dispose = (): void => {
+    unsubscribe();
+    dispose();
+  };
+
+  return controller;
 }
 
-/** 创建默认样式的卡片区块。 */
-function createCard(titleText: string, description: string): HTMLElement {
-  const card = document.createElement("section");
-  card.className = "card";
-  const heading = document.createElement("h2");
-  heading.className = "card-title";
-  heading.textContent = titleText;
-  const desc = document.createElement("p");
-  desc.className = "muted";
-  desc.textContent = description;
-  card.append(heading, desc);
-  return card;
+/** 全局提示条：平台不支持 / 错误 / 一次性提示。 */
+function renderBanners(container: HTMLElement, state: AppState): void {
+  const items: HTMLElement[] = [];
+  if (state.unsupportedPlatform && state.screen !== "settings") {
+    items.push(banner("warn", PLATFORM_UNSUPPORTED));
+  }
+  if (state.error !== null) {
+    items.push(banner("error", state.error.text));
+  } else if (state.notice !== null) {
+    items.push(banner("success", state.notice));
+  }
+  container.replaceChildren(...items);
+}
+
+/** 页面标题（SCREENS 元数据）。 */
+function screenTitle(screen: ScreenId): string {
+  return SCREENS.find((item) => item.id === screen)?.title ?? "SDU 网络诊断工具";
+}
+
+/** 根据状态选择页面渲染函数。 */
+function renderScreen(
+  state: AppState,
+  controller: AppController,
+  draftImportText: string,
+): HTMLElement {
+  switch (state.screen) {
+    case "import": {
+      if (state.importPreview !== null) {
+        return renderImportStep({
+          preview: state.importPreview,
+          busy: state.busy,
+          onConfirm: () => {
+            void controller.confirmImport();
+          },
+          onCancel: () => {
+            controller.cancelImport();
+          },
+        });
+      }
+      return renderDetectScreen(state, controller, draftImportText);
+    }
+    case "collect":
+      return renderCollectStep({ progress: state.progress });
+    case "result": {
+      if (state.collect === null) {
+        return renderCollectStep({ progress: state.progress });
+      }
+      return renderResultStep({
+        collect: state.collect,
+        config: state.config,
+        busy: state.busy,
+        onUpload: () => {
+          void controller.uploadReport();
+        },
+        onExport: () => {
+          void controller.exportStandalone();
+        },
+        onRestart: () => {
+          void controller.startDetection();
+        },
+        onOpenSettings: () => {
+          controller.openSettings();
+        },
+      });
+    }
+    case "upload":
+      return renderUploadStep({
+        config: state.config,
+        upload: state.upload,
+        exported: state.exported,
+        busy: state.busy,
+        onRetry: () => {
+          void controller.retryReport();
+        },
+        onExport: () => {
+          void controller.exportStandalone();
+        },
+        onBack: () => {
+          controller.store.setState({ screen: "result" });
+        },
+        onOpenSettings: () => {
+          controller.openSettings();
+        },
+      });
+    case "settings":
+      return renderSettingsStep({
+        config: state.config,
+        appInfo: state.appInfo,
+        version: state.version,
+        versionOutdated:
+          state.version !== null &&
+          state.appInfo !== null &&
+          compareVersions(state.version.latest, state.appInfo.version) > 0,
+        logsEnabled: state.logsEnabled,
+        busy: state.busy,
+        unsupportedPlatform: state.unsupportedPlatform,
+        onClear: () => {
+          void controller.clearConfig();
+        },
+        onCheckVersion: () => {
+          void controller.checkVersion();
+        },
+        onToggleLogs: (enabled) => {
+          controller.toggleLogs(enabled);
+        },
+        onImport: () => {
+          controller.closeSettings();
+        },
+        onClose: () => {
+          controller.closeSettings();
+        },
+      });
+    case "detect":
+    default:
+      return renderDetectScreen(state, controller, draftImportText);
+  }
+}
+
+/** 连接检查页（M1 首屏）。 */
+function renderDetectScreen(
+  state: AppState,
+  controller: AppController,
+  draftImportText: string,
+): HTMLElement {
+  return renderDetectStep({
+    config: state.config,
+    initialImportText: draftImportText,
+    busy: state.busy,
+    onImportText: (text) => {
+      void controller.importFromText(text);
+    },
+    onImportClipboard: () => {
+      void controller.importFromClipboard();
+    },
+    onStart: () => {
+      void controller.startDetection();
+    },
+    onOpenSettings: () => {
+      controller.openSettings();
+    },
+  });
+}
+
+/** 非 Tauri 环境（浏览器预览）占位页。 */
+export function renderBrowserPreviewNotice(root: HTMLElement): void {
+  const shell = el("div", { className: "app-shell" }, [
+    el("header", { className: "app-header" }, [
+      el("h1", { className: "app-title", text: "SDU 网络诊断工具" }),
+      el("p", { className: "app-subtitle", text: "校园网络问题诊断与上报" }),
+    ]),
+    el("main", { className: "app-main" }, [
+      createCard(
+        "运行环境",
+        muted(
+          "当前不在 Tauri 运行环境（浏览器预览模式），IPC 暂不可用。请使用 npm run tauri dev 启动桌面端。",
+        ),
+      ),
+    ]),
+    el("footer", { className: "app-footer", text: "本地诊断 · 不上传隐私数据" }),
+  ]);
+  root.replaceChildren(shell);
 }

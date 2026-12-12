@@ -24,3 +24,28 @@ export const WIZARD_STEPS: readonly StepDefinition[] = [
   { id: "upload", title: "上传报告", description: "在可联网网络下上传诊断报告；失败可导出兜底。" },
   { id: "done", title: "完成", description: "查看工单号与后续处理指引。" },
 ];
+
+/**
+ * M1 最小 UI 的页面标识（T14）。
+ *
+ * 与 §2.2 的 8 步向导不是一一对应：M1 把「连接检查 + 预检」合并为 detect，
+ * 采集进度（collect）、结果摘要（result）、上传/导出结果（upload）分开；
+ * import 为导入确认页，settings 为设置/关于页。
+ */
+export type ScreenId = "detect" | "import" | "collect" | "result" | "upload" | "settings";
+
+/** 页面标题（用于文档标题与页头提示）。 */
+export interface ScreenDefinition {
+  readonly id: ScreenId;
+  readonly title: string;
+}
+
+/** M1 页面清单。 */
+export const SCREENS: readonly ScreenDefinition[] = [
+  { id: "detect", title: "连接检查" },
+  { id: "import", title: "导入配置" },
+  { id: "collect", title: "信息采集" },
+  { id: "result", title: "结果摘要" },
+  { id: "upload", title: "上传结果" },
+  { id: "settings", title: "设置与关于" },
+];
