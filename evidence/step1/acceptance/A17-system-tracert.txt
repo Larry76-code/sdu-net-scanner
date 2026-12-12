@@ -1,0 +1,19 @@
+
+Tracing route to 223.5.5.5 over a maximum of 16 hops
+
+  1     2 ms     9 ms     9 ms  192.168.100.1 
+  2    11 ms     9 ms     9 ms  192.168.1.1 
+  3    14 ms     9 ms     9 ms  10.171.0.1 
+  4     *        *        *     Request timed out.
+  5     *        *        *     Request timed out.
+  6     *        *        *     Request timed out.
+  7    21 ms    29 ms    19 ms  27.221.43.14 
+  8    16 ms     9 ms    19 ms  103.41.143.57 
+  9     *        *        *     Request timed out.
+ 10     *        *        *     Request timed out.
+ 11     *        *        *     Request timed out.
+ 12     *        *        *     Request timed out.
+ 13     *        *        *     Request timed out.
+ 14    14 ms    19 ms    23 ms  223.5.5.5 
+
+Trace complete.

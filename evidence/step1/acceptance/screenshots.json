@@ -1,0 +1,21 @@
+[
+  {
+    "case": "A21",
+    "url": "http://127.0.0.1:5099/net-tool",
+    "title": "网络诊断工具下载",
+    "shot": "A21-download-page.png"
+  },
+  {
+    "case": "A28",
+    "url": "http://127.0.0.1:5099/net-tool/upload",
+    "title": "上传离线诊断报告",
+    "shot": "A28-web-upload.png",
+    "has_upload_form": true
+  },
+  {
+    "case": "A12",
+    "url": "http://127.0.0.1:5099/tickets/1",
+    "has_probe_marker": true,
+    "shot": "A12-ticket-probe.png"
+  }
+]
