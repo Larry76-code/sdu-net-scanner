@@ -383,6 +383,13 @@ pub trait Platform: Send + Sync {
         Err(PlatformError::Unsupported("set_dns_servers"))
     }
 
+    /// 注册自定义 URL 协议（T19；Windows 写 HKCU，免管理员）。
+    ///
+    /// 返回 Ok(true) 表示本次写入，Ok(false) 表示已存在且命令一致（幂等跳过）。
+    fn register_url_protocol(&self, _scheme: &str, _command: &str) -> Result<bool, PlatformError> {
+        Err(PlatformError::Unsupported("register_url_protocol"))
+    }
+
     /// 设置 WinINET 代理（用户级，免提权）。
     fn set_wininet_proxy(
         &self,

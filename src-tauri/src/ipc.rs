@@ -902,9 +902,31 @@ pub fn setup_deep_link(app: &AppHandle) {
             });
         }
     });
+
+    // 首次启动即由协议唤起：deep-link 插件在自身 setup 中已缓存 URL 并 emit 事件
+    // （此时本监听器尚未注册），因此启动时补读 get_current()，避免首实例深链被漏处理。
+    match app.deep_link().get_current() {
+        Ok(Some(urls)) => {
+            for url in urls {
+                let text = url.to_string();
+                let handle = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    handle_deep_link(&handle, text).await;
+                });
+            }
+        }
+        Ok(None) => {}
+        Err(err) => tracing::warn!(reason = %err, "读取启动深链失败"),
+    }
 }
 
-async fn handle_deep_link(app: &AppHandle, text: String) {
+/// 深链导入失败事件 payload：只含错误码，不含 URL/导入码等敏感信息。
+pub(crate) fn import_failed_payload(code: &str) -> serde_json::Value {
+    serde_json::json!({"code": code})
+}
+
+/// 深链统一处理入口（deep-link on_open_url 与单实例 argv 转发共用）。
+pub(crate) async fn handle_deep_link(app: &AppHandle, text: String) {
     let state = app.state::<AppState>();
     let import_id = state.next_import_id();
     match import::prepare(&state.http, &text, import_id).await {
@@ -925,6 +947,11 @@ async fn handle_deep_link(app: &AppHandle, text: String) {
         }
         Err(err) => {
             tracing::info!(code = %err.code, "深链导入预览失败");
+            // 供前端提示（文案映射在 UI 批次）；只发错误码，不带 URL/导入码等敏感信息。
+            let payload = import_failed_payload(&err.code);
+            if let Err(emit_err) = app.emit("import_failed", payload) {
+                tracing::warn!(%emit_err, "emit import_failed 失败");
+            }
         }
     }
 }
@@ -1010,6 +1037,14 @@ mod tests {
                 "命令缺少 rename_all=snake_case: {attr}"
             );
         }
+    }
+
+    #[test]
+    fn import_failed_payload_only_contains_code() {
+        let value = import_failed_payload("config_expired");
+        assert_eq!(value, serde_json::json!({"code": "config_expired"}));
+        assert!(value.get("message").is_none(), "不得携带敏感说明文本");
+        assert!(value.get("url").is_none());
     }
 
     #[test]
