@@ -105,6 +105,16 @@
 | 契约偏差（已处理） | ①app_info 需 platform_status；②config_current 独立模式返回 null；③新增 config_ticket_closed；④成功响应加 ticket_url — 均已更新 `docs/step1/ipc-contract.md`（`b5027e6`）并通知 impl-core |
 | 结论 | **放行**，已 `--no-ff` 合并（`3ec69da`）；集成分支合并后门禁复跑：build/test16/tsc/eslint/**prettier 全绿** |
 
+## 3.5 T06/T07/T08 主 review 记录（impl-server，M1 服务端）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | `fc564ca`（T06 签名/canonical/config 组装）、`ffdec15`（T07 导入码/HMAC 令牌/API-04/05/06）、`2e3f4d8`（T08 上传/analyzer/绑定/D42 分派）；合并 `270b152` |
+| 安全 review | ✅ canonical JSON 精确实现 D38（sort_keys/separators/ensure_ascii=False + 递归禁 float + ±2^63）；✅ Ed25519 私钥仅从 config 读取、缺失 503；✅ 令牌 `v1.<b64url_nopad>.<hmac>`、`compare_digest`、exp ±60s、kid 校验；✅ 2MB 流式读取 + Content-Length 预检 + 413；✅ 幂等 `(token_jti, report_hash)` 唯一 + IntegrityError 回退；✅ 报告禁 float；✅ 无密钥入库/日志 |
+| 契约偏差（**接受**） | ① `net_tool_uploads` 只落 ok/duplicate，不落 rejected（避免唯一约束阻挡修复后重试；拒绝计数由 ratelimit + audit 体现）→ 记入 architecture §10.2 说明；② API-06 终态工单 409 时回滚、导入码不消费（更安全）；③ 令牌 kid 与签名共用 `NET_TOOL_SIGNING_KID`（Step 1 单密钥，轮换预留） |
+| 待补（M5 文档） | architecture §10.2 增补 "uploads 不落 rejected 行" 的说明；§10.3 示例里 `866.7` 等小数改为整数（与 D38 一致） |
+| 门禁（agent 报） | net_tool+smoke/schema/diag 58 passed；广回归 84 passed/1 skipped；ruff/mypy(203 files) 通过；历史密钥扫描 0 命中 |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

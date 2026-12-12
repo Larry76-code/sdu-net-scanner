@@ -160,11 +160,12 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T03 | ✅ 已完成 | 主 | 1 | f015c9b | evidence/step1/keys-fingerprint.txt（仅公钥/指纹；私钥在仓库外 .test-secrets） | — |
 | T04 | ✅ 已完成 | 主 | 2 | f015c9b | contract/vectors/*（canonical-json/config-envelope/token-format）+ docs/step1/contract.md | 主 review 通过 |
 | T27 | ⏳ 待开始 | 主（本轮由 impl-server 执行） | — | — | — | — |
-| T27 | ✅ 已完成（待随 M1 合并） | 主/impl-server | — | a0749a1（历史已清理硬编码密钥） | 蓝图/卡片/导航/CSRFError/测试密钥注入（env→外部文件→随机） | 主 review 通过 |
-| T05 | ✅ 已完成（待随 M1 合并） | impl-server | 10 | 9b99504 | 0014 迁移 + 7 模型；test_schema 4 passed；git log -S 确认无硬编码密钥 | 主 review 通过 |
-| T06 | ✅ 已完成（待随 M1 合并） | impl-server | 8 | fc564ca | 签名/canonical JSON/契约向量（39 net-tool tests passed） | 待合并门禁 |
-| T07 | ✅ 已完成（待随 M1 合并） | impl-server | 14 | 1796019 | 导入码/HMAC 令牌/API-04/05/06 | 待合并门禁 |
-| T08 | 🟡 进行中 | impl-server | — | — | 上传/analyzer/绑定 | — |
+| T27 | ✅ 已完成 | 主/impl-server | — | a0749a1（merge 270b152，历史已清密钥） | 蓝图/卡片/导航/CSRFError/测试密钥注入（env→外部文件→随机） | 主 review 通过 |
+| T05 | ✅ 已完成 | impl-server | 10 | 9b99504（merge 270b152） | 0014 迁移 + 7 模型；test_schema 4 passed；git log -S 无硬编码密钥 | 主 review 通过 |
+| T06 | ✅ 已完成 | impl-server | 8 | fc564ca（merge 270b152） | 签名/canonical JSON/契约向量 10 用例逐字节匹配 | 主 review 通过 |
+| T07 | ✅ 已完成 | impl-server | 14 | ffdec15 | 导入码/HMAC 令牌/API-04/05/06；限流/原子消费/503 | 主 review 通过 |
+| T08 | ✅ 已完成 | impl-server | 16 | 2e3f4d8 | 上传/analyzer/绑定/幂等/2MB 413/D42 按 source 分派；58 net-tool tests | 主 review 通过（1 项偏差接受） |
+| T09/T10 | 🟡 进行中 | impl-server | — | — | M4（公开侧/管理侧/网页兜底） | — |
 | T14 | ✅ 已完成 | impl-ui | 10 | 43f5b40（merge 3ec69da） | build/test 16 passed/tsc/eslint/prettier 全绿 | 主 review 通过 |
 | T11–T13 | 🟡 进行中 | impl-core | — | — | m1c 工作树进行中 | — |
 | T18 | 🟡 进行中 | impl-ui-2 | — | — | m2ui 工作树进行中 | — |
