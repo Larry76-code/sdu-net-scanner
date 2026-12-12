@@ -1,0 +1,509 @@
+
+# 组件测试证据（任务 B：PARTIAL 项「已自动覆盖部分」）
+generated_at: 2026-12-13T05:17:33.4535304+08:00
+repo_root: F:\SDU-Ticket-System\.wt\scanner\t29
+host: LARRY76-LAPTOP
+git_head: 6c2c80c
+git_branch: feat/net-tool-scanner-t29
+git_status:  M src-tauri/src/platform/windows/protocol.rs; ?? evidence/step1/acceptance/component-evidence.txt; ?? scripts/acceptance/; ?? src-tauri/tests/contract_properties.rs
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo-nextest: cargo-nextest 0.9.152 (26ebeda79 2026-11-13)
+node: v26.13.1
+npm: 11.20.0
+
+对应验收项：A04 预检四态 / A05 无无线网卡 / A06 权限被拒 / A11 上传失败兜底 /
+             A13 配置损坏过期 / A16 报告超 2MB / A25 配置签名篡改 /
+             A29 单配置覆盖清除 / A30 默认服务地址更新。
+口径：本证据只覆盖这些 PARTIAL 项的自动/组件部分；实机人工项仍按 acceptance-matrix §2 待补。
+
+## 执行记录
+
+
+==================================================================
+[A04-rust] A04 预检四态（ok/A/B/C）Rust 组件测试
+command: cargo nextest run --workspace --no-fail-fast -E "test(classifies_campus_no_internet_as_a) or test(classifies_terminal_config_as_b) or test(classifies_gateway_down_as_c) or test(classifies_campus_service_down_as_a) or test(classifies_all_ok_as_ok) or test(collects_snapshot_with_precheck_a) or test(collects_snapshot_with_precheck_c_when_gateway_down)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:17:34.2776459+08:00
+exit_code: 0
+duration_ms: 1689
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.50s
+────────────
+ Nextest run ID c8f4f73e-2788-4997-9d41-823ed3252a41 with nextest profile: default
+    Starting 7 tests across 7 binaries (229 tests skipped)
+        PASS [   0.025s] (1/7) sdu-net-scanner collect::tests::collects_snapshot_with_precheck_a
+        PASS [   0.030s] (2/7) sdu-net-scanner probe::precheck::tests::classifies_terminal_config_as_b
+        PASS [   0.040s] (3/7) sdu-net-scanner probe::precheck::tests::classifies_campus_no_internet_as_a
+        PASS [   0.050s] (4/7) sdu-net-scanner probe::precheck::tests::classifies_all_ok_as_ok
+        PASS [   0.060s] (5/7) sdu-net-scanner probe::precheck::tests::classifies_gateway_down_as_c
+        PASS [   0.075s] (6/7) sdu-net-scanner collect::tests::collects_snapshot_with_precheck_c_when_gateway_down
+        PASS [   0.081s] (7/7) sdu-net-scanner probe::precheck::tests::classifies_campus_service_down_as_a
+────────────
+     Summary [   0.082s] 7 tests run: 7 passed, 229 skipped
+----- key assertion lines -----
+    Starting 7 tests across 7 binaries (229 tests skipped)
+        PASS [   0.025s] (1/7) sdu-net-scanner collect::tests::collects_snapshot_with_precheck_a
+        PASS [   0.030s] (2/7) sdu-net-scanner probe::precheck::tests::classifies_terminal_config_as_b
+        PASS [   0.040s] (3/7) sdu-net-scanner probe::precheck::tests::classifies_campus_no_internet_as_a
+        PASS [   0.050s] (4/7) sdu-net-scanner probe::precheck::tests::classifies_all_ok_as_ok
+        PASS [   0.060s] (5/7) sdu-net-scanner probe::precheck::tests::classifies_gateway_down_as_c
+        PASS [   0.075s] (6/7) sdu-net-scanner collect::tests::collects_snapshot_with_precheck_c_when_gateway_down
+        PASS [   0.081s] (7/7) sdu-net-scanner probe::precheck::tests::classifies_campus_service_down_as_a
+     Summary [   0.082s] 7 tests run: 7 passed, 229 skipped
+RESULT: PASS
+
+
+==================================================================
+[A04-vitest] A04 预检四态前端文案（D44 第 4 态 ok、A/B/C 不变）
+command: npm run test -- src/copy.test.ts src/views/result-step.test.ts
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29
+started_at: 2026-12-13T05:17:36.0013053+08:00
+exit_code: 0
+duration_ms: 1402
+----- raw output -----
+
+> sdu-net-scanner@0.1.0 test
+> vitest run src/copy.test.ts src/views/result-step.test.ts
+
+
+ RUN  v5.1.2 F:/SDU-Ticket-System/.wt/scanner/t29
+
+ ✓ src/copy.test.ts (7 tests) 4ms
+ ✓ src/views/result-step.test.ts (14 tests) 124ms
+
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Start at  05:17:36
+   Duration  778ms (environment 84%, tests 12%, import 2%, transform 1%, worker 1%)
+
+----- key assertion lines -----
+ ✓ src/copy.test.ts (7 tests) 4ms
+ ✓ src/views/result-step.test.ts (14 tests) 124ms
+ Test Files  2 passed (2)
+      Tests  21 passed (21)
+   Duration  778ms (environment 84%, tests 12%, import 2%, transform 1%, worker 1%)
+RESULT: PASS
+
+
+==================================================================
+[A05-rust] A05 无无线网卡（no_hardware 降级 + 契约形状）
+command: cargo nextest run --workspace --no-fail-fast -E "test(wifi_snapshot_degradation_states) or test(wifi_snapshot_is_contract_shaped)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:17:37.4083690+08:00
+exit_code: 0
+duration_ms: 1574
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+────────────
+ Nextest run ID d2f15343-f460-44f7-893b-88093ba4235b with nextest profile: default
+    Starting 2 tests across 7 binaries (234 tests skipped)
+        PASS [   0.031s] (1/2) sdu-net-scanner platform::tests::wifi_snapshot_degradation_states
+        PASS [   0.054s] (2/2) sdu-net-scanner platform::windows::wifi::tests::wifi_snapshot_is_contract_shaped
+────────────
+     Summary [   0.054s] 2 tests run: 2 passed, 234 skipped
+----- key assertion lines -----
+    Starting 2 tests across 7 binaries (234 tests skipped)
+        PASS [   0.031s] (1/2) sdu-net-scanner platform::tests::wifi_snapshot_degradation_states
+        PASS [   0.054s] (2/2) sdu-net-scanner platform::windows::wifi::tests::wifi_snapshot_is_contract_shaped
+     Summary [   0.054s] 2 tests run: 2 passed, 234 skipped
+RESULT: PASS
+
+
+==================================================================
+[A05-vitest] A05 无无线网卡前端文案（B3 无无线网卡）
+command: npm run test -- src/views/result-step.test.ts
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29
+started_at: 2026-12-13T05:17:38.9872548+08:00
+exit_code: 0
+duration_ms: 1334
+----- raw output -----
+
+> sdu-net-scanner@0.1.0 test
+> vitest run src/views/result-step.test.ts
+
+
+ RUN  v5.1.2 F:/SDU-Ticket-System/.wt/scanner/t29
+
+ ✓ src/views/result-step.test.ts (14 tests) 114ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  05:17:39
+   Duration  733ms (environment 75%, tests 19%, transform 3%, import 2%, worker 1%)
+
+----- key assertion lines -----
+ ✓ src/views/result-step.test.ts (14 tests) 114ms
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Duration  733ms (environment 75%, tests 19%, transform 3%, import 2%, worker 1%)
+RESULT: PASS
+
+
+==================================================================
+[A06-rust] A06 权限被拒（scan_status=denied 降级）
+command: cargo nextest run --workspace --no-fail-fast -E "test(wifi_snapshot_degradation_states)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:17:40.3269644+08:00
+exit_code: 0
+duration_ms: 1566
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+────────────
+ Nextest run ID a585a2c4-daee-4c83-8606-cc141eb50be6 with nextest profile: default
+    Starting 1 test across 7 binaries (235 tests skipped)
+        PASS [   0.025s] (1/1) sdu-net-scanner platform::tests::wifi_snapshot_degradation_states
+────────────
+     Summary [   0.025s] 1 test run: 1 passed, 235 skipped
+----- key assertion lines -----
+    Starting 1 test across 7 binaries (235 tests skipped)
+        PASS [   0.025s] (1/1) sdu-net-scanner platform::tests::wifi_snapshot_degradation_states
+     Summary [   0.025s] 1 test run: 1 passed, 235 skipped
+RESULT: PASS
+
+
+==================================================================
+[A06-vitest] A06 权限被拒前端文案（B4 权限被拒）
+command: npm run test -- src/views/result-step.test.ts
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29
+started_at: 2026-12-13T05:17:41.8973103+08:00
+exit_code: 0
+duration_ms: 1270
+----- raw output -----
+
+> sdu-net-scanner@0.1.0 test
+> vitest run src/views/result-step.test.ts
+
+
+ RUN  v5.1.2 F:/SDU-Ticket-System/.wt/scanner/t29
+
+ ✓ src/views/result-step.test.ts (14 tests) 107ms
+
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Start at  05:17:42
+   Duration  675ms (environment 75%, tests 20%, transform 3%, import 2%, worker 1%)
+
+----- key assertion lines -----
+ ✓ src/views/result-step.test.ts (14 tests) 107ms
+ Test Files  1 passed (1)
+      Tests  14 passed (14)
+   Duration  675ms (environment 75%, tests 20%, transform 3%, import 2%, worker 1%)
+RESULT: PASS
+
+
+==================================================================
+[A11-rust-mock] A11 上传失败兜底（mock 失败导出合法报告 + pending 保留）
+command: cargo nextest run --workspace --no-fail-fast -E "test(mock_upload_failure_exports_valid_report_json) or test(upload_failure_keeps_pending_and_returns_saved_path) or test(exports_report_file)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:17:43.1717359+08:00
+exit_code: 0
+duration_ms: 1640
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.48s
+────────────
+ Nextest run ID 47ff20a4-9265-4557-a60a-665a870a511a with nextest profile: default
+    Starting 3 tests across 7 binaries (233 tests skipped)
+        PASS [   0.023s] (1/3) sdu-net-scanner upload::tests::exports_report_file
+        PASS [   0.073s] (2/3) sdu-net-scanner ipc::tests::upload_failure_keeps_pending_and_returns_saved_path
+        PASS [   0.082s] (3/3) sdu-net-scanner upload::tests::mock_upload_failure_exports_valid_report_json
+────────────
+     Summary [   0.083s] 3 tests run: 3 passed, 233 skipped
+----- key assertion lines -----
+    Starting 3 tests across 7 binaries (233 tests skipped)
+        PASS [   0.023s] (1/3) sdu-net-scanner upload::tests::exports_report_file
+        PASS [   0.073s] (2/3) sdu-net-scanner ipc::tests::upload_failure_keeps_pending_and_returns_saved_path
+        PASS [   0.082s] (3/3) sdu-net-scanner upload::tests::mock_upload_failure_exports_valid_report_json
+     Summary [   0.083s] 3 tests run: 3 passed, 233 skipped
+RESULT: PASS
+
+
+==================================================================
+[A11-rust-ignored-e2e] A11 ignored 端到端（需 M1_CONFIG；缺失时 SKIP 并如实标注）
+command: cargo nextest run --workspace --run-ignored only --no-fail-fast -E "test(upload_failure_falls_back_to_saved_report_file)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:17:44.8160747+08:00
+exit_code: 0
+duration_ms: 1600
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+────────────
+ Nextest run ID 57fb8927-a555-41cc-a433-939dd37c0f99 with nextest profile: default
+    Starting 1 test across 7 binaries (235 tests skipped)
+        PASS [   0.051s] (1/1) sdu-net-scanner::a11_upload_fallback upload_failure_falls_back_to_saved_report_file
+────────────
+     Summary [   0.051s] 1 test run: 1 passed, 235 skipped
+----- key assertion lines -----
+    Starting 1 test across 7 binaries (235 tests skipped)
+        PASS [   0.051s] (1/1) sdu-net-scanner::a11_upload_fallback upload_failure_falls_back_to_saved_report_file
+     Summary [   0.051s] 1 test run: 1 passed, 235 skipped
+RESULT: PASS
+
+
+==================================================================
+[A13-rust] A13 配置损坏/过期（篡改/过期/不安全地址拒绝、原配置不变）
+command: cargo nextest run --workspace --no-fail-fast -E "test(corrupted_config_reports_invalid) or test(expired_config_reports_expired) or test(unsafe_http_server_reports_invalid) or test(rejects_expired_config_with_valid_signature) or test(rejects_tampered_offline_envelope)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:17:46.4201865+08:00
+exit_code: 0
+duration_ms: 1608
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+────────────
+ Nextest run ID 711218ec-fce2-42fc-bdb7-aae6f80bd3d1 with nextest profile: default
+    Starting 5 tests across 7 binaries (231 tests skipped)
+        PASS [   0.029s] (1/5) sdu-net-scanner config::signature::tests::rejects_expired_config_with_valid_signature
+        PASS [   0.041s] (2/5) sdu-net-scanner config::store::tests::expired_config_reports_expired
+        PASS [   0.044s] (3/5) sdu-net-scanner config::store::tests::corrupted_config_reports_invalid
+        PASS [   0.060s] (4/5) sdu-net-scanner config::store::tests::unsafe_http_server_reports_invalid
+        PASS [   0.072s] (5/5) sdu-net-scanner config::import::tests::rejects_tampered_offline_envelope
+────────────
+     Summary [   0.072s] 5 tests run: 5 passed, 231 skipped
+----- key assertion lines -----
+    Starting 5 tests across 7 binaries (231 tests skipped)
+        PASS [   0.029s] (1/5) sdu-net-scanner config::signature::tests::rejects_expired_config_with_valid_signature
+        PASS [   0.041s] (2/5) sdu-net-scanner config::store::tests::expired_config_reports_expired
+        PASS [   0.044s] (3/5) sdu-net-scanner config::store::tests::corrupted_config_reports_invalid
+        PASS [   0.060s] (4/5) sdu-net-scanner config::store::tests::unsafe_http_server_reports_invalid
+        PASS [   0.072s] (5/5) sdu-net-scanner config::import::tests::rejects_tampered_offline_envelope
+     Summary [   0.072s] 5 tests run: 5 passed, 231 skipped
+RESULT: PASS
+
+
+==================================================================
+[A13-vitest] A13 配置损坏/过期前端（导入失败不覆盖原配置）
+command: npm run test -- src/views/app.test.ts
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29
+started_at: 2026-12-13T05:17:48.0333849+08:00
+exit_code: 0
+duration_ms: 1565
+----- raw output -----
+
+> sdu-net-scanner@0.1.0 test
+> vitest run src/views/app.test.ts
+
+
+ RUN  v5.1.2 F:/SDU-Ticket-System/.wt/scanner/t29
+
+ ✓ src/views/app.test.ts (43 tests) 353ms
+
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Start at  05:17:48
+   Duration  952ms (environment 50%, tests 43%, transform 3%, import 3%)
+
+----- key assertion lines -----
+ ✓ src/views/app.test.ts (43 tests) 353ms
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Duration  952ms (environment 50%, tests 43%, transform 3%, import 3%)
+RESULT: PASS
+
+
+==================================================================
+[A16-rust] A16 报告超 2MB（裁剪到 <=2MB + canonical + float 拒绝）
+command: cargo nextest run --workspace --no-fail-fast -E "test(trims_oversized_report_under_limit) or test(arbitrary_report_is_trimmed_to_limit_and_canonical) or test(report_with_float_is_rejected) or test(canonical_rejects_any_float)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:17:49.6022029+08:00
+exit_code: 0
+duration_ms: 5085
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.47s
+────────────
+ Nextest run ID 3f20a21e-9e59-4343-95c7-4f80ffd85741 with nextest profile: default
+    Starting 4 tests across 7 binaries (232 tests skipped)
+        PASS [   0.058s] (1/4) sdu-net-scanner::contract_properties canonical_rejects_any_float
+        PASS [   0.118s] (2/4) sdu-net-scanner::contract_properties report_with_float_is_rejected
+        PASS [   0.777s] (3/4) sdu-net-scanner report::tests::trims_oversized_report_under_limit
+        PASS [   3.558s] (4/4) sdu-net-scanner::contract_properties arbitrary_report_is_trimmed_to_limit_and_canonical
+────────────
+     Summary [   3.559s] 4 tests run: 4 passed, 232 skipped
+----- key assertion lines -----
+    Starting 4 tests across 7 binaries (232 tests skipped)
+        PASS [   0.058s] (1/4) sdu-net-scanner::contract_properties canonical_rejects_any_float
+        PASS [   0.118s] (2/4) sdu-net-scanner::contract_properties report_with_float_is_rejected
+        PASS [   0.777s] (3/4) sdu-net-scanner report::tests::trims_oversized_report_under_limit
+        PASS [   3.558s] (4/4) sdu-net-scanner::contract_properties arbitrary_report_is_trimmed_to_limit_and_canonical
+     Summary [   3.559s] 4 tests run: 4 passed, 232 skipped
+RESULT: PASS
+
+
+==================================================================
+[A25-rust] A25 配置签名篡改（payload/sig/kid/单字节篡改拒绝）
+command: cargo nextest run --workspace --no-fail-fast -E "test(rejects_tampered_payload) or test(rejects_tampered_signature) or test(rejects_unknown_kid) or test(tampered_envelope_is_always_rejected) or test(rejects_tampered_offline_envelope)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:17:54.6919987+08:00
+exit_code: 0
+duration_ms: 2184
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+────────────
+ Nextest run ID c6a3ea43-2ca5-4966-b027-c56b53fbfd81 with nextest profile: default
+    Starting 5 tests across 7 binaries (231 tests skipped)
+        PASS [   0.030s] (1/5) sdu-net-scanner config::signature::tests::rejects_tampered_signature
+        PASS [   0.031s] (2/5) sdu-net-scanner config::import::tests::rejects_tampered_offline_envelope
+        PASS [   0.042s] (3/5) sdu-net-scanner config::signature::tests::rejects_unknown_kid
+        PASS [   0.103s] (4/5) sdu-net-scanner config::signature::tests::rejects_tampered_payload
+        PASS [   0.682s] (5/5) sdu-net-scanner::contract_properties tampered_envelope_is_always_rejected
+────────────
+     Summary [   0.683s] 5 tests run: 5 passed, 231 skipped
+----- key assertion lines -----
+    Starting 5 tests across 7 binaries (231 tests skipped)
+        PASS [   0.030s] (1/5) sdu-net-scanner config::signature::tests::rejects_tampered_signature
+        PASS [   0.031s] (2/5) sdu-net-scanner config::import::tests::rejects_tampered_offline_envelope
+        PASS [   0.042s] (3/5) sdu-net-scanner config::signature::tests::rejects_unknown_kid
+        PASS [   0.103s] (4/5) sdu-net-scanner config::signature::tests::rejects_tampered_payload
+        PASS [   0.682s] (5/5) sdu-net-scanner::contract_properties tampered_envelope_is_always_rejected
+     Summary [   0.683s] 5 tests run: 5 passed, 231 skipped
+RESULT: PASS
+
+
+==================================================================
+[A25-vitest] A25 配置签名篡改前端文案（验签失败提示）
+command: npm run test -- src/views/app.test.ts
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29
+started_at: 2026-12-13T05:17:56.8800601+08:00
+exit_code: 0
+duration_ms: 1512
+----- raw output -----
+
+> sdu-net-scanner@0.1.0 test
+> vitest run src/views/app.test.ts
+
+
+ RUN  v5.1.2 F:/SDU-Ticket-System/.wt/scanner/t29
+
+ ✓ src/views/app.test.ts (43 tests) 337ms
+
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Start at  05:17:57
+   Duration  934ms (environment 51%, tests 42%, transform 4%, import 3%)
+
+----- key assertion lines -----
+ ✓ src/views/app.test.ts (43 tests) 337ms
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Duration  934ms (environment 51%, tests 42%, transform 4%, import 3%)
+RESULT: PASS
+
+
+==================================================================
+[A29-rust] A29 单配置覆盖/清除（save/load/clear 单一配置）
+command: cargo nextest run --workspace --no-fail-fast -E "test(save_load_clear_roundtrip) or test(missing_config_means_standalone)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:17:58.3965431+08:00
+exit_code: 0
+duration_ms: 1574
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+────────────
+ Nextest run ID baef86c5-574c-416e-8af9-efff73028fde with nextest profile: default
+    Starting 2 tests across 7 binaries (234 tests skipped)
+        PASS [   0.021s] (1/2) sdu-net-scanner config::store::tests::missing_config_means_standalone
+        PASS [   0.048s] (2/2) sdu-net-scanner config::store::tests::save_load_clear_roundtrip
+────────────
+     Summary [   0.048s] 2 tests run: 2 passed, 234 skipped
+----- key assertion lines -----
+    Starting 2 tests across 7 binaries (234 tests skipped)
+        PASS [   0.021s] (1/2) sdu-net-scanner config::store::tests::missing_config_means_standalone
+        PASS [   0.048s] (2/2) sdu-net-scanner config::store::tests::save_load_clear_roundtrip
+     Summary [   0.048s] 2 tests run: 2 passed, 234 skipped
+RESULT: PASS
+
+
+==================================================================
+[A29-vitest] A29 单配置覆盖/清除前端（设置页清除回到独立模式）
+command: npm run test -- src/views/app.test.ts
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29
+started_at: 2026-12-13T05:17:59.9741395+08:00
+exit_code: 0
+duration_ms: 1552
+----- raw output -----
+
+> sdu-net-scanner@0.1.0 test
+> vitest run src/views/app.test.ts
+
+
+ RUN  v5.1.2 F:/SDU-Ticket-System/.wt/scanner/t29
+
+ ✓ src/views/app.test.ts (43 tests) 345ms
+
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Start at  05:18:00
+   Duration  940ms (environment 50%, tests 43%, transform 3%, import 3%)
+
+----- key assertion lines -----
+ ✓ src/views/app.test.ts (43 tests) 345ms
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Duration  940ms (environment 50%, tests 43%, transform 3%, import 3%)
+RESULT: PASS
+
+
+==================================================================
+[A30-rust] A30 默认服务地址更新（仅 https 持久化/版本响应）
+command: cargo nextest run --workspace --no-fail-fast -E "test(persists_https_default_base_url) or test(server_hint_validation) or test(parses_version_response) or test(builds_version_url_with_query) or test(checks_via_loopback_server)"
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29\src-tauri
+started_at: 2026-12-13T05:18:01.5296840+08:00
+exit_code: 0
+duration_ms: 1590
+----- raw output -----
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.47s
+────────────
+ Nextest run ID 35fae050-0b85-4819-bb27-7b2233ea7941 with nextest profile: default
+    Starting 5 tests across 7 binaries (231 tests skipped)
+        PASS [   0.026s] (1/5) sdu-net-scanner config::default_server::tests::persists_https_default_base_url
+        PASS [   0.031s] (2/5) sdu-net-scanner version::tests::builds_version_url_with_query
+        PASS [   0.044s] (3/5) sdu-net-scanner config::default_server::tests::server_hint_validation
+        PASS [   0.055s] (4/5) sdu-net-scanner version::tests::checks_via_loopback_server
+        PASS [   0.063s] (5/5) sdu-net-scanner version::tests::parses_version_response
+────────────
+     Summary [   0.064s] 5 tests run: 5 passed, 231 skipped
+----- key assertion lines -----
+    Starting 5 tests across 7 binaries (231 tests skipped)
+        PASS [   0.026s] (1/5) sdu-net-scanner config::default_server::tests::persists_https_default_base_url
+        PASS [   0.031s] (2/5) sdu-net-scanner version::tests::builds_version_url_with_query
+        PASS [   0.044s] (3/5) sdu-net-scanner config::default_server::tests::server_hint_validation
+        PASS [   0.055s] (4/5) sdu-net-scanner version::tests::checks_via_loopback_server
+        PASS [   0.063s] (5/5) sdu-net-scanner version::tests::parses_version_response
+     Summary [   0.064s] 5 tests run: 5 passed, 231 skipped
+RESULT: PASS
+
+
+==================================================================
+[A30-vitest] A30 默认服务地址更新前端（default_base_url=null 时版本检查正常）
+command: npm run test -- src/views/app.test.ts
+workdir: F:\SDU-Ticket-System\.wt\scanner\t29
+started_at: 2026-12-13T05:18:03.1239763+08:00
+exit_code: 0
+duration_ms: 1555
+----- raw output -----
+
+> sdu-net-scanner@0.1.0 test
+> vitest run src/views/app.test.ts
+
+
+ RUN  v5.1.2 F:/SDU-Ticket-System/.wt/scanner/t29
+
+ ✓ src/views/app.test.ts (43 tests) 347ms
+
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Start at  05:18:03
+   Duration  946ms (environment 50%, tests 43%, import 4%, transform 3%)
+
+----- key assertion lines -----
+ ✓ src/views/app.test.ts (43 tests) 347ms
+ Test Files  1 passed (1)
+      Tests  43 passed (43)
+   Duration  946ms (environment 50%, tests 43%, import 4%, transform 3%)
+RESULT: PASS
+
+## 汇总
+total_steps: 17
+passed: 17
+failed: 0
+failed_ids: (none)
+finished_at: 2026-12-13T05:18:04.6867019+08:00
+evidence_file: F:\SDU-Ticket-System\.wt\scanner\t29\evidence\step1\acceptance\component-evidence.txt
