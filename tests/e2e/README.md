@@ -5,25 +5,25 @@ UI 视觉验收项：**A22 / A23 / A27 / A31**。不修改 `src/**`、`src-tauri
 
 ## 1. 覆盖范围
 
-| 验收项 | 覆盖内容 | 证据 |
-|---|---|---|
-| **A27** 独立模式 | 首屏「当前未导入工单配置」→ 勾选隐私同意 → 立即检测（不上报）→ 采集进度页（9 阶段/取消入口）→ 结果页 → 导出 JSON → 校验文件落盘 + **报告内容**（adapters/wifi/precheck.status） | `02-standalone.png`、`02b-standalone-result.png`、`02c-standalone-export.png`、`ui-e2e.log` |
-| **A23** 剪贴板导入 | 「从剪贴板导入」按钮**真实点击**（element click）→ 观测 UI 反馈；WebView2 剪贴板权限/readText 根因探测；JS click 复核降级提示；对照「手动粘贴 + 解析配置」拒绝路径 | `03a-clipboard-no-feedback.png`、`03-clipboard-invalid.png`、`03c-clipboard-manual-paste.png`、`clipboard-diagnosis.*` |
-| **A31** 协议失败降级 | 首屏 / 设置页的降级文案（「无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』」）；协议真实注册成功路径（HKCU） | `01-first-screen.png`、`04-settings.png` |
-| **A22** 配置链接（深链）导入 | HKCU 协议注册检查 → `Start-Process sdunetscanner://…` 唤起 → 单实例转发 → 兑换服务请求 → 导入确认页（工单/校区/域名，导入前确认）→ 点「导入」→ 已配置模式（chip=工单 …） | `05-deeplink.png`、`05b-deeplink-imported.png`、`redeem-requests.log` |
+| 验收项                       | 覆盖内容                                                                                                                                                                        | 证据                                                                                                                   |
+| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| **A27** 独立模式             | 首屏「当前未导入工单配置」→ 勾选隐私同意 → 立即检测（不上报）→ 采集进度页（9 阶段/取消入口）→ 结果页 → 导出 JSON → 校验文件落盘 + **报告内容**（adapters/wifi/precheck.status） | `02-standalone.png`、`02b-standalone-result.png`、`02c-standalone-export.png`、`ui-e2e.log`                            |
+| **A23** 剪贴板导入           | 「从剪贴板导入」按钮**真实点击**（element click）→ 观测 UI 反馈；WebView2 剪贴板权限/readText 根因探测；JS click 复核降级提示；对照「手动粘贴 + 解析配置」拒绝路径              | `03a-clipboard-no-feedback.png`、`03-clipboard-invalid.png`、`03c-clipboard-manual-paste.png`、`clipboard-diagnosis.*` |
+| **A31** 协议失败降级         | 首屏 / 设置页的降级文案（「无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』」）；协议真实注册成功路径（HKCU）                                                           | `01-first-screen.png`、`04-settings.png`                                                                               |
+| **A22** 配置链接（深链）导入 | HKCU 协议注册检查 → `Start-Process sdunetscanner://…` 唤起 → 单实例转发 → 兑换服务请求 → 导入确认页（工单/校区/域名，导入前确认）→ 点「导入」→ 已配置模式（chip=工单 …）        | `05-deeplink.png`、`05b-deeplink-imported.png`、`redeem-requests.log`                                                  |
 
 首屏通用视觉项（标题 / 隐私说明 / 页脚 / 同意勾选联动禁用、设置页分组）同样逐条断言（UI-01 … UI-18）。
 
 ## 2. 前置环境（已在本机验证）
 
-| 组件 | 版本 / 路径 |
-|---|---|
-| tauri-driver | 2.2.0，`C:\Users\<user>\.cargo\bin\tauri-driver.exe` |
-| msedgedriver | 159.0.4402.55，`F:\tools\webdriver\msedgedriver.exe` |
-| WebView2 Runtime | 159.0.4402.55（与 driver 主版本一致，脚本会预检） |
-| App（debug） | `src-tauri\target\debug\sdu-net-scanner.exe` |
-| Node.js | >= 20（深链假兑换服务，无第三方依赖） |
-| PowerShell | 7.x（pwsh） |
+| 组件             | 版本 / 路径                                          |
+| ---------------- | ---------------------------------------------------- |
+| tauri-driver     | 2.2.0，`C:\Users\<user>\.cargo\bin\tauri-driver.exe` |
+| msedgedriver     | 159.0.4402.55，`F:\tools\webdriver\msedgedriver.exe` |
+| WebView2 Runtime | 159.0.4402.55（与 driver 主版本一致，脚本会预检）    |
+| App（debug）     | `src-tauri\target\debug\sdu-net-scanner.exe`         |
+| Node.js          | >= 20（深链假兑换服务，无第三方依赖）                |
+| PowerShell       | 7.x（pwsh）                                          |
 
 构建（debug 产物，D40 允许无默认地址）：
 
@@ -44,13 +44,13 @@ pwsh -NoProfile -File scripts\e2e\run-ui-e2e.ps1
 
 可选参数：
 
-| 参数 | 说明 |
-|---|---|
-| `-AppExe <path>` | 指定被测 exe（默认 debug 构建） |
+| 参数                                          | 说明                                                             |
+| --------------------------------------------- | ---------------------------------------------------------------- |
+| `-AppExe <path>`                              | 指定被测 exe（默认 debug 构建）                                  |
 | `-DriverPort` / `-NativePort` / `-RedeemPort` | WebDriver / msedgedriver / 假兑换服务端口（默认 4444/4445/5099） |
-| `-CollectTimeoutSec` | 等待采集完成上限（默认 240s，真实采集约 60s） |
-| `-SkipDeepLink` | 跳过 A22（不触发自定义协议） |
-| `-KeepDataDir` | 保留隔离的数据目录（默认每轮清空） |
+| `-CollectTimeoutSec`                          | 等待采集完成上限（默认 240s，真实采集约 60s）                    |
+| `-SkipDeepLink`                               | 跳过 A22（不触发自定义协议）                                     |
+| `-KeepDataDir`                                | 保留隔离的数据目录（默认每轮清空）                               |
 
 退出码：`0` = 全部必测断言 PASS；`1` = 有必测断言 FAIL；`2/3/4/5` = 预检 / driver / session / 首屏失败。
 
@@ -60,11 +60,11 @@ pwsh -NoProfile -File scripts\e2e\run-ui-e2e.ps1
 
 ## 4. 辅助脚本
 
-| 脚本 | 用途 |
-|---|---|
-| `scripts/e2e/run-ui-e2e.ps1` | 主 E2E：创建 session、逐项断言、截图、写日志/JSON、quit |
+| 脚本                                 | 用途                                                                                                                                                                                                 |
+| ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `scripts/e2e/run-ui-e2e.ps1`         | 主 E2E：创建 session、逐项断言、截图、写日志/JSON、quit                                                                                                                                              |
 | `scripts/e2e/fake-redeem-server.mjs` | A22 深链的「导入码兑换」服务替身（`POST /api/net-tool/import` 返回 `contract/vectors/config-envelope.test.json` 的测试信封，kid=test-2026-12，内置测试公钥可验签）；记录请求到 `redeem-requests.log` |
-| `scripts/e2e/diagnose-clipboard.ps1` | A23 根因诊断探针：`navigator.clipboard` / `clipboard-read` 权限状态 / `readText()` 挂起探测 / 按钮点击反馈 |
+| `scripts/e2e/diagnose-clipboard.ps1` | A23 根因诊断探针：`navigator.clipboard` / `clipboard-read` 权限状态 / `readText()` 挂起探测 / 按钮点击反馈                                                                                           |
 
 ## 5. 证据（`evidence/step1/e2e/`）
 

@@ -29,7 +29,9 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 if (!args.envelope || !args.log) {
-  console.error("usage: fake-redeem-server.mjs --port <port> --envelope <envelope.json> --log <requests.log>");
+  console.error(
+    "usage: fake-redeem-server.mjs --port <port> --envelope <envelope.json> --log <requests.log>",
+  );
   process.exit(2);
 }
 
