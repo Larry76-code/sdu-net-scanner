@@ -125,6 +125,15 @@
 | 遗留（T20 对齐，已通知 impl-core） | ①skip 选项需 Rust 支持 `option_id="skip"`；②校区目录建议用配置 campuses；③collect_full 首事件必须 precheck；④命令参数需 `rename_all="snake_case"`（阻塞项） |
 | 结论 | **放行**，已合并 `ef0ec23` |
 
+## 3.7 T15 主 review 记录（M1 端到端冒烟）
+
+| 项 | 结论 |
+|---|---|
+| 编排 | scripts/m1/run-m1-smoke.ps1（5 步：bootstrap→本地服务端→客户端 Rust E2E→服务端校验→结论） |
+| 结果 | **通过**：DIAG-S6RX8U 上传成功并绑定工单；verify.json 显示 probe 报告 1 条、uploads status=ok；证据见 evidence/step1/m1/ |
+| 发现 | **D44 / G16**：architecture §6.1 预检无「全部正常」态；实现 classification=A + status=internet_ok，analyzer 因此判 bad（M1 最小分区也放大了该问题）→ T16 增加 classification=ok/status 权威判定，文档增补第 4 态 |
+| 后续 | M2 全量报告（wifi/perf/traceroute/speed/fixes 非空）后重跑 A01 并复核 analyzer verdict |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

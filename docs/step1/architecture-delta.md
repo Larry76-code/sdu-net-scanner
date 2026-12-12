@@ -76,3 +76,4 @@
 | 日期 | 版本 | 变更 |
 |---|---|---|
 | 2026-12-13 | v1.0 | 阶段 1 精调首版：G1–G15、D35–D43、macOS deferred、契约精化与一致性修订 |
+| 2026-12-13 | v1.1 | M1 端到端冒烟发现 **G16 / D44**：architecture §6.1 预检只定义 A/B/C（A=校内可达但无公网），未定义「全部正常」；实现用 classification=A + status=internet_ok 表达正常，导致服务端分析器把正常设备判为 bad。修订：§6.1 增补第 4 态 ok（或 status 作为权威判定），analyzer/值班员/UI 统一按 status 判正常；T16 落实。 |

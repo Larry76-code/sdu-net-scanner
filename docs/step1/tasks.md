@@ -170,7 +170,7 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T11 | ✅ 已完成（待合并） | impl-core | 12 | 6adb6ad | config store/import/验签/深链白名单；跨语言实测通过 | 主 review 通过 |
 | T12 | ✅ 已完成（待合并） | impl-core | 10 | cca9022 | report/upload/version/log；2MB 裁剪/失败兜底导出 | 待合并门禁 |
 | T13 | ✅ 已完成（待合并） | impl-core | 12 | ba1d6e2 | 网卡/系统信息/自研 DNS/HTTPS/TCP 预检 | 待合并门禁 |
-| **T15** | 🟡 阻塞于 rename_all 修复 + m1_e2e | 主 | — | — | scripts/m1/ 已就绪 | — |
+| **T15** | ✅ 已完成 | 主 | 8 | 2ac4ab4 + 72cb790/161b2e8 | evidence/step1/m1/（m1-smoke.log/verify.json/m1-e2e.log）；DIAG-S6RX8U 绑定工单 | 主 review 通过（发现 D44） |
 | T18 | ✅ 已完成 | impl-ui-2 | 40 | 5c044ac（merge ef0ec23） | 48 Vitest passed/build/tsc/eslint/prettier 全绿；WiFi/链路/测速/修复/9 stage/知情同意 | 主 review 通过 |
 | T09–T10、T15–T26 | ⏳ 待开始 | 见任务卡 | — | — | — | — |
 
@@ -217,6 +217,18 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | 阻塞与修复 | ①Gradle 调 `npm.bat` 不存在 → PATH 前置 shim（`F:\sdu-ticket-system\.test-tools\shim\npm.bat`，环境 workaround 不改版本）；②APK 校验缺 runtime symbols → `lib.rs` run() 补 `#[cfg_attr(mobile, tauri::mobile_entry_point)]`（**M3 主线必须同步**，已通知 impl-core） |
 | 证据 | `evidence/step1/android-poc.md`、`evidence/step1/android/{apk-sha256.txt,avd-launch.png}` |
 | 结论 | **M3 技术风险大幅下降**；T21/T22 直接沿用该链路，T22 再补 arm64 release + 完整 A20 验收 |
+
+## 9.2 M1 端到端冒烟结果（2026-12-13 03:01）
+
+| 步骤 | 结果 |
+|---|---|
+| 服务端准备 | 临时库迁移 0013→0014；建工单 ZX-TEST-0001；签发离线配置（kid=test-2026-12） |
+| 本地服务端 | 127.0.0.1:5099，/readyz=200 |
+| 客户端 E2E | 验签通过 → 保存配置 → 真实采集（7 适配器，Windows 10 Home 10.0.26300）→ 报告 3639 B（hash af4ea22d…）→ 上传成功 **DIAG-S6RX8U** |
+| 服务端校验 | probe_report_count=1；DiagnosticReport(source=probe) 绑定工单 1；net_tool_uploads.status=ok；platform=windows；tool_version=0.1.0；schema_version=1 |
+| 证据 | evidence/step1/m1/{m1-smoke.log,m1-e2e.log,verify.json,config-envelope.json,state.json} |
+
+> **发现 G16/D44**：预检缺「全部正常」态（见 architecture-delta v1.1 与 T16 验收要求）；M1 报告为最小分区（wifi/perf/traceroute/speed 为空）导致 analyzer 判 bad，M2 全量报告后复核。
 
 ## 10. T01 勘察结论与队列修订（2026-12-13）
 
