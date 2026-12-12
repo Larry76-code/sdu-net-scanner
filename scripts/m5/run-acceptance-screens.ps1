@@ -21,7 +21,9 @@ try {
   Log "1/5 服务端准备（临时库 + 工单 + 签发配置）"
   & $py (Join-Path $ClientRoot "scripts\m1\m1_server_bootstrap.py") --server-root $ServerRoot --base-url $baseUrl --out $outDir 2>&1 | Tee-Object -FilePath $log -Append | Select-Object -Last 3
   if ($LASTEXITCODE -ne 0) { throw "bootstrap 失败" }
-  Log "2/5 启动本地服务端"
+  Log "2/5 启动本地服务端（先清理端口占用）"
+  Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue }
+  Start-Sleep -Milliseconds 500
   $state = Join-Path $outDir "state.json"
   $serverProc = Start-Process -FilePath $py -ArgumentList @((Join-Path $ClientRoot "scripts\m1\m1_server_run.py"), "--server-root", $ServerRoot, "--state", $state, "--port", $Port) -PassThru -RedirectStandardOutput (Join-Path $outDir "server.log") -RedirectStandardError (Join-Path $outDir "server.err.log")
   $ready = $false
