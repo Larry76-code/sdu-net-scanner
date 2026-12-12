@@ -5,7 +5,7 @@
 
 ## 1. 错误约定
 - 所有命令返回 `Result<T, AppError>`；`AppError` 序列化为 `{"code": "...", "message": "..."}`。
-- 错误码（IPC 层）：`config_invalid`、`config_tampered`、`config_expired`、`config_code_expired`、`config_code_used`、`config_network`、`config_server_unsafe`、`collect_failed`、`upload_failed`、`upload_token_expired`、`upload_ticket_closed`、`export_failed`、`internal`。
+- 错误码（IPC 层）：`config_invalid`、`config_tampered`、`config_expired`、`config_code_expired`、`config_code_used`、**`config_ticket_closed`**（导入时工单已结束）、`config_network`、`config_server_unsafe`、`collect_failed`、`upload_failed`、`upload_token_expired`、`upload_ticket_closed`、`export_failed`、`internal`。
 - 前端不得把错误码直接展示给用户，需映射 service_logic §6 文案。
 
 ## 2. 命令
@@ -15,10 +15,10 @@
 ```json
 {"name":"sdu-net-scanner","version":"0.1.0","platform":"windows","platform_status":{"kind":"supported"}}
 ```
-macOS 构建时 `platform_status = {"kind":"unsupported","reason":"deferred_to_step2"}`（D35，前端只显示"本平台暂不支持"）。
+- `platform_status` **必填**：`{"kind":"supported"}` 或 `{"kind":"unsupported","reason":"deferred_to_step2"}`（macOS 构建，D35；前端显示"本平台暂不支持"）。T15 前 Rust 必须补该字段。
 
 ### 2.2 config_current
-`invoke("config_current")` → `null` 或
+`invoke("config_current")` → **独立模式必须返回 `null`**（不是 `{mode:"standalone"}` 对象），或已配置时返回
 ```json
 {"ticket_no":"ZX-20260308-0001","campus_code":"ZX","campus_name":"中心校区","server_host":"net-tool.test.invalid","expires_at":"2026-12-20T00:00:00Z","kid":"test-2026-12","mode":"standalone|configured"}
 ```
@@ -50,7 +50,7 @@ macOS 构建时 `platform_status = {"kind":"unsupported","reason":"deferred_to_s
 ### 2.7 report_build_and_upload
 `invoke("report_build_and_upload")` →
 ```json
-{"ok":true,"code":"DIAG-ABC123","ticket_no":"ZX-...","verdict_level":"ok|warn|bad","summary":"...","issue_count":4,"report_bytes":12345,"report_hash":"..."}
+{"ok":true,"code":"DIAG-ABC123","ticket_no":"ZX-...","ticket_url":"/tickets/123","verdict_level":"ok|warn|bad","summary":"...","issue_count":4,"report_bytes":12345,"report_hash":"..."}
 ```
 失败：`{ok:false,"saved_path":"C:\\...\\report-....json","error":{"code":"upload_failed","message":"..."}}`（兜底导出，BR-12）。
 
