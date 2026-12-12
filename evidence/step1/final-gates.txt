@@ -1,18 +1,18 @@
-# Step 1 最终门禁复跑（2026-12-13 04:44，两仓集成分支）
+# Step 1 最终门禁复跑（2026-12-13，两仓集成分支，最终版）
 
-## scanner（feat/net-tool-scanner）
+## scanner（feat/net-tool-scanner，HEAD 见 final-commits.txt）
 
 | 门禁 | 命令 | 结果 |
 |---|---|---|
 | 前端构建 | npm run build | exit 0 |
-| 前端测试 | npm run test | **75 passed** |
+| 前端测试 | npm run test | **108 passed（9 files）** |
 | 类型 | npx tsc --noEmit | exit 0 |
 | ESLint | npx eslint . | exit 0 |
-| Prettier | npx prettier --check . | exit 0（含 M3 脚本格式化修复） |
+| Prettier | npx prettier --check . | exit 0 |
 | rustfmt | cargo fmt --all --check | exit 0 |
 | clippy | cargo clippy --all-targets -- -D warnings | exit 0 |
-| nextest | cargo nextest run --workspace | **202 passed, 3 skipped** |
-| cargo-audit | cargo audit | exit 0；4 条 **unmaintained** 警告（chrono/zbus_names/zvariant 等传递依赖，无修复版本、非漏洞） |
+| nextest | cargo nextest run --workspace | **218 passed, 4 skipped** |
+| cargo-audit | cargo audit | exit 0（4 条 unmaintained 传递依赖警告，无漏洞、无修复版本） |
 
 ## server（feat/net-tool-service）
 
@@ -20,15 +20,26 @@
 |---|---|---|
 | ruff | python -m ruff check ticket tests | All checks passed |
 | mypy | python -m mypy ticket | Success（115 source files） |
-| 混沌 | pytest tests/test_net_tool_chaos.py（TOXIPROXY_BIN 已设） | **5 passed**（上传延迟/连接重置/慢客户端/DB 写失败回滚） |
-| 全量（非 e2e） | pytest -m "not e2e" -q | **611 passed, 1 skipped, 79 deselected**（skip=前端 node_modules 未装） |
-| 浏览器 e2e | pytest tests/test_e2e_net_tool.py | **2 passed**（公开下载页匿名访问 + 网页兜底上传闭环） |
+| 混沌 | pytest tests/test_net_tool_chaos.py（TOXIPROXY_BIN） | **5 passed** |
+| 全量（非 e2e） | pytest -m "not e2e" -q | **611 passed, 1 skipped, 79 deselected** |
+| 浏览器 e2e | pytest tests/test_e2e_net_tool.py | **2 passed** |
+
+## UI E2E（T20，tauri-driver 真实 App）
+
+| 项 | 结果 |
+|---|---|
+| 命令 | pwsh scripts/e2e/run-ui-e2e.ps1 -AppExe <debug exe>（约 68s） |
+| 断言 | **63 条：必测失败 0，非必测失败 0** |
+| 结论 | A22=PASS、A23=PASS、A27=PASS、A31=PARTIAL |
+| 环境 | tauri-driver 2.2.0 + msedgedriver/WebView2 159.0.4402.55 |
 
 ## 环境
 
-- PYTHONPATH=F:/SDU-Ticket-System/step0/compat；TEMP/TMP/TMPDIR=<worktree>/.test-artifacts/tmp；NET_TOOL_TEST_KEYS_FILE=F:/sdu-ticket-system/.test-secrets/test-keys.json；TOXIPROXY_BIN=.test-tools/bin/toxiproxy-server.exe；PYTHONDONTWRITEBYTECODE=1。
-- 两仓 `git status --porcelain` 均空；未 push；scanner 无 remote；server origin/main 未动。
+- PYTHONPATH=F:/SDU-Ticket-System/step0/compat；TEMP/TMP/TMPDIR=<worktree>/.test-artifacts/tmp；NET_TOOL_TEST_KEYS_FILE=F:/sdu-ticket-system/.test-secrets/test-keys.json；TOXIPROXY_BIN=.test-tools/bin/toxiproxy-server.exe；PYTHONDONTWRITEBYTECODE=1；NET_TOOL_ALLOW_NO_BASE_URL=1（debug/release 打包）。
+- 两仓 `git status --porcelain` 均空；**未 push**；scanner 无 remote；server origin/main 未动。
 
-## 修复记录（本轮门禁暴露）
+## 本轮（第二轮）修复记录
 
-- `tests/test_code_limits.py::test_files_stay_small` 曾因 net_tool_analyzer.py 406 行失败 → 拆出 `ticket/services/net_tool_sections.py`（helpers + perf 分区），analyzer 349 行 → 全量 611 passed。
+- A27 导出空壳：`report_export` 抽核心 + full 快照优先（回归单测）→ T20 复跑 A27 PASS。
+- A23 剪贴板：T27 已改 Tauri clipboard 插件 → T20 复跑 A23 PASS。
+- 验收矩阵：**PASS 22 / PARTIAL 9 / GAP 0 / DEFERRED 1（macOS）**。

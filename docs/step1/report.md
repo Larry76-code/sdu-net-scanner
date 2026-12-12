@@ -122,8 +122,9 @@ pwsh scripts/m3/build-android.ps1   # 或见 evidence/step1/m3/build.log
 
 | 仓库 | 结果 |
 |---|---|
-| scanner | build ✅ / Vitest **75 passed** ✅ / tsc ✅ / eslint ✅ / prettier ✅ / fmt ✅ / clippy ✅ / nextest **202 passed, 3 skipped** ✅ / cargo-audit exit 0（4 条 unmaintained 警告，无漏洞） |
+| scanner | build ✅ / Vitest **108 passed** ✅ / tsc ✅ / eslint ✅ / prettier ✅ / fmt ✅ / clippy ✅ / nextest **218 passed, 4 skipped** ✅ / cargo-audit exit 0（4 条 unmaintained 警告，无漏洞） |
 | server | ruff ✅ / mypy（115 files）✅ / 混沌 **5 passed** ✅ / 全量非 e2e **611 passed, 1 skipped, 79 deselected** ✅ / 浏览器 e2e **2 passed** ✅ |
 
-> 门禁明细见 `evidence/step1/final-gates.txt`；完整提交清单见 `evidence/step1/final-commits.txt`（scanner 122 commits，server 18 commits 于集成分支）。
+> 门禁明细见 `evidence/step1/final-gates.txt`；完整提交清单见 `evidence/step1/final-commits.txt`（scanner 104 commits、server 18 commits 于集成分支，均未 push）。
+> 另：T20 UI E2E（tauri-driver 真实 App）**63 断言 0 失败**：A22/A23/A27=PASS、A31=PARTIAL（证据 evidence/step1/e2e/）。
 > 本轮门禁曾暴露 `net_tool_analyzer.py` 406 行 > 400 限制，已拆出 `net_tool_sections.py` 修复（analyzer 349 行）。
