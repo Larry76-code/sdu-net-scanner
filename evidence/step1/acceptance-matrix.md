@@ -30,7 +30,7 @@
 | A17 | Tracert 自研正确性 | **PASS**（对照） | 自研 14 跳 vs 系统 tracert 参考（acceptance/A17-system-tracert.txt）：1/2/3/7/8/14 跳地址一致、9–13 静默一致；4–6 跳自研多收到响应（合理差异，D16） |
 | A18 | 中途退出重开（B10 续传提示） | GAP | 未实现“未上传报告续传/重采提示”；M5 记录为已知缺口（非阻塞主流程） |
 | A19 | macOS | DEFERRED | D35：Step 2（tasks.md §9 MS0–MS6） |
-| A20 | Android 虚拟机/真机 | PARTIAL（M3 进行中） | 构建/安装/启动已在 Android PoC 验证（evidence/step1/android-poc.md + avd-launch.png）；T21/T22 完成后更新 |
+| A20 | Android 虚拟机/真机 | **PASS**（AVD；真机项 UNVERIFIED） | T22：AVD Android 17/x86_64 安装启动、权限、隐私同意、深链、剪贴板、采集、**上传成功 DIAG-4QA4KX**（evidence/step1/m3/avd-*.png、android-acceptance.md）；WiFi/BSSID/CellInfo 真实值 → UNVERIFIED，需真机 |
 | A21 | 公开下载页 | **PASS** | A21-download-page.png（匿名 /net-tool 渲染）；API 测试 |
 | A22 | 配置链接导入（协议） | PARTIAL | HKCU 注册 + 深链唤起单实例转发自动验证（windows-smoke.txt）；导入确认 UI 视觉需人工 |
 | A23 | 剪贴板导入 | PARTIAL | 逻辑/组件测试覆盖；前端剪贴板插件化待 T19 批次（rev-client 一般项） |
@@ -42,7 +42,7 @@
 | A29 | 单配置覆盖/清除 | **PASS**（单元） | client store 测试（单一配置/清除/覆盖） |
 | A30 | 默认服务地址更新 | **PASS**（单元） | client default_server/version 测试（https 校验/null 序列化） |
 | A31 | Windows 协议注册失败降级 | PARTIAL | 注册失败仅日志降级 + B15 静态文案（组件测试）；实机安全软件拦截未复现 |
-| A32 | Android 自动读剪贴板 | PARTIAL（M3） | 待 T21/T22 完成 |
+| A32 | Android 自动读剪贴板 | **PASS** | T22：写入真实系统剪贴板→重启→自动读取并弹导入确认（不自动导入）；avd-10-clipboard-import.png |
 
 ## 2. 需用户在場的人工验收步骤（A08–A10、A22/A23/A31、A02/A05/A06、Android 权限/真机）
 

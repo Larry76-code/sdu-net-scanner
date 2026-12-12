@@ -181,7 +181,8 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T17 | ✅ 已完成 | impl-core-2 | 32 | 1524667（merge 2b44774） | 186 Rust tests；真机 14 跳 tracert + collect_full 50.6s | 主 review 通过 |
 | T19-Rust | ✅ 已完成 | impl-core-2 | 8 | 49e047e（merge 95cb2f4） | HKCU 协议注册/单实例转发/import_failed/198 tests | 主 review 通过 |
 | T15/M2-E2E | ✅ 已完成 | 主 + 全 agent | 8 | f162a09 | DIAG-B9U4CV；verdict=warn；probe 入库 | 主 review 通过 |
-| **T21/T22（M3）** | 🟡 待派 | impl-android | — | — | Android 插件/权限/构建/AVD | — |
+| T21 | ✅ 已完成 | impl-android | 36 | c981cad（merge 5ee0524） | 移动插件/Kotlin 采集/libc 探测/深链/剪贴板 | 主 review 通过 |
+| T22 | ✅ 已完成 | impl-android | 20 | 89165d4 | x86_64+arm64 APK；AVD 10 截图；上传 E2E **DIAG-4QA4KX** | 主 review 通过 |
 | T23 | ✅ 已完成 | impl-server-2 | 12 | ddae624（merge fcb8652） | 契约向量 11 例 + 签发→验签→上传闭环 | 主 review 通过 |
 | T24（服务端侧） | ✅ 已完成 | impl-server-2 | 30 | c3ad040 | Hypothesis 25 + 混沌 5 + 覆盖率 92% + bandit/pip-audit | 主 review 通过 |
 | T20/T21/T22/T24（客户端侧）/T25/T26 | ⏳ 见任务卡 | 见任务卡 | — | — | — | — | — |

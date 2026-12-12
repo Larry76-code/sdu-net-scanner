@@ -297,6 +297,20 @@
 | 新发现（服务端 analyzer，小） | `speed.status=unreachable` 时仍输出“下行速率偏低 ↓0.0/10.0 Mbps” | ✅ **已修并复验**（服务端 b98409e）：status!=ok 时跳过速率判定 + `speed_unreachable` info；重跑 A12 截图确认「参考速率：未测出」「测速不可达」，不再误报 |
 | 取证编排缺陷 | 首轮截图命中遗留服务端进程（端口 5099 被旧进程占用 → 旧库累积 3 份报告、旧 analyzer 代码） | ✅ 已修：编排脚本启动前清理端口占用（dbf045b），重跑后单份报告且新逻辑生效 |
 
+## 3.20 M3 Android 主 review 记录（impl-android，T21/T22）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | c981cad（T21）+ 89165d4（T22），合并 5ee0524；本地 Tauri 2 移动插件 `android-sensors`（Kotlin：WifiCollector/LocationCollector/TelephonyCollector/ConnectivityCollector/SystemCollector/PermissionGate）+ Rust Android 平台（ICMP datagram→UDP+IP_RECVERR→unavailable，全 libc）+ 深链/剪贴板/引导修复 |
+| 门禁（agent 报） | tsc/eslint/vitest 75/fmt/clippy（含 workspace）/nextest **202 passed, 3 skipped** 全绿 |
+| 构建 | x86_64 debug APK 396,043,413 B（SHA-256 004DF371…）；**aarch64 release APK 11,690,395 B**（SHA-256 3AC4CD50…，unsigned）；`adb install` Success；logcat 无 FATAL/panic |
+| 运行验收 | **A20 PASS**（AVD Android 17 / x86_64）：10 张截图（首屏/权限/隐私同意/深链导入/采集/结果/**上传成功 DIAG-4QA4KX**/深链唤起/剪贴板导入）；服务端 verify：upload id=6、platform=android、bytes=3479 |
+| E2E | 深链 PASS（含离线 cfg 深链）；**A32 剪贴板自动读取+确认 PASS**；上传 E2E PASS（adb reverse + DIAG-4QA4KX）；失败兜底 PASS（服务未起→落盘→恢复后重试成功）；修复引导 PASS（guide→skipped+打开设置） |
+| 未验证 | WiFi/BSSID/CellInfo 真实值（AVD 模拟 AP/NR）→ **UNVERIFIED**（真机补验）；IPv6 tracert（AVD 无全局 v6）；release APK unsigned（发布流程） |
+| 重要修复 D1 | `ipc.rs collect_full` 原为扁平结构、与前端 §2A 嵌套契约不一致（Windows 结果页也会崩）；已投影为 §2A 形状并加回归测试，Windows 同步修正，前端零改动 |
+| 其他修复 | Android 无 rustls-platform-verifier 组件→改 webpki-roots 防 TLS panic；Android `dirs::data_dir()` None→按应用私有目录探测，落盘实测成功 |
+| 结论 | **放行**（A20 PASS；真机 WiFi/CellInfo 标 UNVERIFIED） |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
