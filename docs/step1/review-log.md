@@ -239,6 +239,18 @@
 | 证据文件 | evidence/step1/m2/real-collect-full.json、real-ping-trace.json |
 | 结论 | M2 采集/探测链路真机可用；剩余 M2 端到端（上传真实全量报告）待 m2_e2e + 本地服务端编排 |
 
+## 3.15 M2 端到端首跑（03:36）与跨仓缺陷（已派修）
+
+| 项 | 结果 |
+|---|---|
+| 采集 | **成功**：collect_full 9 阶段完成，access=not_campus、precheck=ok、wifi 30 BSS、perf 1、tracert 首跳 192.168.100.1、speed=unreachable（本机不在校园网，test.sdu.edu.cn 不可达，属预期环境） |
+| 报告 | 11320 B，canonical 无 float，report_hash 记录 |
+| 上传 | **失败 400 invalid_payload** |
+| 根因（主 agent 定位） | 服务端 `parse_report` 顶层白名单（architecture §10.3）不含 `cancelled`，而客户端 `build_from_full` 把 CollectFull.cancelled 放进了报告顶层 → 契约漂移 |
+| 处置 | ✅ 已派 impl-core-2：报告顶层去掉 cancelled + 新增“顶层键 ⊆ 服务端白名单”回归测试 |
+| 服务端 analyzer 预检（绕过白名单直接分析 dump） | verdict=**warn**；issues: proxy_enabled(info)/packet_loss(warn)/traceroute_incomplete(warn)（后两者因本机不在校园网、campus_dns 不可达，属预期）；**D44 ok 正常判定生效**（summary 无 DNS 误报） |
+| 诊断工具 | scripts/m2/{run-m2-smoke.ps1,diagnose_report.py,diagnose_report2.py,analyze_dump.py} |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
