@@ -160,7 +160,11 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T03 | ✅ 已完成 | 主 | 1 | f015c9b | evidence/step1/keys-fingerprint.txt（仅公钥/指纹；私钥在仓库外 .test-secrets） | — |
 | T04 | ✅ 已完成 | 主 | 2 | f015c9b | contract/vectors/*（canonical-json/config-envelope/token-format）+ docs/step1/contract.md | 主 review 通过 |
 | T27 | ⏳ 待开始 | 主（本轮由 impl-server 执行） | — | — | — | — |
-| T05–T26 | ⏳ 待开始 | 见任务卡 | — | — | — | — |
+| T27 | 🟡 待合并（密钥修复中） | 主/impl-server | — | e2eea46 | 主 review：有条件放行（硬编码测试密钥待修） | — |
+| T05 | 🟡 待合并（随 T27） | impl-server | 10 | 352ba9d | test_schema/test_smoke 13 passed；ruff/mypy 通过 | 主 review 通过（待 T27 修复合并） |
+| T14 | ✅ 已完成 | impl-ui | 10 | 43f5b40（merge 3ec69da） | build/test 16 passed/tsc/eslint/prettier 全绿 | 主 review 通过 |
+| T11–T13、T06–T08 | 🟡 进行中 | impl-core / impl-server | — | — | — | — |
+| T09–T10、T15–T26 | ⏳ 待开始 | 见任务卡 | — | — | — | — |
 
 > 阶段 1 文档已提交：`b9db9cf`（v1.2 + delta + D35–D43）；评审修正 `b8d343e`/`3626254`/`67d69a6`。
 > 阶段 1 门禁：rev-arch 有条件放行 → 10 项必须修 + 二轮 3 项残留全部处理 → **放行**（review-log §3）。

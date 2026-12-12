@@ -95,6 +95,16 @@
 | 验证 | `pytest test_schema/test_smoke` 13 passed；`test_diag -m "not e2e"` 6 passed；ruff 通过；mypy 通过（impl-server 报告，主 agent 复跑中） |
 | 结论 | **有条件放行**（待硬编码密钥修复 commit 后合并） |
 
+## 3.4 T14 主 review 记录（impl-ui）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | `43f5b40`（17 文件：ipc.ts 契约封装 9 命令 + 2 事件、copy.ts 逐字对齐 §6、controller 状态流、6 个页面、Vitest 16 用例） |
+| 门禁（主 agent 复跑） | `npm run build` ✅ / `npm test` 16 passed ✅ / `tsc --noEmit` ✅ / `eslint` ✅ / `prettier --check` ✅（contract/ 4 个生成文件问题已由 `.prettierignore` 修复，`b5027e6`） |
+| review 要点 | 错误码不直出、导入"先预览后确认"、上传失败兜底路径、独立模式导出引导、进度事件、平台不支持提示均符合契约与 service_logic §6 |
+| 契约偏差（已处理） | ①app_info 需 platform_status；②config_current 独立模式返回 null；③新增 config_ticket_closed；④成功响应加 ticket_url — 均已更新 `docs/step1/ipc-contract.md`（`b5027e6`）并通知 impl-core |
+| 结论 | **放行**，已 `--no-ff` 合并（`3ec69da`）；集成分支合并后门禁复跑：build/test16/tsc/eslint/**prettier 全绿** |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
