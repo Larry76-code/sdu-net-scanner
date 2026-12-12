@@ -311,6 +311,19 @@
 | 其他修复 | Android 无 rustls-platform-verifier 组件→改 webpki-roots 防 TLS panic；Android `dirs::data_dir()` None→按应用私有目录探测，落盘实测成功 |
 | 结论 | **放行**（A20 PASS；真机 WiFi/CellInfo 标 UNVERIFIED） |
 
+## 3.21 T20 tauri-driver UI E2E 主 review 记录（impl-e2e）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | ed25251/bf11376（合并 8f5b27f）：`scripts/e2e/run-ui-e2e.ps1`（847 行）+ `fake-redeem-server.mjs` + `diagnose-clipboard.ps1` + `tests/e2e/README.md` + evidence/step1/e2e/（**64 断言、11 截图、ui-e2e-results.json**） |
+| 环境 | tauri-driver 2.2.0 + **msedgedriver 159.0.4402.55** + WebView2 159.0.4402.55 版本一致；session 首试成功（4 次运行均成功，驱动无 stderr） |
+| **A22 深链导入** | ✅ **PASS（真实全链路）**：HKCU 注册 → Shell 唤起 → 单实例转发 → `POST /api/net-tool/import`（本地替身返回契约测试信封）→ 验签 → 导入确认页 → 确认导入 → 工单模式；截图 05/05b |
+| **A27 独立模式** | ⚠️ 采集/结果页/导出落盘 PASS；**发现产品缺陷**：导出报告空壳（827B，adapters=0/wifi=null/precheck=not_collected）→ 根因 `ipc.rs report_export` 未用 full_snapshot；**已派修** |
+| **A23 剪贴板** | ⚠️ 该分支（T20 基于 T27 前代码）实测 25s 无反馈（navigator.clipboard 在 WebView2 挂起）；**T27 已改为 Tauri clipboard 插件**，待修复后复跑确认 |
+| **A31 协议失败降级** | PARTIAL：首屏/设置页降级文案断言 PASS；真实 HKCU 写失败未模拟（风险高，留人工） |
+| 门禁 | 64 断言中 59 PASS / 5 FAIL（均为上述产品缺陷证据）/ **必测失败 0**，脚本退出码 0；clean |
+| 结论 | **放行（发现项已登记并派修）**；修复后在集成分支重建 debug exe 复跑本脚本，按结果更新 A23/A27 |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

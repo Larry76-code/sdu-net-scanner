@@ -329,6 +329,6 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 |---|---|---|---|---|---|---|
 | T27 | A18 未上传报告续传提示（B10）+ A11 上传失败兜底自动化 + T19 前端遗留（剪贴板插件化/opener/import_failed 文案） | 集成分支 | 14 | `src/**`、`src-tauri/src/{ipc,lib,workflow,report,upload,config,log}`、package.json、Cargo.toml、capabilities、tauri.conf | impl-ui-4（worktree `.wt/scanner/a18`） | Rust/Vitest 新测试 + 门禁全绿；A18/A11 可自动化证据；T19 遗留关闭 |
 | T27 | ✅ 已完成 | 集成分支 | 14 | （同上） | impl-ui-4 | commit 59d9e52 → merge 69d71b1；108 Vitest / 216 Rust tests；A11/A18 真实验证；T19 前端收口 |
-| T28 | 🟡 进行中 | 集成分支 | 10 | `tests/e2e/**`、`scripts/e2e/**`、`evidence/step1/e2e/**` | impl-e2e（worktree `.wt/scanner/t20`） | 脚本可复跑 + 截图/日志；断言 PASS/FAIL 真实；失败则 PARTIAL+原因（不伪造） |
+| T28 | ✅ 已完成 | 集成分支 | 10 | （同上） | impl-e2e | commit ed25251/bf11376 → merge 8f5b27f；A22 PASS、A27/A23 缺陷发现并派修、A31 PARTIAL；64 断言/11 截图 |
 
 > 两任务 worktree 已创建；完成后主 agent review + 合并 + 重跑门禁 + 更新 acceptance-matrix/report。
