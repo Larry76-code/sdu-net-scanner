@@ -623,12 +623,27 @@ pub async fn build_and_upload_report(
 /// ipc-contract §2.8：导出报告 JSON（独立模式/上传失败兜底）。
 #[tauri::command(rename_all = "snake_case")]
 pub fn report_export(state: State<'_, AppState>) -> Result<ReportExportResult, AppError> {
+    export_current_report(&state)
+}
+
+/// `report_export` 的核心实现（命令体；单元测试直接调用）。
+///
+/// 报告来源优先级（A27 独立模式导出必须与 UI/上传报告一致，不得是空壳 minimal）：
+/// 1. 最近一次上传尝试缓存的报告——保证上传失败导出的文件与上传尝试同一 bytes/hash（BR-12）；
+///    该缓存由 `build_and_upload_report` 组装，本身已优先使用 full 快照；
+/// 2. 无缓存时重新组装 `assemble_report`：**full 快照优先**（`report::build_from_full`，
+///    含 precheck/network.adapters/wifi/location/system/perf/traceroute/speed 真实分区，
+///    ≤2MB 按 BR-16 裁剪）；
+/// 3. 仅在无 full 快照时回退 minimal 采集快照（BR-05 降级 / 未采集）。
+///
+/// 导出成功后同步更新 `pending-report.json`（A18/B10：与 T27 续传逻辑一致）。
+pub fn export_current_report(state: &AppState) -> Result<ReportExportResult, AppError> {
     let built = match state.cached_report() {
         Some(built) => built,
-        None => assemble_report(&state)?.built,
+        None => assemble_report(state)?.built,
     };
     // 独立模式导出同样视为“未上传报告”，供下次启动续传提示（A18）。
-    persist_pending_report(&state, &built);
+    persist_pending_report(state, &built);
     let path =
         upload::export_report_at(state.data_root(), &built.bytes, built.ticket_no.as_deref())?;
     Ok(ReportExportResult {
@@ -1844,5 +1859,118 @@ mod tests {
             !discard_pending_report(&state).expect("重复丢弃应成功"),
             "已无文件"
         );
+    }
+
+    /// A27 回归：独立模式导出必须使用 full 快照的真实分区（不得导出空壳 minimal）。
+    fn full_snapshot_fixture() -> CollectFull {
+        use crate::collect::full::{CollectFull, FullAdapter};
+        use crate::platform::WifiSnapshot;
+        use crate::probe::precheck::{build_result, PrecheckStep};
+
+        let mut full = CollectFull {
+            run_id: "run-full-export".to_string(),
+            precheck: build_result(
+                PrecheckStep::ok("gateway", Some(2)),
+                PrecheckStep::ok("campus_dns", Some(9)),
+                PrecheckStep::ok("campus_site", Some(20)),
+                PrecheckStep::failed("internet", "timeout"),
+            ),
+            wifi: WifiSnapshot {
+                scan_status: "ok".to_string(),
+                current: None,
+                scan: Vec::new(),
+            },
+            ..CollectFull::default()
+        };
+        full.network.adapters.push(FullAdapter {
+            name: "WLAN".to_string(),
+            adapter_type: "wifi".to_string(),
+            mac: Some("24:EB:16:4C:96:9F".to_string()),
+            driver: None,
+            status: "up".to_string(),
+            link_speed_kbps: Some(866_700),
+            ipv4: vec!["10.1.2.3".to_string()],
+            gateway: Some("10.1.2.1".to_string()),
+            dns: vec!["10.2.12.153".to_string()],
+            mtu: 1500,
+            is_virtual: false,
+        });
+        full
+    }
+
+    #[test]
+    fn report_export_uses_full_snapshot_sections() {
+        let dir = TempDir::new();
+        let state = AppState::with_data_root(dir.path().to_path_buf());
+        state.set_full(full_snapshot_fixture());
+
+        let exported = export_current_report(&state).expect("full 快照导出必须成功");
+        assert!(exported.bytes > 0);
+        let file = std::fs::read(&exported.path).expect("读取导出文件");
+        assert_eq!(file.len(), exported.bytes, "导出 bytes 必须与文件大小一致");
+        let value: serde_json::Value =
+            serde_json::from_slice(&file).expect("导出文件必须合法 JSON");
+        assert_eq!(value["schema_version"], 1);
+
+        // full 快照的真实分区必须出现在导出报告里（A27 缺陷回归）。
+        let adapters = value["network"]["adapters"]
+            .as_array()
+            .expect("network.adapters 必须是数组");
+        assert_eq!(adapters.len(), 1, "full 快照网卡必须写入导出报告");
+        assert_eq!(adapters[0]["name"], "WLAN");
+        assert_eq!(adapters[0]["type"], "wifi");
+        assert!(
+            value["wifi"].is_object(),
+            "full 快照 wifi 分区必须写入导出报告（不得为 null）"
+        );
+        assert_eq!(value["wifi"]["scan_status"], "ok");
+        assert_eq!(value["precheck"]["classification"], "A");
+        assert_ne!(value["precheck"]["status"], "not_collected");
+        assert_eq!(
+            value["precheck"]["steps"].as_array().map(Vec::len),
+            Some(4),
+            "full 快照预检四步必须写入导出报告"
+        );
+
+        // 导出后同步更新 pending-report（与 T27 续传逻辑一致，同一 bytes/hash）。
+        let pending = upload::pending::read_at(dir.path())
+            .expect("读取 pending")
+            .expect("导出后必须写 pending-report.json");
+        assert_eq!(pending.bytes, exported.bytes);
+        assert_eq!(
+            pending.to_built().expect("pending 可恢复").bytes,
+            file,
+            "pending 报告必须与导出文件为同一 bytes"
+        );
+    }
+
+    #[test]
+    fn report_export_falls_back_to_minimal_without_full() {
+        let dir = TempDir::new();
+        let state = AppState::with_data_root(dir.path().to_path_buf());
+        // 只有最小采集快照（无 full，如 BR-05 降级）：回退 minimal 且不得 panic。
+        state.set_collect(crate::collect::CollectSnapshot::empty());
+
+        let exported = export_current_report(&state).expect("无 full 快照回退 minimal 不得失败");
+        assert!(exported.bytes > 0);
+        let file = std::fs::read(&exported.path).expect("读取导出文件");
+        let value: serde_json::Value =
+            serde_json::from_slice(&file).expect("导出文件必须合法 JSON");
+        assert_eq!(value["schema_version"], 1);
+        assert_eq!(
+            value["precheck"]["status"], "not_collected",
+            "无 full 快照时回退 minimal（未采集）"
+        );
+        assert!(value["ticket"].is_null(), "独立模式 ticket 为 null");
+        assert_eq!(
+            value["network"]["adapters"].as_array().map(Vec::len),
+            Some(0),
+            "minimal 回退不伪造网卡数据"
+        );
+
+        let pending = upload::pending::read_at(dir.path())
+            .expect("读取 pending")
+            .expect("minimal 回退导出也必须写 pending");
+        assert_eq!(pending.bytes, exported.bytes);
     }
 }
