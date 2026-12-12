@@ -149,7 +149,7 @@ pub struct ReportAdapter {
     pub status: String,
     /// 链路速率（Mbps）。
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub link_speed_mbps: Option<u64>,
+    pub link_speed_kbps: Option<u64>,
     /// IPv4 配置。
     pub ipv4: Vec<ReportIpv4>,
     /// IPv6 地址。
@@ -221,6 +221,8 @@ pub struct SystemSection {
     pub disk_free_gb: u64,
     /// 显卡（T16 填充）。
     pub gpu: Option<String>,
+    /// 显示信息。
+    pub display: DisplaySection,
     /// 电池信息。
     pub battery: BatterySection,
     /// OS 信息。
@@ -236,6 +238,17 @@ pub struct DeviceSection {
     pub manufacturer: String,
     /// 型号。
     pub model: String,
+    /// 设备类型：laptop / desktop / phone。
+    pub device_type: String,
+}
+
+/// 显示信息。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct DisplaySection {
+    /// 屏幕（如 1920x1080@1）。
+    pub screen: String,
+    /// 系统语言。
+    pub language: String,
 }
 
 /// CPU 信息。
@@ -352,6 +365,7 @@ impl Report {
                 device: DeviceSection {
                     manufacturer: String::new(),
                     model: String::new(),
+                    device_type: "desktop".to_string(),
                 },
                 cpu: CpuSection {
                     model: String::new(),
@@ -363,6 +377,10 @@ impl Report {
                 disk_total_gb: 0,
                 disk_free_gb: 0,
                 gpu: None,
+                display: DisplaySection {
+                    screen: String::new(),
+                    language: String::new(),
+                },
                 battery: BatterySection {
                     present: false,
                     percent: None,
@@ -467,7 +485,7 @@ fn adapter_report(adapter: &AdapterSnapshot) -> ReportAdapter {
         mac: adapter.mac.clone(),
         driver: None,
         status: adapter.status.clone(),
-        link_speed_mbps: adapter.link_speed_mbps,
+        link_speed_kbps: adapter.link_speed_kbps,
         ipv4: adapter
             .ipv4
             .iter()
@@ -489,17 +507,22 @@ fn system_section(system: &SystemSnapshot) -> SystemSection {
         device: DeviceSection {
             manufacturer: system.device_manufacturer.clone(),
             model: system.device_model.clone(),
+            device_type: system.device_type.clone(),
         },
         cpu: CpuSection {
             model: system.cpu_model.clone(),
             arch: system.arch.clone(),
-            cores_physical: None,
+            cores_physical: system.cpu_cores_physical,
             cores_logical: system.cpu_cores_logical,
         },
         memory_total_mb: system.memory_total_mb,
         disk_total_gb: system.disk_total_gb,
         disk_free_gb: system.disk_free_gb,
-        gpu: None,
+        gpu: system.gpu.clone(),
+        display: DisplaySection {
+            screen: system.display_screen.clone(),
+            language: system.language.clone(),
+        },
         battery: BatterySection {
             present: system.battery_present,
             percent: system.battery_percent,
@@ -646,6 +669,102 @@ fn apply_one_trim(report: &mut Report) -> bool {
     false
 }
 
+/// 用全量采集结果填充报告所有分区（T16/T17）。
+pub fn build_from_full(
+    ticket_no: Option<&str>,
+    full: &crate::collect::full::CollectFull,
+) -> Report {
+    let mut report = Report::minimal(ticket_no);
+    report.cancelled = full.cancelled;
+    report.precheck = precheck_section(&full.precheck);
+    report.network = NetworkSection {
+        adapters: full
+            .network
+            .adapters
+            .iter()
+            .map(|adapter| ReportAdapter {
+                name: adapter.name.clone(),
+                adapter_type: adapter.adapter_type.clone(),
+                mac: adapter.mac.clone(),
+                driver: adapter
+                    .driver
+                    .as_ref()
+                    .and_then(|driver| serde_json::to_value(driver).ok()),
+                status: adapter.status.clone(),
+                link_speed_kbps: adapter.link_speed_kbps,
+                ipv4: adapter
+                    .ipv4
+                    .iter()
+                    .map(|address| ReportIpv4 {
+                        address: address.clone(),
+                        prefix: 0,
+                        gateway: adapter.gateway.clone(),
+                    })
+                    .collect(),
+                ipv6: Vec::new(),
+                dns: adapter.dns.clone(),
+                mtu: adapter.mtu,
+                is_virtual: adapter.is_virtual,
+            })
+            .collect(),
+        routes: full
+            .network
+            .routes
+            .iter()
+            .filter_map(|route| serde_json::to_value(route).ok())
+            .collect(),
+        proxy: full
+            .network
+            .proxy
+            .as_ref()
+            .and_then(|proxy| serde_json::to_value(proxy).ok()),
+        dns: DnsSection {
+            servers: full.network.dns.servers.clone(),
+            queries: full
+                .network
+                .dns
+                .queries
+                .iter()
+                .map(|query| DnsQueryReport {
+                    server: query.server.clone(),
+                    ok: query.ok,
+                    rtt_ms: query.rtt_ms,
+                })
+                .collect(),
+        },
+    };
+    report.wifi = Some(WifiSection {
+        scan_status: full.wifi.scan_status.clone(),
+        current: full
+            .wifi
+            .current
+            .as_ref()
+            .and_then(|current| serde_json::to_value(current).ok()),
+        scan: full
+            .wifi
+            .scan
+            .iter()
+            .filter_map(|entry| serde_json::to_value(entry).ok())
+            .collect(),
+    });
+    report.location = serde_json::to_value(&full.location).ok();
+    report.system = system_section(&full.system);
+    report.perf.targets = full
+        .perf
+        .targets
+        .iter()
+        .filter_map(|target| serde_json::to_value(target).ok())
+        .collect();
+    report.traceroute = full
+        .traceroute
+        .iter()
+        .filter_map(|trace| serde_json::to_value(trace).ok())
+        .collect();
+    report.speed = serde_json::to_value(&full.speed).ok();
+    report.fixes = full.fixes.clone();
+    report
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -658,8 +777,9 @@ mod tests {
             description: "Intel Wi-Fi".to_string(),
             adapter_type: "wifi".to_string(),
             mac: Some("24:EB:16:4C:96:9F".to_string()),
+            driver: None,
             status: "up".to_string(),
-            link_speed_mbps: Some(866),
+            link_speed_kbps: Some(866_700),
             mtu: 1500,
             is_virtual: false,
             ipv4: vec![Ipv4Config {
@@ -670,6 +790,8 @@ mod tests {
             ipv6: vec!["2001:db8::1".to_string()],
             gateways: vec!["10.1.2.1".to_string()],
             dns: vec!["10.2.12.153".to_string()],
+            guid: None,
+            if_index: 0,
         }
     }
 
@@ -691,9 +813,14 @@ mod tests {
             battery_charging: Some(true),
             cpu_model: "Intel Core i7".to_string(),
             cpu_cores_logical: 16,
+            cpu_cores_physical: Some(8),
             device_manufacturer: "LENOVO".to_string(),
             device_model: "ThinkPad".to_string(),
+            device_type: "laptop".to_string(),
             is_vm: false,
+            gpu: Some("Intel Iris Xe".to_string()),
+            display_screen: "1920x1080@1".to_string(),
+            language: "zh-CN".to_string(),
         }
     }
 

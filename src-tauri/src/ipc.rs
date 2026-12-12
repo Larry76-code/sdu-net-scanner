@@ -2,14 +2,18 @@
 //!
 //! 命令名/字段严格按 docs/step1/ipc-contract.md 实现（snake_case、无 float）。
 
-use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::collections::HashMap;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use thiserror::Error;
 
+use crate::collect::full::{
+    self as full_collect, CollectContext, CollectFull, CollectTarget, ManualLocation,
+};
 use crate::collect::{self, CollectSnapshot, NetworkTargets};
 use crate::config::import::{self, ImportPreview, PendingImport};
 use crate::config::store::ConfigStore;
@@ -117,6 +121,12 @@ pub struct AppState {
     last_collect: Mutex<Option<CollectSnapshot>>,
     /// 最近一次组装的报告（上传失败导出时保证同一 hash）。
     last_report: Mutex<Option<BuiltReport>>,
+    /// 最近一次全量采集（T16/T17，供报告组装）。
+    last_full: Mutex<Option<CollectFull>>,
+    /// 正在进行的采集取消令牌（run_id -> AtomicBool）。
+    collect_cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
+    /// 手动定位（location_manual_set 写入报告草稿）。
+    manual_location: Mutex<Option<ManualLocation>>,
 }
 
 impl AppState {
@@ -134,6 +144,9 @@ impl AppState {
             http,
             last_collect: Mutex::new(None),
             last_report: Mutex::new(None),
+            last_full: Mutex::new(None),
+            collect_cancels: Mutex::new(HashMap::new()),
+            manual_location: Mutex::new(None),
         }
     }
 
@@ -191,6 +204,66 @@ impl AppState {
     /// 读取缓存的报告。
     pub fn cached_report(&self) -> Option<BuiltReport> {
         self.last_report.lock().ok().and_then(|slot| slot.clone())
+    }
+
+    /// 保存最近一次全量采集结果。
+    pub fn set_full(&self, full: CollectFull) {
+        if let Ok(mut slot) = self.last_full.lock() {
+            *slot = Some(full);
+        }
+        if let Ok(mut slot) = self.last_report.lock() {
+            *slot = None;
+        }
+    }
+
+    /// 读取最近一次全量采集结果。
+    pub fn full_snapshot(&self) -> Option<CollectFull> {
+        self.last_full.lock().ok().and_then(|slot| slot.clone())
+    }
+
+    /// 注册采集取消令牌。
+    pub fn register_collect(&self, run_id: &str) -> Arc<AtomicBool> {
+        let token = Arc::new(AtomicBool::new(false));
+        if let Ok(mut map) = self.collect_cancels.lock() {
+            map.insert(run_id.to_string(), token.clone());
+        }
+        token
+    }
+
+    /// 请求取消采集（返回是否找到对应 run）。
+    pub fn request_cancel(&self, run_id: &str) -> bool {
+        self.collect_cancels
+            .lock()
+            .ok()
+            .and_then(|map| map.get(run_id).cloned())
+            .map(|token| {
+                token.store(true, Ordering::SeqCst);
+                true
+            })
+            .unwrap_or(false)
+    }
+
+    /// 采集结束后清理取消令牌。
+    pub fn clear_collect_cancel(&self, run_id: &str) {
+        if let Ok(mut map) = self.collect_cancels.lock() {
+            map.remove(run_id);
+        }
+    }
+
+    /// 写入手动定位（T17 location_manual_set 使用）。
+    #[allow(dead_code)]
+    pub fn set_manual_location(&self, manual: ManualLocation) {
+        if let Ok(mut slot) = self.manual_location.lock() {
+            *slot = Some(manual);
+        }
+    }
+
+    /// 读取手动定位。
+    pub fn manual_location(&self) -> Option<ManualLocation> {
+        self.manual_location
+            .lock()
+            .ok()
+            .and_then(|slot| slot.clone())
     }
 }
 
@@ -359,10 +432,19 @@ pub async fn report_build_and_upload(
     let ticket_no = config
         .as_ref()
         .map(|loaded| loaded.payload.ticket_no().to_string());
-    let built = report::build_trimmed(report::ReportInput {
-        ticket_no: ticket_no.as_deref(),
-        snapshot: snapshot.as_ref(),
-    })?;
+    let report_model = match state.full_snapshot() {
+        Some(full) => report::build_from_full(ticket_no.as_deref(), &full),
+        None => report::build_report(report::ReportInput {
+            ticket_no: ticket_no.as_deref(),
+            snapshot: snapshot.as_ref(),
+        }),
+    };
+    let limit = config
+        .as_ref()
+        .map(|loaded| loaded.payload.upload_max_bytes() as usize)
+        .unwrap_or(report::MAX_REPORT_BYTES)
+        .min(report::MAX_REPORT_BYTES);
+    let built = report::finalize(report_model, limit)?;
     state.cache_report(built.clone());
 
     if let Some(err) = load_error {
@@ -613,6 +695,78 @@ pub async fn collect_minimal(
     Ok(summary)
 }
 
+/// ipc-contract §2A.1：全量采集（9 阶段进度 + 取消；AP 离线不采集）。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn collect_full(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    targets: Option<Vec<CollectTarget>>,
+    timeout_ms: Option<u64>,
+) -> Result<CollectFull, AppError> {
+    let config = state
+        .store
+        .load()
+        .ok()
+        .flatten()
+        .map(|loaded| loaded.payload);
+    let context = CollectContext {
+        config,
+        targets: targets.unwrap_or_default(),
+        manual: state.manual_location(),
+        timeout_ms: timeout_ms.unwrap_or(full_collect::DEFAULT_TIMEOUT_MS),
+    };
+    let run_id = collect::new_run_id();
+    let cancel = state.register_collect(&run_id);
+    let handle = app.clone();
+    let event_run_id = run_id.clone();
+    let progress = move |stage: &str, pct: u8, message: &str| {
+        let payload = serde_json::json!({
+            "run_id": event_run_id,
+            "stage": stage,
+            "pct": pct,
+            "message": message,
+        });
+        if let Err(err) = handle.emit("collect_progress", payload) {
+            tracing::warn!(%err, "emit collect_progress 失败");
+        }
+    };
+    let result = full_collect::collect_full(
+        platform::current(),
+        &SystemProbe::new(),
+        &context,
+        run_id.clone(),
+        cancel,
+        &progress,
+    )
+    .await;
+    state.clear_collect_cancel(&run_id);
+    state.set_full(result.clone());
+    Ok(result)
+}
+
+/// ipc-contract §2A.1：取消采集（返回 {cancelled:true}；已完成阶段保留）。
+#[tauri::command(rename_all = "snake_case")]
+pub fn cancel_collect(
+    state: State<'_, AppState>,
+    run_id: String,
+) -> Result<serde_json::Value, AppError> {
+    state.request_cancel(&run_id);
+    Ok(serde_json::json!({"cancelled": true}))
+}
+
+/// 设置页：日志开关（本地日志可关闭、无 PII）。
+#[tauri::command(rename_all = "snake_case")]
+pub fn set_logging_enabled(enabled: bool) -> Result<serde_json::Value, AppError> {
+    crate::log::set_file_logging_enabled(enabled)?;
+    Ok(serde_json::json!({"ok": true}))
+}
+
+/// 设置页：读取日志开关。
+#[tauri::command(rename_all = "snake_case")]
+pub fn logging_enabled() -> Result<serde_json::Value, AppError> {
+    Ok(serde_json::json!({"enabled": crate::log::file_logging_enabled()}))
+}
+
 /// ipc-contract §2.9：版本检查；失败返回 null（静默降级）。
 #[tauri::command(rename_all = "snake_case")]
 pub async fn version_check(state: State<'_, AppState>) -> Result<Option<VersionInfo>, AppError> {
@@ -745,8 +899,8 @@ mod tests {
             .collect();
         assert_eq!(
             command_attrs.len(),
-            9,
-            "M1 命令数应为 9（ipc-contract §2.1-2.9）"
+            13,
+            "M1+T16 命令数应为 13（ipc-contract §2.1-2.9 + §2A.1 + 日志开关）"
         );
         for attr in &command_attrs {
             assert!(

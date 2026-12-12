@@ -2,6 +2,8 @@
 //!
 //! T12 先定义报告组装所需的采集快照类型；T13 填充真实采集与 IPC 命令。
 
+pub mod full;
+
 use serde::{Deserialize, Serialize};
 
 use crate::platform::{AdapterSnapshot, SystemSnapshot};
@@ -227,8 +229,9 @@ mod tests {
             description: name.to_string(),
             adapter_type: adapter_type.to_string(),
             mac: Some("24:EB:16:4C:96:9F".to_string()),
+            driver: None,
             status: "up".to_string(),
-            link_speed_mbps: Some(866),
+            link_speed_kbps: Some(866_700),
             mtu: 1500,
             is_virtual,
             ipv4: vec![Ipv4Config {
@@ -239,6 +242,8 @@ mod tests {
             ipv6: Vec::new(),
             gateways: vec![gateway.to_string()],
             dns: vec!["10.2.12.153".to_string()],
+            guid: None,
+            if_index: 0,
         }
     }
 
@@ -260,9 +265,14 @@ mod tests {
             battery_charging: Some(true),
             cpu_model: "Intel Core i7".to_string(),
             cpu_cores_logical: 16,
+            cpu_cores_physical: Some(8),
             device_manufacturer: "LENOVO".to_string(),
             device_model: "ThinkPad".to_string(),
+            device_type: "laptop".to_string(),
             is_vm: false,
+            gpu: Some("Intel Iris Xe".to_string()),
+            display_screen: "1920x1080@1".to_string(),
+            language: "zh-CN".to_string(),
         }
     }
 

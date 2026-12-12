@@ -76,29 +76,10 @@ impl ConfigStore {
             .map_err(|err| AppError::config_invalid(format!("读取本地配置失败: {err}")))?;
         let stored: StoredFile = serde_json::from_str(&text)
             .map_err(|err| AppError::config_invalid(format!("本地配置损坏: {err}")))?;
-        let payload_value = stored
-            .envelope
-            .get("payload")
-            .ok_or_else(|| AppError::config_invalid("本地配置缺少 payload"))?;
-        let payload: ConfigPayload = serde_json::from_value(payload_value.clone())
-            .map_err(|err| AppError::config_invalid(format!("本地配置结构不支持: {err}")))?;
-        let kid = stored
-            .envelope
-            .get("kid")
-            .and_then(Value::as_str)
-            .ok_or_else(|| AppError::config_invalid("本地配置缺少 kid"))?
-            .to_string();
-
-        if timeutil::is_expired(&payload.exp) {
-            return Err(AppError::config_expired(
-                "配置已过期，请回到工单页重新复制配置",
-            ));
-        }
-        let base_url = url::Url::parse(&payload.server.base_url)
-            .map_err(|_| AppError::config_invalid("本地配置上报地址非法"))?;
-        if !default_server::is_safe_report_url(&base_url) {
-            return Err(AppError::config_invalid("本地配置上报地址必须为 HTTPS"));
-        }
+        // 低成本完整性校验：启动时重新验签（Ed25519 很快），同时校验 kid/结构/时效/上报地址。
+        let verified = crate::config::signature::verify_envelope(&stored.envelope)?;
+        let payload = verified.payload;
+        let kid = verified.kid;
 
         Ok(Some(LoadedConfig {
             payload,
@@ -134,10 +115,7 @@ impl ConfigStore {
         let tmp = path.with_extension("json.tmp");
         write_private(&tmp, &bytes)
             .map_err(|err| AppError::internal(format!("写入配置失败: {err}")))?;
-        if path.exists() {
-            let _ = fs::remove_file(&path);
-        }
-        fs::rename(&tmp, &path)
+        replace_file_atomic(&tmp, &path)
             .map_err(|err| AppError::internal(format!("提交配置失败: {err}")))?;
         Ok(CurrentConfigView::from_payload(
             &verified.payload,
@@ -153,6 +131,47 @@ impl ConfigStore {
                 .map_err(|err| AppError::internal(format!("清除配置失败: {err}")))?;
         }
         Ok(())
+    }
+}
+
+/// 原子替换文件：Windows 用 ReplaceFileW（失败回退 rename），其它平台 rename 覆盖。
+fn replace_file_atomic(tmp: &Path, target: &Path) -> std::io::Result<()> {
+    #[cfg(target_os = "windows")]
+    {
+        use windows::core::PCWSTR;
+        use windows::Win32::Storage::FileSystem::{ReplaceFileW, REPLACE_FILE_FLAGS};
+        if target.exists() {
+            let target_wide: Vec<u16> = target
+                .as_os_str()
+                .to_string_lossy()
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            let replacement_wide: Vec<u16> = tmp
+                .as_os_str()
+                .to_string_lossy()
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            let result = unsafe {
+                ReplaceFileW(
+                    PCWSTR::from_raw(target_wide.as_ptr()),
+                    PCWSTR::from_raw(replacement_wide.as_ptr()),
+                    PCWSTR::null(),
+                    REPLACE_FILE_FLAGS(0),
+                    None,
+                    None,
+                )
+            };
+            if result.is_ok() {
+                return Ok(());
+            }
+        }
+        fs::rename(tmp, target)
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        fs::rename(tmp, target)
     }
 }
 

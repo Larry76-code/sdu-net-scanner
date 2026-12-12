@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 use crate::ipc::AppError;
 
 /// 配置 payload（architecture §8.3；与 server 签发字段一致，未知字段忽略）。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ConfigPayload {
     /// payload schema 版本（必须为 1）。
     pub schema_version: u32,
@@ -57,7 +57,7 @@ pub struct ConfigPayload {
 }
 
 /// 工单信息。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TicketInfo {
     /// 工单 id。
     pub id: i64,
@@ -70,7 +70,7 @@ pub struct TicketInfo {
 }
 
 /// 上报地址。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ServerInfo {
     /// 服务基地址（必须 https；debug/测试允许 loopback http）。
     pub base_url: String,
@@ -79,7 +79,7 @@ pub struct ServerInfo {
 }
 
 /// 上传令牌。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TokenInfo {
     /// HMAC 令牌（v1.b64u_payload.hex）。
     pub value: String,

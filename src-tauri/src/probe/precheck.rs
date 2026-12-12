@@ -43,7 +43,7 @@ impl PrecheckStep {
 }
 
 /// 预检结果（写入报告 precheck 分区与 IPC CollectSummary）。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PrecheckResult {
     /// 状态：internet_ok / campus_no_internet / campus_dns_down / campus_service_down / ap_line_offline。
     pub status: String,
@@ -72,7 +72,8 @@ pub fn classify(
         return ("B".to_string(), "campus_dns_down".to_string());
     }
     if internet_ok {
-        return ("A".to_string(), "internet_ok".to_string());
+        // D44/G16：全部可达 = ok（正常），A/B/C 保持原故障语义。
+        return ("ok".to_string(), "internet_ok".to_string());
     }
     let status = if !campus_dns_ok {
         "campus_dns_down"
@@ -309,9 +310,9 @@ mod tests {
     }
 
     #[test]
-    fn classifies_all_ok_as_internet_ok() {
+    fn classifies_all_ok_as_ok() {
         let value = result(true, true, true, true);
-        assert_eq!(value.classification, "A");
+        assert_eq!(value.classification, "ok");
         assert_eq!(value.status, "internet_ok");
     }
 }

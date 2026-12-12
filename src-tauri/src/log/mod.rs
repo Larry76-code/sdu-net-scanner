@@ -96,11 +96,27 @@ pub fn set_file_logging_enabled(enabled: bool) -> Result<(), AppError> {
 
 /// 写入一条结构化日志（字段已脱敏；调用方保证无 PII）。
 pub fn write_event(level: &str, event: &str, fields: &[(&str, &str)]) -> std::io::Result<()> {
-    write_event_at(&logs_dir(), level, event, fields)
+    if !file_logging_enabled() {
+        return Ok(());
+    }
+    write_event_unchecked(&logs_dir(), level, event, fields)
 }
 
 /// 写入日志到指定目录（测试/诊断用）。
 pub fn write_event_at(
+    dir: &Path,
+    level: &str,
+    event: &str,
+    fields: &[(&str, &str)],
+) -> std::io::Result<()> {
+    // 关闭后不写文件（设置页/环境变量控制）。
+    if !file_logging_enabled_at(dir) {
+        return Ok(());
+    }
+    write_event_unchecked(dir, level, event, fields)
+}
+
+fn write_event_unchecked(
     dir: &Path,
     level: &str,
     event: &str,
@@ -150,6 +166,14 @@ mod tests {
         assert!(text.contains("result=ok"));
         assert!(text.contains("level=info"));
         assert_eq!(text.lines().count(), 1);
+    }
+
+    #[test]
+    fn disabled_logging_writes_nothing() {
+        let dir = TempDir::new();
+        set_file_logging_enabled_at(dir.path(), false).expect("关闭应成功");
+        write_event_at(dir.path(), "info", "stage", &[("result", "ok")]).expect("调用应成功");
+        assert!(!dir.path().join(LOG_FILE).exists(), "关闭后不得写日志文件");
     }
 
     #[test]

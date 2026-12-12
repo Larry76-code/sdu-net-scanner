@@ -23,8 +23,7 @@ pub struct VersionInfo {
     pub min_supported: String,
     /// 下载页路径（默认 /net-tool）。
     pub download_page: String,
-    /// 服务端可选下发的新默认服务地址。
-    #[serde(skip_serializing_if = "Option::is_none")]
+    /// 服务端可选下发的新默认服务地址（无则 null，契约要求字段存在）。
     pub default_base_url: Option<String>,
 }
 

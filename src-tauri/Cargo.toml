@@ -53,16 +53,28 @@ socket2 = { version = "0.6.7", features = ["all"] }
 # Windows 平台 API（T13/T16/T17 填充）；T02 仅打通构建。
 windows = { version = "0.101.0", features = [
     "Win32_Foundation",
+    "Win32_Globalization",
+    "Win32_Graphics_Gdi",
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
     "Win32_NetworkManagement_WiFi",
+    "Win32_Networking_WinHttp",
     "Win32_Networking_WinSock",
     "Win32_Security",
     "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_IO",
     "Win32_System_Power",
     "Win32_System_Registry",
     "Win32_System_SystemInformation",
+    "Win32_System_Threading",
     "Win32_System_Time",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+    "Devices_Geolocation",
+    "Foundation",
+    "Win32_System_Memory",
 ] }
 
 [dev-dependencies]
