@@ -24,11 +24,8 @@ export interface AppInfo {
   readonly name: string;
   readonly version: string;
   readonly platform: string;
-  /**
-   * 平台支持状态。ipc-contract §2.1 要求返回该字段；T02 骨架尚未加入，
-   * 缺失时前端按 `platform === "macos"` 推断为不支持，兼容旧后端。
-   */
-  readonly platform_status?: PlatformStatus;
+  /** 平台支持状态（ipc-contract §2.1 必填；macOS 构建返回 unsupported，D35）。 */
+  readonly platform_status: PlatformStatus;
 }
 
 /** 配置模式：已导入工单配置 / 独立模式。 */
@@ -62,8 +59,11 @@ export interface ImportPreview {
   readonly warnings: readonly string[];
 }
 
-/** 预检三态分类（service_logic §3.3）。 */
-export type PrecheckClassification = "A" | "B" | "C";
+/**
+ * 预检分类（architecture §6.1 / D44）：ok=四层全部可达（正常），
+ * A/B/C 为异常分支；服务端 analyzer 与 UI 均以该字段判定正常/异常。
+ */
+export type PrecheckClassification = "ok" | "A" | "B" | "C";
 
 /** 预检单层结果。 */
 export interface PrecheckStep {
@@ -158,6 +158,8 @@ export interface UploadSuccess {
   readonly issue_count: number;
   readonly report_bytes: number;
   readonly report_hash: string;
+  /** 工单详情页相对路径（服务端可省略；有值时上传结果页展示可复制链接）。 */
+  readonly ticket_url?: string;
 }
 
 /** `report_build_and_upload` 失败返回：已保存 JSON 兜底（BR-12）。 */
@@ -181,7 +183,13 @@ export interface VersionCheck {
   readonly latest: string;
   readonly min_supported: string;
   readonly download_page: string;
+  /** 服务端可选下发的新默认服务地址；无更新时为 null（ipc-contract §2.9）。 */
   readonly default_base_url: string | null;
+}
+
+/** 上传成功响应是否可用：ok=true 且 code 为非空字符串（缺 code 按失败处理）。 */
+export function isUsableUploadSuccess(result: UploadResult): result is UploadSuccess {
+  return result.ok === true && typeof result.code === "string" && result.code.trim().length > 0;
 }
 
 /* ---------------------------------------------------------------------------

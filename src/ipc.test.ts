@@ -15,9 +15,10 @@ import {
   EVENT_IMPORT_PENDING,
   IpcError,
   createIpc,
+  isUsableUploadSuccess,
   normalizeIpcError,
 } from "./ipc";
-import type { CollectProgress, ImportPreview } from "./ipc";
+import type { CollectProgress, ImportPreview, UploadResult } from "./ipc";
 
 /** 非泛型替身，便于断言命令名与参数（真实 invoke 是泛型函数）。 */
 const invokeMock = vi.mocked(
@@ -217,6 +218,20 @@ describe("ipc 契约封装", () => {
     });
     expect(handler).toHaveBeenCalledTimes(stages.length);
     expect(handler.mock.calls.at(-1)?.[0]).toMatchObject({ stage: "done", pct: 80 });
+  });
+
+  it("上传成功响应必须带非空 code（配合 Rust 修复，缺 code 按失败）", () => {
+    const ok = (value: unknown): UploadResult => value as UploadResult;
+
+    expect(isUsableUploadSuccess(ok({ ok: true }))).toBe(false);
+    expect(isUsableUploadSuccess(ok({ ok: true, code: "" }))).toBe(false);
+    expect(isUsableUploadSuccess(ok({ ok: true, code: "   " }))).toBe(false);
+    expect(isUsableUploadSuccess(ok({ ok: true, code: "DIAG-ABC123" }))).toBe(true);
+    expect(
+      isUsableUploadSuccess(
+        ok({ ok: false, saved_path: "C:\\tmp\\r.json", error: { code: "upload_failed" } }),
+      ),
+    ).toBe(false);
   });
 
   it("订阅 import_pending 事件并解包 payload", async () => {

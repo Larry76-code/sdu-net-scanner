@@ -1,4 +1,10 @@
-import { NO_CONFIG_NOTICE, PLATFORM_UNSUPPORTED, VERSION_PROMPT, formatDateTime } from "../copy";
+import {
+  NO_CONFIG_NOTICE,
+  PLATFORM_UNSUPPORTED,
+  PROTOCOL_NOT_REGISTERED,
+  VERSION_PROMPT,
+  formatDateTime,
+} from "../copy";
 import type { AppInfo, CurrentConfig, VersionCheck } from "../ipc";
 import {
   actions,
@@ -54,6 +60,8 @@ export function renderSettingsStep(props: SettingsStepProps): HTMLElement {
       }),
     ),
     muted("清除配置后进入独立模式：可继续诊断与导出，但无法自动上报。"),
+    // B15：协议未注册时的静态提示（不检测注册状态，注册状态展示留待 T19 主 agent 决定）。
+    muted(PROTOCOL_NOT_REGISTERED),
   );
 
   const checkbox = el("input", { className: "toggle", attrs: { type: "checkbox" } });

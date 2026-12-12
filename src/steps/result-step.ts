@@ -121,9 +121,11 @@ function partition(card: HTMLElement, name: string): HTMLElement {
   return card;
 }
 
-/** 预检分类徽标色调。 */
+/** 预检分类徽标色调（D44：ok=正常，绿色；A/B 警告；C 异常）。 */
 function classificationTone(classification: string): "ok" | "warn" | "bad" | "info" {
   switch (classification) {
+    case "ok":
+      return "ok";
     case "A":
       return "warn";
     case "B":

@@ -698,6 +698,18 @@ body {
   margin-top: var(--md-sys-space-2);
 }
 
+/* 上传成功页的工单链接行（只读输入框 + 复制按钮，不依赖 opener）。 */
+.ticket-link-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--md-sys-space-2);
+}
+
+.ticket-link-row .input {
+  flex: 1 1 14rem;
+}
+
 .input,
 .select {
   padding: var(--md-sys-space-2) var(--md-sys-space-3);

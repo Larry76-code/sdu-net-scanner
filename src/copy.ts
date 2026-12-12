@@ -12,6 +12,9 @@ import type { PrecheckClassification, VerdictLevel } from "./ipc";
 export const PRIVACY_NOTICE =
   "本工具用于校园网故障现场诊断：会采集网卡、WiFi、位置与系统信息，并上传到你导入的工单。不会读取账号密码。";
 
+/** 页脚隐私说明（与首屏一致：只上传到用户自己导入的工单）。 */
+export const FOOTER_PRIVACY = "仅上传到你导入的工单 · 不读取账号密码";
+
 /** 首屏-无配置（独立模式说明）。 */
 export const NO_CONFIG_NOTICE =
   "当前未导入工单配置：可正常检测与导出报告，但不会自动上报。如需自动上报，请到工单页复制配置后导入。";
@@ -34,6 +37,9 @@ export const IMPORT_CODE_EXPIRED = "配置链接已过期或已使用，请回�
 
 /** 验签失败（B18）。 */
 export const SIGNATURE_INVALID = "配置无效或已被篡改，已拒绝导入（原配置未改变）。";
+
+/** 协议未注册/被安全软件拦截（B15；service_logic §6 逐字）。 */
+export const PROTOCOL_NOT_REGISTERED = "无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』。";
 
 /** 配置过期（B5/§3.9）。 */
 export const CONFIG_EXPIRED = "配置已过期，请回到工单页重新复制；也可直接检测后导出报告。";
@@ -67,8 +73,9 @@ export const PERMISSION_DENIED =
 /** 测速失败（B6）。 */
 export const SPEED_UNAVAILABLE = "【网络不可达，测速无法进行】";
 
-/** 预检 A/B/C 学生说明。 */
+/** 预检 ok/A/B/C 学生说明（D44 第 4 态 ok 为正常）。 */
 export const PRECHECK_COPY: Readonly<Record<PrecheckClassification, string>> = {
+  ok: "网络连接正常：网关、校内 DNS、校内站点与公网均可达。",
   A: "已连上校园网，但无法访问外网：问题可能在出口或认证，不是你的设备配置问题。",
   B: "能连上 AP，但校内服务无法解析/访问：可能是 DNS、代理或时钟设置问题。",
   C: "网络接入层可能有问题：请检查 AP/网线/接口。",
@@ -97,6 +104,10 @@ export function uploadFailed(savedPath: string): string {
   return `上传失败，报告已保存到：${savedPath}。你可以登录工单系统，在工单页选择「上传离线报告」；或把文件发给值班员。`;
 }
 
+/** 上传响应异常（ok=true 但缺报告编号）且无兜底保存路径时的说明。 */
+export const UPLOAD_FAILED_NO_PATH =
+  "上传失败：未获取到报告编号，也未拿到本地兜底路径。请重试上传，或导出报告后登录工单系统选择「上传离线报告」。";
+
 /** 独立模式导出（BR-25）。 */
 export function standaloneExport(path: string): string {
   return `未导入工单配置，无法自动上报。已导出报告：${path}；请登录工单系统 →「上传离线报告」→ 选择或填写工单号上传。`;
@@ -105,6 +116,9 @@ export function standaloneExport(path: string): string {
 /** 完成页「返回工单」链接文案（M1 无打开浏览器 IPC，先展示文案）。 */
 export const RETURN_TO_TICKET =
   "返回工单：请登录工单系统 →「我的工单」→ 打开对应工单查看诊断报告。";
+
+/** 有 ticket_url 时的工单链接操作提示（不依赖 opener，复制后手动打开）。 */
+export const TICKET_LINK_HINT = "复制后粘贴到浏览器打开（需先在工单系统登录）。";
 
 /** 用户取消采集（B9）。 */
 export const CANCELLED_KEEP = "已取消采集，已保留已完成部分；可继续上传/导出。";
@@ -136,6 +150,7 @@ const ERROR_TEXT: Readonly<Record<string, string>> = {
   config_invalid: SIGNATURE_INVALID,
   config_tampered: SIGNATURE_INVALID,
   config_expired: CONFIG_EXPIRED,
+  config_ticket_closed: TICKET_CLOSED,
   config_code_expired: IMPORT_CODE_EXPIRED,
   config_code_used: IMPORT_CODE_EXPIRED,
   config_network: CONFIG_NETWORK_ERROR,

@@ -7,6 +7,7 @@ import {
   PERMISSION_DENIED,
   PRIVACY_CONSENT_LABEL,
   PRIVACY_NOTICE,
+  PROTOCOL_NOT_REGISTERED,
   formatDateTime,
 } from "../copy";
 import type { CurrentConfig } from "../ipc";
@@ -89,6 +90,8 @@ export function renderDetectStep(props: DetectStepProps): HTMLElement {
         disabled: props.busy,
       }),
     ),
+    // B15：协议未注册/被安全软件拦截时点击配置链接无反应，引导改用剪贴板导入。
+    muted(PROTOCOL_NOT_REGISTERED),
   );
 
   const guideList = el("ul", { className: "copy-list" });

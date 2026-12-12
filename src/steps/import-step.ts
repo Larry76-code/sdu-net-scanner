@@ -1,4 +1,4 @@
-import { formatDateTime, importConfirm } from "../copy";
+import { PROTOCOL_NOT_REGISTERED, formatDateTime, importConfirm } from "../copy";
 import type { ImportKind, ImportPreview } from "../ipc";
 import { actions, actionButton, createCard, el, field, muted, pageHeading } from "../views/dom";
 
@@ -60,6 +60,8 @@ export function renderImportStep(props: ImportStepProps): HTMLElement {
       actionButton("取消", "cancel-import", props.onCancel, { variant: "text" }),
     ),
     muted("导入后将覆盖原有配置；点「取消」不会改变当前配置。"),
+    // B15：若工单页的配置链接点击无反应（协议未注册/被拦截），改用剪贴板导入。
+    muted(PROTOCOL_NOT_REGISTERED),
   );
 
   return el("div", { className: "screen" }, [
