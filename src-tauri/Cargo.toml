@@ -1,0 +1,69 @@
+[package]
+name = "sdu-net-scanner"
+version = "0.1.0"
+description = "山东大学校园网络诊断工具（Tauri 2 + Rust 客户端）"
+authors = ["SDU Net Tool"]
+edition = "2021"
+rust-version = "1.100.1"
+license = "UNLICENSED"
+publish = false
+
+[lib]
+name = "sdu_net_scanner_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+# 应用框架与原生插件（Tauri 2）
+tauri = { version = "2.13.0", features = [] }
+tauri-plugin-clipboard-manager = "2.5.0"
+tauri-plugin-deep-link = "2.6.3"
+tauri-plugin-single-instance = "2.5.5"
+
+# 序列化 / 异步运行时
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.2", features = ["rt-multi-thread", "macros", "time", "net"] }
+
+# HTTP（rustls + aws-lc-rs；aws-lc-sys 构建需要 CMake）
+reqwest = { version = "0.13.5", default-features = false, features = ["rustls", "json", "gzip"] }
+
+# 加密 / 令牌（配置 Ed25519 验签 + 上传 HMAC 令牌）
+sha2 = "0.11.3"
+hmac = "0.13.0"
+ed25519-dalek = "3.0.0"
+base64 = "0.23.1"
+
+# 错误 / 日志 / 套接字（自研 ICMP/TTL 探测）
+thiserror = "2.0.21"
+tracing = "0.1.44"
+tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
+socket2 = { version = "0.6.7", features = ["all"] }
+
+[target.'cfg(windows)'.dependencies]
+# Windows 平台 API（T13/T16/T17 填充）；T02 仅打通构建。
+windows = { version = "0.101.0", features = [
+    "Win32_Foundation",
+    "Win32_NetworkManagement_IpHelper",
+    "Win32_NetworkManagement_WiFi",
+    "Win32_Networking_WinSock",
+    "Win32_Security",
+    "Win32_System_Registry",
+    "Win32_System_SystemInformation",
+] }
+
+[dev-dependencies]
+proptest = "1.12.0"
+tokio-test = "0.4.6"
+
+# T02 脚手架阶段的依赖由后续任务按模块边界使用；关闭 cargo 未使用依赖告警。
+[lints.cargo]
+unused_dependencies = "allow"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+strip = true
