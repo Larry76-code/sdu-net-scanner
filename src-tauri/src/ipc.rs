@@ -10,10 +10,14 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use thiserror::Error;
 
+use crate::collect::CollectSnapshot;
 use crate::config::import::{self, ImportPreview, PendingImport};
 use crate::config::store::ConfigStore;
-use crate::config::CurrentConfigView;
+use crate::config::{default_server, CurrentConfigView};
 use crate::platform::{self, PlatformStatus};
+use crate::report::{self, BuiltReport};
+use crate::upload::{self, RetryPolicy};
+use crate::version::{self, VersionInfo};
 
 /// IPC 错误码（与 ipc-contract §1 保持一致；覆盖全部命令，分任务逐步使用）。
 #[allow(dead_code)]
@@ -108,6 +112,10 @@ pub struct AppState {
     pending_seq: AtomicU64,
     /// 复用 HTTP 客户端（超时 15s）。
     pub http: reqwest::Client,
+    /// 最近一次采集快照（T13 采集命令填充）。
+    last_collect: Mutex<Option<CollectSnapshot>>,
+    /// 最近一次组装的报告（上传失败导出时保证同一 hash）。
+    last_report: Mutex<Option<BuiltReport>>,
 }
 
 impl AppState {
@@ -123,6 +131,8 @@ impl AppState {
             pending: Mutex::new(Vec::new()),
             pending_seq: AtomicU64::new(0),
             http,
+            last_collect: Mutex::new(None),
+            last_report: Mutex::new(None),
         }
     }
 
@@ -152,6 +162,31 @@ impl AppState {
             .iter()
             .position(|pending| pending.preview.import_id == import_id)?;
         Some(list.remove(position))
+    }
+
+    /// 更新最近一次采集快照（T13 collect_minimal 使用）。
+    #[allow(dead_code)]
+    pub fn set_collect(&self, snapshot: CollectSnapshot) {
+        if let Ok(mut slot) = self.last_collect.lock() {
+            *slot = Some(snapshot);
+        }
+    }
+
+    /// 读取最近一次采集快照。
+    pub fn collect_snapshot(&self) -> Option<CollectSnapshot> {
+        self.last_collect.lock().ok().and_then(|slot| slot.clone())
+    }
+
+    /// 缓存最近一次组装的报告。
+    pub fn cache_report(&self, built: BuiltReport) {
+        if let Ok(mut slot) = self.last_report.lock() {
+            *slot = Some(built);
+        }
+    }
+
+    /// 读取缓存的报告。
+    pub fn cached_report(&self) -> Option<BuiltReport> {
+        self.last_report.lock().ok().and_then(|slot| slot.clone())
     }
 }
 
@@ -220,6 +255,204 @@ pub fn config_import_confirm(
 #[tauri::command]
 pub fn config_clear(state: State<'_, AppState>) -> Result<(), AppError> {
     state.store.clear()
+}
+
+/// report_build_and_upload 返回结构（ipc-contract §2.7）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReportUploadResult {
+    /// 是否上传成功。
+    pub ok: bool,
+    /// 报告短码。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<String>,
+    /// 工单号。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ticket_no: Option<String>,
+    /// 严重级别。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verdict_level: Option<String>,
+    /// 摘要。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub summary: Option<String>,
+    /// 异常数。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub issue_count: Option<u64>,
+    /// 报告字节数。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub report_bytes: Option<usize>,
+    /// 报告 hash。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub report_hash: Option<String>,
+    /// 工单 URL（相对路径，服务端可省略）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ticket_url: Option<String>,
+    /// 失败兜底导出路径（失败时非空）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub saved_path: Option<String>,
+    /// 失败错误。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<AppError>,
+}
+
+impl ReportUploadResult {
+    /// 成功结果。
+    pub fn success(built: &BuiltReport, success: upload::UploadSuccess) -> Self {
+        Self {
+            ok: true,
+            code: success.code,
+            ticket_no: success.ticket_no.or_else(|| built.ticket_no.clone()),
+            verdict_level: success
+                .verdict_level
+                .or_else(|| Some(built.verdict_level.clone())),
+            summary: success.summary.or_else(|| Some(built.summary.clone())),
+            issue_count: success.issue_count.or(Some(built.issue_count)),
+            report_bytes: Some(built.bytes.len()),
+            report_hash: Some(built.hash.clone()),
+            ticket_url: success.ticket_url,
+            saved_path: None,
+            error: None,
+        }
+    }
+
+    /// 失败结果（必须有非空 saved_path，BR-12）。
+    pub fn failure(code: &str, message: &str, saved_path: std::path::PathBuf) -> Self {
+        Self {
+            ok: false,
+            code: None,
+            ticket_no: None,
+            verdict_level: None,
+            summary: None,
+            issue_count: None,
+            report_bytes: None,
+            report_hash: None,
+            ticket_url: None,
+            saved_path: Some(saved_path.to_string_lossy().to_string()),
+            error: Some(AppError::new(code, message)),
+        }
+    }
+}
+
+/// report_export 返回结构（ipc-contract §2.8）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ReportExportResult {
+    /// 导出文件路径。
+    pub path: String,
+    /// 文件字节数。
+    pub bytes: usize,
+}
+
+/// ipc-contract §2.7：组装报告并上传；失败时兜底导出（saved_path 非空）。
+#[tauri::command]
+pub async fn report_build_and_upload(
+    state: State<'_, AppState>,
+) -> Result<ReportUploadResult, AppError> {
+    let snapshot = state.collect_snapshot();
+    let loaded = state.store.load();
+    let (config, load_error) = match loaded {
+        Ok(config) => (config, None),
+        Err(err) => (None, Some(err)),
+    };
+    let ticket_no = config
+        .as_ref()
+        .map(|loaded| loaded.payload.ticket_no().to_string());
+    let built = report::build_trimmed(report::ReportInput {
+        ticket_no: ticket_no.as_deref(),
+        snapshot: snapshot.as_ref(),
+    })?;
+    state.cache_report(built.clone());
+
+    if let Some(err) = load_error {
+        let path = upload::export_report(&built.bytes, built.ticket_no.as_deref())?;
+        let _ = crate::log::write_event(
+            "warn",
+            "upload",
+            &[("result", "config_invalid"), ("code", &err.code)],
+        );
+        return Ok(ReportUploadResult::failure(&err.code, &err.message, path));
+    }
+    let Some(config) = config else {
+        let path = upload::export_report(&built.bytes, built.ticket_no.as_deref())?;
+        let _ = crate::log::write_event("info", "upload", &[("result", "standalone_export")]);
+        return Ok(ReportUploadResult::failure(
+            codes::UPLOAD_FAILED,
+            "未导入工单配置，无法自动上报（报告已导出，请登录网页上传）",
+            path,
+        ));
+    };
+
+    let request = upload::UploadRequest {
+        base_url: &config.payload.server.base_url,
+        upload_path: &config.payload.server.upload_path,
+        token: &config.payload.token.value,
+        report_bytes: &built.bytes,
+        report_hash: &built.hash,
+        tool_version: report::TOOL_VERSION,
+    };
+    match upload::upload_report(&state.http, request, &RetryPolicy::default()).await {
+        Ok(success) => {
+            let bytes_text = built.bytes.len().to_string();
+            let _ = crate::log::write_event(
+                "info",
+                "upload",
+                &[("result", "ok"), ("bytes", bytes_text.as_str())],
+            );
+            Ok(ReportUploadResult::success(&built, success))
+        }
+        Err(err) => {
+            let path = upload::export_report(&built.bytes, built.ticket_no.as_deref())?;
+            let _ = crate::log::write_event(
+                "warn",
+                "upload",
+                &[("result", "failed"), ("code", err.code())],
+            );
+            Ok(ReportUploadResult::failure(err.code(), &err.message, path))
+        }
+    }
+}
+
+/// ipc-contract §2.8：导出报告 JSON（独立模式/上传失败兜底）。
+#[tauri::command]
+pub fn report_export(state: State<'_, AppState>) -> Result<ReportExportResult, AppError> {
+    let built = match state.cached_report() {
+        Some(built) => built,
+        None => {
+            let snapshot = state.collect_snapshot();
+            let ticket_no = state
+                .store
+                .load()
+                .ok()
+                .flatten()
+                .map(|loaded| loaded.payload.ticket_no().to_string());
+            report::build_trimmed(report::ReportInput {
+                ticket_no: ticket_no.as_deref(),
+                snapshot: snapshot.as_ref(),
+            })?
+        }
+    };
+    let path = upload::export_report(&built.bytes, built.ticket_no.as_deref())?;
+    Ok(ReportExportResult {
+        path: path.to_string_lossy().to_string(),
+        bytes: built.bytes.len(),
+    })
+}
+
+/// ipc-contract §2.9：版本检查；失败返回 null（静默降级）。
+#[tauri::command]
+pub async fn version_check(state: State<'_, AppState>) -> Result<Option<VersionInfo>, AppError> {
+    let Some(base_url) = default_server::effective_base_url() else {
+        return Ok(None);
+    };
+    let info = version::check(&state.http, &base_url).await;
+    if let Some(info) = &info {
+        if let Some(raw) = &info.default_base_url {
+            if let Ok(url) = url::Url::parse(raw) {
+                if url.scheme() == "https" {
+                    let _ = default_server::persist_default_base_url(&url);
+                }
+            }
+        }
+    }
+    Ok(info)
 }
 
 /// 注册深链处理器：收到 sdunetscanner:// 链接时准备预览并 emit import_pending。

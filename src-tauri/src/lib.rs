@@ -17,23 +17,10 @@ pub mod upload;
 pub mod version;
 pub mod workflow;
 
-/// tracing 过滤器环境变量名（缺省为 info 级别）。
-pub const LOG_ENV_VAR: &str = "SDU_NET_SCANNER_LOG";
-
-/// 初始化 tracing 日志（级别由 SDU_NET_SCANNER_LOG 控制，缺省 info）。
-fn init_tracing() {
-    let filter = tracing_subscriber::EnvFilter::try_from_env(LOG_ENV_VAR)
-        .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info"));
-    let _ = tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_target(false)
-        .try_init();
-}
-
 /// 构建并运行 Tauri 应用。
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    init_tracing();
+    crate::log::init_tracing();
     tracing::info!(
         version = env!("CARGO_PKG_VERSION"),
         platform = platform::current().name(),
@@ -62,6 +49,9 @@ pub fn run() {
             ipc::config_import_preview,
             ipc::config_import_confirm,
             ipc::config_clear,
+            ipc::report_build_and_upload,
+            ipc::report_export,
+            ipc::version_check,
         ])
         .run(tauri::generate_context!())
         .expect("Tauri 应用启动失败");
