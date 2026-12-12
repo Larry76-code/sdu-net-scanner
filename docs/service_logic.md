@@ -41,7 +41,7 @@
 
 ```mermaid
 flowchart LR
-  S["报修学生"] -->|"1. 公开下载页/工单页下载通用包"| T["辅助工具（Win/macOS/Android）"]
+  S["报修学生"] -->|"1. 公开下载页/工单页下载通用包"| T["辅助工具（Win/Android；macOS deferred to Step 2）"]
   S -->|"2a. 工单页复制配置链接/离线配置"| T
   T -->|"2b. 协议唤起或剪贴板导入 + 验签"| T
   S -->|"3. 连接 sdu_net / 网线"| N["校园网 / AP"]
@@ -165,7 +165,7 @@ sequenceDiagram
   participant T as 辅助工具
   participant N as 校园网/AP
   U->>P: 打开公开下载页（无需登录）
-  P-->>U: 通用安装包（Win11/Win10/macOS/Android）
+  P-->>U: 通用安装包（Win11/Win10/Android；macOS deferred to Step 2）
   U->>T: 安装/运行（无配置 → 独立模式可用）
   U->>W: 登录并打开未完结工单
   U->>W: 点击「复制配置链接」/「复制离线配置」

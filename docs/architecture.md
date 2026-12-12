@@ -128,7 +128,7 @@
 | **D36** | **Android 平台基线（Step 1 精调）** | compileSdk/targetSdk **37**（Tauri 2.13 模板与已装 SDK 一致）；minSdk 26；构建 ABI = **arm64-v8a（发布）+ x86_64（AVD 验收）**，armv7 不做 |
 | **D37** | **迁移与报告上限分流（Step 1 精调）** | 迁移脚本编号以仓库实际 Alembic 链为准（`0014_net_tool` 仅为草案名，被占用则顺延）；**2MB 上限只对 probe 路径（API-07/API-10）生效**，网页快检 web-report 保持 64KB |
 | **D38** | **配置规范化（Step 1 精调）** | canonical JSON = `json.dumps(payload, sort_keys=True, separators=(",",":"), ensure_ascii=False)` 的 UTF-8 字节；嵌套对象同样排序；**payload 禁止浮点数**（只用整数），避免 Python/Rust 序列化差异；Python 签发 ↔ Rust 验签用固定测试向量验证 |
-| **D39** | **HMAC 令牌格式（Step 1 精调）** | `v1.<base64url(payload_json)>.<hex(hmac_sha256(NET_TOOL_TOKEN_KEY, "v1."+b64url+":"+ticket_id))>`；payload=`{"tid","jti","kid","exp"}`；服务端校验签名/工单匹配/时效，并借助 `net_tool_uploads` 按 jti 与工单计数限次 |
+| **D39** | **HMAC 令牌格式（Step 1 精调）** | `v1.<base64url_nopad(payload_json)>.<hex hmac_sha256>`；payload=`{"tid","jti","kid","exp"}`；服务端校验签名/工单匹配/时效，并借助 `net_tool_uploads` 按 jti 与工单计数限次。**精确格式与错误码见 §9.5** |
 | **D40** | **默认服务地址注入（Step 1 精调）** | 内置默认地址由构建期 env `NET_TOOL_DEFAULT_BASE_URL` 注入；正式域名未提供，Step 1 用可配置占位；仅测试/调试 profile 允许 `http://127.0.0.1:<port>`，发布包强制 https |
 | **D41** | **Win10 变体验证边界（Step 1 精调）** | 两个 Windows 变体都构建；Win11 实机冒烟两者；**本机无 Win10 环境 → Win10 真机/VM 验证标"未验证"并写后续计划**，不伪造 |
 | **D42** | **probe 报告分析器（Step 1 精调）** | 新增 `net_tool_analyzer`，复用 `ticket/services/diag_analyzer.py` 的判定规则与 issue 结构，使值班员面板对 probe 报告与网页快检报告展示一致 |
@@ -658,7 +658,7 @@ flowchart LR
 | Windows 11 | `win11` | `sdu-net-scanner-win11-x64.zip` | 系统 WebView2；体积小 |
 | Windows 10 | `win10` | `sdu-net-scanner-win10-x64.zip` | 内置固定版 WebView2（约 +120MB） |
 | macOS | `universal` | ~~`sdu-net-scanner-macos-universal.zip`~~ | **deferred to Step 2（D35）**：Step 1 不构建、不登记 |
-| Android | `arm64` / `universal` | `sdu-net-scanner-android-arm64.apk`（可选 universal） | 构建时固定 keystore 签名一次；侧载 |
+| Android | `arm64` / `x86_64`（D36；不做 universal/armv7） | `sdu-net-scanner-android-arm64.apk`（发布）+ x86_64 调试包（AVD 验收） | 构建时固定 keystore 签名一次；侧载 |
 
 - 分发：**公开下载页 `/net-tool`**（无需登录），按浏览器 UA/UA-CH 推荐变体，同时列出全部变体；页面展示 SHA-256 与版本。
 - 包内**不含**任何工单信息/令牌；同一版本可被所有用户反复下载；服务端只做静态文件/对象存储与限流，**不做按工单处理**。
@@ -813,7 +813,7 @@ flowchart LR
 - 处理：校验 code 存在/未使用/未过期 → 标记已用（原子）→ 生成签名配置信封（同一工单，重新生成 token/jti/exp）→ 返回。
 - 响应 200：`{"ok": true, "config": {envelope...}}`。
 - 错误：`400 invalid_code|expired|used|invalid_payload`、`404 ticket_not_found`、`409 ticket_closed`、`429 rate_limited`。
-- 安全：HTTPS；不返回任何用户个人信息；导入码只可用一次；服务端记录 IP/平台/工具版本（审计）。**CSRF：API-06/07/09 为原生客户端免会话调用，必须逐视图 `csrf.exempt`；API-04/10/11/12 为浏览器表单，保留 CSRF**。
+- 安全：HTTPS；不返回任何用户个人信息；导入码只可用一次；服务端记录 IP/平台/工具版本（审计）。**CSRF：API-06/07/09 为原生客户端免会话调用，必须逐视图 `csrf.exempt`；API-04/10/11/12 为浏览器表单，保留 CSRF；API-08 为 GET，无 CSRF 豁免需要**（T01 报告中"06/07/08/09"的口径以本条为准）。
 
 ### 9.5 API-07 上传报告
 
@@ -878,10 +878,10 @@ flowchart LR
 | HTTP | code | 含义 |
 |---|---|---|
 | 400 | invalid_code / expired / used | 导入码无效/过期/已使用 |
-| 400 | invalid_token / invalid_payload / too_large / unsupported_schema | 请求不合法 |
+| 400 | invalid_token / invalid_payload / unsupported_schema | 令牌无效/过期；请求结构或解析不合法（**超 2MB 见 413，不在此行**） |
 | 403 | token_ticket_mismatch / forbidden | 令牌与工单不匹配/无权 |
 | 404 | ticket_not_found / not_found | 工单或资源不存在（含无权查看，避免预言机） |
-| 409 | ticket_closed / duplicate_report | 工单已结束/重复报告 |
+| 409 | ticket_closed | 工单已结束（**幂等重复上传不返回 409；同 jti+report_hash 返回 200 已有短码**） |
 | 413 | too_large | 超过 2MB |
 | 429 | rate_limited | 限流 |
 | 503 | package_missing / signing_unavailable | 通用包缺失/签名密钥未配置 |
@@ -902,7 +902,7 @@ flowchart LR
 | `schema_version`（新增，可空） | `SMALLINT` | 报告 schema 版本 |
 
 > **上限分流（D37）**：2MB 仅对 probe 路径（API-07 直传 / API-10 网页兜底）生效；现有网页快检 `POST /help/diag/web-report` 保持 64KB 不变；客户端裁剪规则不变（BR-16）。
-> **迁移编号（D37）**：迁移脚本编号以仓库实际 Alembic 链为准（`0014_net_tool` 仅为草案名，若 0014 已被占用则顺延，Step 1 实现前核对并记录）。迁移内容：给 `diagnostic_reports` 加 `tool_version`/`schema_version` 两列 + 新增下表中的导入码/审计表；历史数据保持 NULL。**不再有「按工单打包缓存」相关表。**
+> **迁移编号（D37）**：迁移脚本编号以仓库实际 Alembic 链为准（`0014_net_tool` 经 T01 勘察确认**可用**：migrations head=`0013`，revision 固定 `0014`、down_revision `0013`）。迁移内容：给 `diagnostic_reports` 加 `tool_version`/`schema_version` 两列 + 新增下表中的导入码/审计表；历史数据保持 NULL。**不再有「按工单打包缓存」相关表。**
 
 ### 10.2 新增表
 
@@ -1080,7 +1080,7 @@ flowchart LR
   - 客户端构建时内置 `kid → 公钥` 映射（建议保留 2 个历史 key）；
   - 轮换：服务端新增 `kid` 并双签过渡 → 发布内置新公钥的客户端 → 旧 key 在配置过期后吊销。
 - **校验顺序**：信封结构 → `kid` 已知 → `alg` 支持 → 签名 → payload schema → `iat/exp` → 工单字段 → `server.base_url` 为 HTTPS。任一失败 → 拒绝导入、保留原配置、提示原因。
-- **不做**：不依赖域名白名单（签名即信任锚）；不校验代码签名证书；服务端不签名任何二进制。
+- **不做（配置验签层）**：**配置验签本身**不依赖域名白名单（签名即信任锚）；不校验代码签名证书；服务端不签名任何二进制。**但导入端 `srv` 域名仍强制白名单 + https（§8.4，防导入码外泄），两者不矛盾**：白名单不参与签名校验，只约束导入码投递目标。
 
 ### 11.3 隐私清单
 
@@ -1197,7 +1197,7 @@ flowchart LR
 | Windows 协议注册可行性 | Tauri deep-link 插件文档/社区实现核对 | 可在首次运行时写 `HKCU\Software\Classes`（免管理员）；单实例插件配合转发 |
 | 配置签名方案 | 设计（Ed25519 + 规范化 JSON） | **Step 1 实现（T04/T06/T11/T23）**，用固定测试向量验证 Python 签发 ↔ Rust 验签与 D38 一致性 |
 
-> 以上验证说明技术路线可行；正式实现仍需三平台代码与测试。
+> 以上验证说明技术路线可行；Step 1 正式实现 = **Windows + Android 两平台**代码与测试；**macOS 在 Step 2 实现（D35）**。
 
 ## 14. 风险与缓解
 

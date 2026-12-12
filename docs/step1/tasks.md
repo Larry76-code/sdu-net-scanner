@@ -36,6 +36,7 @@
 
 ```text
 P0 并行: T01(server 勘察)  T02(scanner 脚手架)  T03(测试密钥)      [T04 依赖 T03]
+P0.5 串行: T27(server 共享骨架，必须 T05 前)
 P1 并行: T05→T06→T07(server 签发/导入码)   T11→T12(client 配置/报告/上传)   T13(client 最小采集)   T14(UI 最小)
          └────────────── T08(server 上传+分析器) ──────────────┘
 P1 汇合: T15 = M1 最小端到端闭环（导入→采集→上传→工单展示）+ 冒烟
@@ -47,14 +48,14 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 
 **关键路径（估算）**：T02(6) → T11(12) → T13(12) → T16(40) → T19(16) → T20(14) → T25(30) → T26(20) = **150 人时** ≤ 160（4 周）。
 **次关键路径**：T01(3) → T05(10) → T06(8) → T07(14) → T08(16) → T09(30) → T23(12) → T25(30) → T26(20) = 143 人时。
-**累计人时 ≈ 446**；按 4 路并行（impl-server / impl-core / impl-ui / impl-android）+ 主 agent 集成，关键路径 150h。
+**累计人时 ≈ 452**（含 T27 4h）；按 4 路并行（impl-server / impl-core / impl-ui / impl-android）+ 主 agent 集成，关键路径 150h。
 > **风险与纪律**：关键路径仅剩 10h 余量。每个里程碑结束（M1/M2/M3）复核实际人时；若关键路径估算突破 160h，**立即按提问规则报告用户并请决策**，不私自裁剪范围。
 
 ## 2. 里程碑
 
 | 里程碑 | 内容 | 预计人时 | 关键路径 | 门禁 |
 |---|---|---|---|---|
-| M0 准备 | 勘察/脚手架/密钥/契约向量 | 12 | 6h | 脚手架可 `cargo check`/`npm run build`；密钥不入库 |
+| M0 准备 | 勘察/脚手架/密钥/契约向量 + T27 服务端共享骨架 | 18 | 12h | 脚手架可 `cargo check`/`npm run build`；密钥不入库；T27 pytest 不回归 |
 | M1 最小闭环 | 配置签发→导入验签→最小采集→上传→工单详情可见 | 100 | 59h | 端到端冒烟 + 契约测试 + 主 review + rev 放行 |
 | M2 Windows 全量 | 采集/探测/修复/UI/深链/剪贴板/打包 | 142 | 40h | fmt/clippy/tsc/eslint + 单测 + 组件 + 冒烟 + rev-client |
 | M3 Android | Kotlin 插件/权限/降级/深链/剪贴板/AVD 验收 | 56 | 56h | Gradle 构建 + AVD 运行证据 + 截图 |
@@ -129,7 +130,7 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | 范围 | 独占任务 | 说明 |
 |---|---|---|
 | `ticket/migrations/`、`ticket/models/net_tool*.py`、`ticket/models/__init__.py` | T05 | 迁移/模型入口由 T05 独占，后续任务只加服务/蓝图 |
-| `ticket/blueprints/net_tool.py` | T07 建骨架 → T08/T09/T10 串行追加 | 蓝图文件串行（T07 完成后 T08→T09→T10 顺序写） |
+| `ticket/blueprints/net_tool_*.py` | T27 注册骨架 → T07/T08/T09 各写自己的模块文件（`net_tool_config.py`/`net_tool_upload.py`/`net_tool_public.py`） | **已按 T01 建议拆文件解除串行**；三个模块文件互不重叠；蓝图注册集中在 T27 |
 | `ticket/__init__.py` | 主（集成时注册蓝图） | 共享文件 |
 | `ticket/templates/net_tool/**` | T09 建 → T10 追加 | 模板目录串行 |
 | `src-tauri/Cargo.toml`、`lib.rs`、`tauri.conf.json`、`capabilities/`、`package.json`、`vite.config.ts`、`index.html`、各 `mod.rs` | 主 / T02 | 共享文件，任务不得直接改 |
@@ -158,6 +159,7 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T02 | 🟡 进行中 | impl-core | — | — | — | — |
 | T03 | ⏳ 待开始 | 主 | — | — | evidence/step1/keys-fingerprint.txt | — |
 | T04 | ⏳ 待开始 | impl-server | — | — | contract/vectors/ | — |
+| T27 | ⏳ 待开始 | 主（本轮由 impl-server 执行） | — | — | — | — |
 | T05–T26 | ⏳ 待开始 | 见任务卡 | — | — | — | — |
 
 > 阶段 1 文档已提交：`b9db9cf`（architecture/service_logic v1.2 + architecture-delta + D35–D43）。
