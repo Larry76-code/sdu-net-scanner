@@ -1,0 +1,20 @@
+Name                                       Stmts   Miss  Cover   Missing
+------------------------------------------------------------------------
+ticket\blueprints\net_tool_admin.py           63      2    97%   36, 38
+ticket\blueprints\net_tool_common.py          54      2    96%   43, 48
+ticket\blueprints\net_tool_config.py         100     10    90%   75-76, 110-111, 128, 139-140, 149-151
+ticket\blueprints\net_tool_public.py         104      2    98%   52, 135
+ticket\blueprints\net_tool_upload.py         182     21    88%   73-77, 130, 144-145, 173, 176, 204-212, 238-239
+ticket\services\net_tool_admin.py            227     33    85%   52-53, 66-67, 69, 83, 95, 98, 103, 116, 119, 122, 139, 143, 146, 154, 156, 161-162, 166, 207, 209, 211, 215, 219, 224, 237-239, 246, 255, 276, 304
+ticket\services\net_tool_analyzer.py         212     14    93%   54-55, 73, 89, 93, 118, 147, 179, 262, 265, 273, 283, 286, 344
+ticket\services\net_tool_config.py           107      2    98%   97-98
+ticket\services\net_tool_import_codes.py      61      1    98%   61
+ticket\services\net_tool_precheck.py          59      3    95%   30-31, 83
+ticket\services\net_tool_releases.py          47      2    96%   78, 82
+ticket\services\net_tool_report.py           138     13    91%   80, 83, 95, 98, 101, 107, 111, 122-123, 158, 165, 168-169
+ticket\services\net_tool_signing.py          120     17    86%   46-47, 67, 70, 77-78, 92-93, 95, 127, 135, 148-149, 158, 169, 171, 174
+ticket\services\net_tool_tokens.py           103      8    92%   50-51, 57, 72-73, 111, 118, 125
+------------------------------------------------------------------------
+TOTAL                                       1658    130    92%
+
+1 file skipped due to complete coverage.

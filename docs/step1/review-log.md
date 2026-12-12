@@ -263,6 +263,16 @@
 | 新增待办 | 服务端 analyzer 仍读旧 `speed.down_mbps/up_mbps`，需改读 `down_kbps/up_kbps`（已派 impl-server-2） |
 | 证据 | evidence/step1/m2/e2e/{m2-smoke.log,m2-e2e.log,verify.json,config-envelope.json,state.json} |
 
+## 3.17 服务端 M5 主 review 记录（impl-server-2）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | 合并 fcb8652：1abf20d（运维文档 NET_TOOL_* 全套）、c3ad040（Hypothesis 25 例 + toxiproxy 混沌 5 例 + 驱动加固）、ddae624（T23 契约向量 11 例 + 签发→验签→上传闭环）、af5840f（analyzer 速度字段 kbps 对齐） |
+| 门禁（agent 报 + 主 agent 复跑中） | ruff ✅ / mypy 114 files ✅ / 新增 41 passed / 全量 **610 passed, 1 skipped** / CI marker 690 collected / **覆盖率 92%**（net_tool 新增模块）/ bandit 0 medium-high / pip-audit 0 漏洞 |
+| 证据 | evidence/step1/server-acceptance.md（179 行：API-01~12 与 A12/A14/A15/A21/A26/A28 → 测试映射、10 条未覆盖项、复跑命令）+ server-coverage.txt |
+| 未覆盖（接受） | 浏览器 e2e A12/A28 归 T25；403 在 HTTP 层不可构造（tid 来自令牌）；API-02 429 为 HTML；多 worker/HTTPS/Nginx 本机未验；少量覆盖缺口（upload 竞态/admin 分支/signing 异常） |
+| 结论 | 放行（主 agent 复跑门禁通过后生效） |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

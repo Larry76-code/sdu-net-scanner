@@ -182,7 +182,9 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T19-Rust | ✅ 已完成 | impl-core-2 | 8 | 49e047e（merge 95cb2f4） | HKCU 协议注册/单实例转发/import_failed/198 tests | 主 review 通过 |
 | T15/M2-E2E | ✅ 已完成 | 主 + 全 agent | 8 | f162a09 | DIAG-B9U4CV；verdict=warn；probe 入库 | 主 review 通过 |
 | **T21/T22（M3）** | 🟡 待派 | impl-android | — | — | Android 插件/权限/构建/AVD | — |
-| T11–T18 其余、T20–T26 | 见上方各自状态 | — | — | — | — | — |
+| T23 | ✅ 已完成 | impl-server-2 | 12 | ddae624（merge fcb8652） | 契约向量 11 例 + 签发→验签→上传闭环 | 主 review 通过 |
+| T24（服务端侧） | ✅ 已完成 | impl-server-2 | 30 | c3ad040 | Hypothesis 25 + 混沌 5 + 覆盖率 92% + bandit/pip-audit | 主 review 通过 |
+| T20/T21/T22/T24（客户端侧）/T25/T26 | ⏳ 见任务卡 | 见任务卡 | — | — | — | — | — |
 
 > 阶段 1 文档已提交：`b9db9cf`（v1.2 + delta + D35–D43）；评审修正 `b8d343e`/`3626254`/`67d69a6`。
 > 阶段 1 门禁：rev-arch 有条件放行 → 10 项必须修 + 二轮 3 项残留全部处理 → **放行**（review-log §3）。
