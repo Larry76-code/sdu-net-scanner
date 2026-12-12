@@ -150,3 +150,140 @@ export function progressBar(pct: number): HTMLProgressElement {
 export function codeLine(text: string): HTMLParagraphElement {
   return el("p", { className: "code-line", text });
 }
+
+/** 表格行选项（当前 AP 高亮、* 行等通过 dataset/class 标记，便于测试断言）。 */
+export interface TableRowOptions {
+  readonly className?: string;
+  readonly dataset?: Readonly<Record<string, string>>;
+}
+
+/** 表格单元格内容：文本或已构建的元素。 */
+export type TableCell = string | number | HTMLElement;
+
+/** 表格选项。 */
+export interface TableOptions {
+  readonly className?: string;
+  readonly caption?: string;
+  /** 与 data 行一一对应的行选项（缺省为空）。 */
+  readonly rowOptions?: readonly TableRowOptions[];
+}
+
+/**
+ * 构建原生 table（结果页 WiFi/链路/延迟等分区共用）。
+ *
+ * 返回带 .table 类的 <table>；外层调用方按需包 .table-wrap 以支持横向滚动。
+ */
+export function dataTable(
+  headers: readonly string[],
+  rows: readonly (readonly TableCell[])[],
+  options: TableOptions = {},
+): HTMLTableElement {
+  const thead = el("thead");
+  const headRow = el("tr");
+  for (const header of headers) {
+    headRow.append(el("th", { attrs: { scope: "col" }, text: header }));
+  }
+  thead.append(headRow);
+
+  const tbody = el("tbody");
+  rows.forEach((cells, rowIndex) => {
+    const rowOption = options.rowOptions?.[rowIndex];
+    const row = el("tr", {
+      className: rowOption?.className,
+      dataset: rowOption?.dataset,
+    });
+    for (const cell of cells) {
+      const td = el("td");
+      if (typeof cell === "string" || typeof cell === "number") {
+        td.textContent = String(cell);
+      } else {
+        td.append(cell);
+      }
+      row.append(td);
+    }
+    tbody.append(row);
+  });
+
+  const table = el("table", { className: options.className ?? "data-table" }, [thead, tbody]);
+  if (options.caption !== undefined) {
+    table.prepend(el("caption", { text: options.caption }));
+  }
+  return table;
+}
+
+/** 横向滚动容器（宽表格在窄窗口下不撑破布局）。 */
+export function tableWrap(table: HTMLTableElement): HTMLElement {
+  return el("div", { className: "table-wrap" }, [table]);
+}
+
+/** 分段切换按钮（如 IPv4/IPv6）。 */
+export function tabButton(
+  label: string,
+  active: boolean,
+  action: string,
+  onClick: () => void,
+): HTMLButtonElement {
+  const button = el("button", {
+    className: active ? "tab tab-active" : "tab",
+    text: label,
+    attrs: { type: "button", "data-action": action, "aria-pressed": active ? "true" : "false" },
+  });
+  button.addEventListener("click", () => {
+    onClick();
+  });
+  return button;
+}
+
+/** 下拉选项定义。 */
+export interface SelectOption {
+  readonly value: string;
+  readonly label: string;
+}
+
+/** 创建带 data-field 的下拉框（用于手动定位等），change 时回调。 */
+export function selectField(
+  field: string,
+  options: readonly SelectOption[],
+  selected: string,
+  onChange?: (value: string) => void,
+): HTMLSelectElement {
+  const node = el("select", { className: "select", dataset: { field } });
+  for (const option of options) {
+    const item = el("option", { text: option.label, attrs: { value: option.value } });
+    if (option.value === selected) {
+      item.selected = true;
+    }
+    node.append(item);
+  }
+  if (onChange !== undefined) {
+    node.addEventListener("change", () => {
+      onChange(node.value);
+    });
+  }
+  return node;
+}
+
+/** 文本输入框（带 data-field；调用方通过选择器读值）。 */
+export function textField(
+  field: string,
+  value: string,
+  placeholder: string,
+  disabled = false,
+): HTMLInputElement {
+  const node = el("input", {
+    className: "input",
+    attrs: { type: "text", placeholder },
+    dataset: { field },
+  });
+  node.value = value;
+  node.disabled = disabled;
+  return node;
+}
+
+/** 字段行 v2：标签 + 任意元素值（表格/徽标等）。 */
+export function fieldNode(labelText: string, value: Node): HTMLElement {
+  return el("div", { className: "field" }, [
+    el("span", { className: "field-label", text: labelText }),
+    el("span", { className: "field-value" }, [value]),
+  ]);
+}

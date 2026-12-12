@@ -77,6 +77,38 @@ describe("ipc 契约封装", () => {
       { run: () => client.reportBuildAndUpload(), command: "report_build_and_upload" },
       { run: () => client.reportExport(), command: "report_export" },
       { run: () => client.versionCheck(), command: "version_check" },
+      // M2 命令（ipc-contract §2A）
+      { run: () => client.collectFull(), command: "collect_full", args: {} },
+      {
+        run: () =>
+          client.collectFull({
+            targets: [{ key: "gateway", host: "10.0.0.1" }],
+            timeoutMs: 30000,
+          }),
+        command: "collect_full",
+        args: { targets: [{ key: "gateway", host: "10.0.0.1" }], timeout_ms: 30000 },
+      },
+      {
+        run: () => client.cancelCollect("run-2"),
+        command: "cancel_collect",
+        args: { run_id: "run-2" },
+      },
+      { run: () => client.fixDetect(), command: "fix_detect" },
+      {
+        run: () => client.fixApply({ key: "dns", optionId: "preset", value: "10.2.12.153" }),
+        command: "fix_apply",
+        args: { key: "dns", option_id: "preset", value: "10.2.12.153" },
+      },
+      {
+        run: () => client.fixApply({ key: "proxy", optionId: "disable" }),
+        command: "fix_apply",
+        args: { key: "proxy", option_id: "disable" },
+      },
+      {
+        run: () => client.locationManualSet({ campus_code: "ZX", building: "3号楼", room: "301" }),
+        command: "location_manual_set",
+        args: { campus_code: "ZX", building: "3号楼", room: "301" },
+      },
     ];
 
     for (const item of cases) {
@@ -159,6 +191,32 @@ describe("ipc 契约封装", () => {
     expect(first[0]).toBe(EVENT_COLLECT_PROGRESS);
     first[1]({ payload: progress });
     expect(handler).toHaveBeenCalledWith(progress);
+  });
+
+  it("M2 collect_progress 支持 9 个 stage（含 wifi/traceroute/speed）", async () => {
+    listenMock.mockResolvedValue(() => {});
+    const handler = vi.fn();
+    await createIpc().onCollectProgress(handler);
+    const first = listenMock.mock.calls[0];
+    if (first === undefined) {
+      throw new Error("缺少 listen 调用");
+    }
+    const stages: CollectProgress["stage"][] = [
+      "precheck",
+      "adapters",
+      "system",
+      "wifi",
+      "location",
+      "perf",
+      "traceroute",
+      "speed",
+      "done",
+    ];
+    stages.forEach((stage, index) => {
+      first[1]({ payload: { run_id: "run-2", stage, pct: index * 10, message: stage } });
+    });
+    expect(handler).toHaveBeenCalledTimes(stages.length);
+    expect(handler.mock.calls.at(-1)?.[0]).toMatchObject({ stage: "done", pct: 80 });
   });
 
   it("订阅 import_pending 事件并解包 payload", async () => {

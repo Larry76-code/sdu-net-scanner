@@ -1,15 +1,33 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { importConfirm, standaloneExport } from "../copy";
+import {
+  CANCELLED_KEEP,
+  COLLECT_DEGRADED,
+  CONSENT_REQUIRED,
+  SPEED_UNAVAILABLE,
+  importConfirm,
+  standaloneExport,
+} from "../copy";
+import {
+  COLLECT_FULL,
+  COLLECT_FULL_SPEED_UNREACHABLE,
+  FIX_APPLY_CLOCK_FIXED,
+  FIX_APPLY_PROXY_FAILED,
+  FIX_DETECT,
+  FIX_DETECT_GUIDE,
+  MINIMAL_COLLECT,
+} from "../fixtures/m2";
 import { IpcError } from "../ipc";
 import type {
   AppInfo,
+  CollectFull,
   CollectProgress,
-  CollectSummary,
   CurrentConfig,
   ExportResult,
+  FixApplyResult,
   ImportPendingPayload,
   ImportPreview,
   IpcClient,
+  LocationManual,
   UploadFailure,
   VersionCheck,
 } from "../ipc";
@@ -43,31 +61,6 @@ const PREVIEW: ImportPreview = {
   kid: CONFIG.kid,
   requires_network: false,
   warnings: [],
-};
-
-const COLLECT: CollectSummary = {
-  run_id: "run-1",
-  started_at: "2026-12-13T02:00:00Z",
-  finished_at: "2026-12-13T02:00:05Z",
-  precheck: {
-    classification: "A",
-    steps: [
-      { key: "gateway", ok: true, rtt_ms: 3 },
-      { key: "campus_dns", ok: true, rtt_ms: 12 },
-      { key: "internet", ok: false, error: "timeout" },
-    ],
-  },
-  adapters: [
-    {
-      name: "WLAN",
-      type: "wifi",
-      mac: "AA:BB:CC:DD:EE:FF",
-      ipv4: ["10.1.2.3"],
-      gateway: "10.1.2.1",
-      dns: ["10.2.12.153"],
-    },
-  ],
-  system: { os_name: "Windows 11", os_version: "10.0.26300", arch: "x86_64" },
 };
 
 const EXPORT: ExportResult = {
@@ -108,7 +101,12 @@ function createFakeIpc(overrides: Partial<IpcClient> = {}): FakeIpc {
     configImportPreview: vi.fn(async () => PREVIEW),
     configImportConfirm: vi.fn(async () => CONFIG),
     configClear: vi.fn(async () => null),
-    collectMinimal: vi.fn(async () => COLLECT),
+    collectMinimal: vi.fn(async () => MINIMAL_COLLECT),
+    collectFull: vi.fn(async () => COLLECT_FULL),
+    cancelCollect: vi.fn(async () => ({ cancelled: true })),
+    fixDetect: vi.fn(async () => FIX_DETECT),
+    fixApply: vi.fn(async () => FIX_APPLY_CLOCK_FIXED),
+    locationManualSet: vi.fn(async () => ({ ok: true })),
     reportBuildAndUpload: vi.fn(async () => ({
       ok: true as const,
       code: "DIAG-ABC123",
@@ -170,6 +168,17 @@ function setup(fake: FakeIpc): { root: HTMLElement; controller: ReturnType<typeo
   return { root, controller };
 }
 
+/** 启动 + 同意隐私说明 + 完成一次检测（默认全量 fixture）。 */
+async function runDetection(
+  fake: FakeIpc,
+): Promise<{ root: HTMLElement; controller: ReturnType<typeof createAppView> }> {
+  const context = setup(fake);
+  await context.controller.start();
+  context.controller.setPrivacyConsent(true);
+  await context.controller.startDetection();
+  return context;
+}
+
 /** 手动控制 resolve 时机的 Promise。 */
 function createDeferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
   let resolve: (value: T) => void = () => {
@@ -185,7 +194,7 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe("M1 最小 UI 交互", () => {
+describe("M1 最小 UI 交互（T14 回归）", () => {
   it("① 导入确认成功 → 保存配置并提示当前工单", async () => {
     const fake = createFakeIpc();
     const { root, controller } = setup(fake);
@@ -206,7 +215,7 @@ describe("M1 最小 UI 交互", () => {
 
     expect(fake.client.configImportConfirm).toHaveBeenCalledWith("imp-1");
     expect(controller.store.getState().config).toEqual(CONFIG);
-    expect(root.textContent).toContain(`配置已导入，当前工单：${CONFIG.ticket_no}。`);
+    expect(root.textContent).toContain("配置已导入，当前工单：" + CONFIG.ticket_no + "。");
   });
 
   it("② 导入失败 → 不覆盖原配置并显示验签失败文案", async () => {
@@ -234,10 +243,7 @@ describe("M1 最小 UI 交互", () => {
       configCurrent: vi.fn(async () => CONFIG),
       reportBuildAndUpload: vi.fn(async () => UPLOAD_FAILURE),
     });
-    const { root, controller } = setup(fake);
-    await controller.start();
-    await controller.startDetection();
-    expect(controller.store.getState().screen).toBe("result");
+    const { root, controller } = await runDetection(fake);
 
     await controller.uploadReport();
 
@@ -251,11 +257,7 @@ describe("M1 最小 UI 交互", () => {
 
   it("④ 独立模式 → 导出 JSON 并显示网页上传引导", async () => {
     const fake = createFakeIpc({ configCurrent: vi.fn(async () => null) });
-    const { root, controller } = setup(fake);
-    await controller.start();
-    expect(root.textContent).toContain("当前未导入工单配置");
-
-    await controller.startDetection();
+    const { root, controller } = await runDetection(fake);
     expect(root.textContent).toContain("导出 JSON");
 
     await controller.exportStandalone();
@@ -266,31 +268,32 @@ describe("M1 最小 UI 交互", () => {
   });
 
   it("⑤ collect_progress 事件 → 更新进度页阶段与百分比", async () => {
-    const deferred = createDeferred<CollectSummary>();
-    const fake = createFakeIpc({ collectMinimal: vi.fn(() => deferred.promise) });
+    const deferred = createDeferred<CollectFull>();
+    const fake = createFakeIpc({ collectFull: vi.fn(() => deferred.promise) });
     const { root, controller } = setup(fake);
     await controller.start();
+    controller.setPrivacyConsent(true);
 
     const running = controller.startDetection();
     expect(controller.store.getState().screen).toBe("collect");
 
     fake.emitProgress({
-      run_id: "run-1",
-      stage: "adapters",
+      run_id: "run-2",
+      stage: "wifi",
       pct: 42,
-      message: "正在读取网卡信息…",
+      message: "正在扫描周边 WiFi…",
     });
 
     expect(controller.store.getState().progress?.pct).toBe(42);
     expect(root.textContent).toContain("42%");
-    expect(root.textContent).toContain("正在读取网卡信息…");
-    expect(root.querySelector('[data-stage="adapters"]')?.className).toContain("stage-active");
+    expect(root.textContent).toContain("正在扫描周边 WiFi…");
+    expect(root.querySelector('[data-stage="wifi"]')?.className).toContain("stage-active");
 
-    deferred.resolve(COLLECT);
+    deferred.resolve(COLLECT_FULL);
     await running;
 
     expect(controller.store.getState().screen).toBe("result");
-    expect(controller.store.getState().collect).toEqual(COLLECT);
+    expect(controller.store.getState().collect).toEqual(COLLECT_FULL);
   });
 
   it("⑥ import_pending 事件 → 弹导入确认页", async () => {
@@ -307,11 +310,9 @@ describe("M1 最小 UI 交互", () => {
     );
   });
 
-  it("⑦ 结果摘要 → 展示预检分类、网卡与系统信息", async () => {
+  it("⑦ 结果摘要 → 展示预检分类、WiFi/网卡与系统信息", async () => {
     const fake = createFakeIpc();
-    const { root, controller } = setup(fake);
-    await controller.start();
-    await controller.startDetection();
+    const { root } = await runDetection(fake);
 
     expect(root.textContent).toContain("预检分类 A");
     expect(root.textContent).toContain(
@@ -338,5 +339,272 @@ describe("M1 最小 UI 交互", () => {
     expect(controller.store.getState().config).toBeNull();
     expect(controller.store.getState().screen).toBe("detect");
     expect(root.textContent).toContain("已清除配置，当前为独立模式。");
+  });
+});
+
+describe("M2 全量 UI 交互（T18）", () => {
+  it("⑥ 隐私同意前不采集；同意后才调用 collect_full", async () => {
+    const fake = createFakeIpc();
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    await controller.startDetection();
+
+    expect(fake.client.collectFull).not.toHaveBeenCalled();
+    expect(controller.store.getState().screen).toBe("detect");
+    expect(root.textContent).toContain(CONSENT_REQUIRED);
+    expect(root.querySelector<HTMLButtonElement>('[data-action="start-detect"]')?.disabled).toBe(
+      true,
+    );
+
+    controller.setPrivacyConsent(true);
+    expect(root.querySelector<HTMLButtonElement>('[data-action="start-detect"]')?.disabled).toBe(
+      false,
+    );
+
+    await controller.startDetection();
+    expect(fake.client.collectFull).toHaveBeenCalledTimes(1);
+    expect(controller.store.getState().screen).toBe("result");
+  });
+
+  it("⑤ 进度按 9 个 stage 推进，取消调用 cancel_collect 且保留已完成部分", async () => {
+    const deferred = createDeferred<CollectFull>();
+    const fake = createFakeIpc({ collectFull: vi.fn(() => deferred.promise) });
+    const { root, controller } = setup(fake);
+    await controller.start();
+    controller.setPrivacyConsent(true);
+
+    const running = controller.startDetection();
+
+    const stages: CollectProgress["stage"][] = [
+      "precheck",
+      "adapters",
+      "system",
+      "wifi",
+      "location",
+      "perf",
+      "traceroute",
+      "speed",
+    ];
+    stages.forEach((stage, index) => {
+      fake.emitProgress({
+        run_id: "run-2",
+        stage,
+        pct: index * 10,
+        message: "stage-" + stage,
+      });
+    });
+
+    // 9 个 stage 都在进度页出现
+    const stageItems = [...root.querySelectorAll("[data-stage]")].map((item) =>
+      item.getAttribute("data-stage"),
+    );
+    expect(stageItems).toEqual([
+      "precheck",
+      "adapters",
+      "system",
+      "wifi",
+      "location",
+      "perf",
+      "traceroute",
+      "speed",
+      "done",
+    ]);
+    expect(root.querySelector('[data-stage="speed"]')?.className).toContain("stage-active");
+    expect(root.querySelector('[data-stage="traceroute"]')?.className).toContain("stage-done");
+    expect(root.querySelector('[data-stage="precheck"]')?.className).toContain("stage-done");
+
+    const cancelButton = root.querySelector<HTMLButtonElement>('[data-action="cancel-collect"]');
+    expect(cancelButton).not.toBeNull();
+    cancelButton?.click();
+
+    await vi.waitFor(() => {
+      expect(fake.client.cancelCollect).toHaveBeenCalledWith("run-2");
+    });
+
+    deferred.resolve({ ...COLLECT_FULL, cancelled: true });
+    await running;
+
+    expect(controller.store.getState().screen).toBe("result");
+    expect(controller.store.getState().collect?.cancelled).toBe(true);
+    expect(root.textContent).toContain(CANCELLED_KEEP);
+  });
+
+  it("③ 快速修复：detect → 执行前确认 → apply 成功", async () => {
+    const fake = createFakeIpc();
+    const { root, controller } = await runDetection(fake);
+
+    // 结果页「快速修复」按钮进入修复页并执行 fix_detect
+    root.querySelector<HTMLButtonElement>('[data-action="open-fix"]')?.click();
+    await vi.waitFor(() => {
+      expect(fake.client.fixDetect).toHaveBeenCalledTimes(1);
+    });
+    await vi.waitFor(() => {
+      expect(controller.store.getState().screen).toBe("fix");
+      expect(root.textContent).toContain("【时钟不正确】");
+    });
+    const text = root.textContent ?? "";
+    expect(text).toContain("【代理不可达】");
+    expect(text).toContain("【DNS 不可用】");
+    expect(text).toContain("设备时间与服务器相差 300 秒");
+
+    // 选择修复方式 → 只进入确认，不执行
+    root.querySelector<HTMLButtonElement>('[data-action="fix-clock-sync"]')?.click();
+    expect(controller.store.getState().fixPending).toMatchObject({
+      key: "clock",
+      optionId: "sync",
+    });
+    expect(fake.client.fixApply).not.toHaveBeenCalled();
+    expect(root.textContent).toContain("确认执行修复");
+
+    // 取消确认 → 不执行
+    root.querySelector<HTMLButtonElement>('[data-action="cancel-fix"]')?.click();
+    expect(controller.store.getState().fixPending).toBeNull();
+    expect(fake.client.fixApply).not.toHaveBeenCalled();
+
+    // 再次选择并确认 → 执行 fix_apply
+    root.querySelector<HTMLButtonElement>('[data-action="fix-clock-sync"]')?.click();
+    root.querySelector<HTMLButtonElement>('[data-action="confirm-fix"]')?.click();
+    await vi.waitFor(() => {
+      expect(fake.client.fixApply).toHaveBeenCalledWith({ key: "clock", optionId: "sync" });
+    });
+    await vi.waitFor(() => {
+      expect(controller.store.getState().fixResults.clock).toEqual(FIX_APPLY_CLOCK_FIXED);
+    });
+    expect(root.textContent).toContain("已同步系统时间。");
+  });
+
+  it("③ 修复失败且 restored=true → 显示修复未完成 + 回滚提示", async () => {
+    const fixApply = vi.fn(async (): Promise<FixApplyResult> => {
+      return FIX_APPLY_PROXY_FAILED;
+    });
+    const fake = createFakeIpc({ fixApply });
+    const { root, controller } = await runDetection(fake);
+    await controller.openFix();
+
+    root.querySelector<HTMLButtonElement>('[data-action="fix-proxy-disable"]')?.click();
+    root.querySelector<HTMLButtonElement>('[data-action="confirm-fix"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(fixApply).toHaveBeenCalledWith({ key: "proxy", optionId: "disable" });
+    });
+    await vi.waitFor(() => {
+      expect(controller.store.getState().fixResults.proxy).toEqual(FIX_APPLY_PROXY_FAILED);
+    });
+    const text = root.textContent ?? "";
+    expect(text).toContain("修复未完成：新代理不可达，已回滚");
+    expect(text).toContain("已自动回滚为原配置");
+  });
+
+  it("③ 跳过某项修复 → 记录 skipped，不修改系统配置", async () => {
+    const fixApply = vi.fn(async (): Promise<FixApplyResult> => ({
+      key: "clock",
+      result: "skipped",
+      detail: "用户跳过",
+      original: { skew_sec: 300 },
+      restored: false,
+    }));
+    const fake = createFakeIpc({ fixApply });
+    const { root, controller } = await runDetection(fake);
+    await controller.openFix();
+
+    root.querySelector<HTMLButtonElement>('[data-action="fix-skip-clock"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(fixApply).toHaveBeenCalledWith({ key: "clock", optionId: "skip" });
+    });
+    await vi.waitFor(() => {
+      expect(controller.store.getState().fixResults.clock?.result).toBe("skipped");
+    });
+    expect(root.textContent).toContain("已跳过");
+  });
+
+  it("③ 自定义输入选项把 value 传给 fix_apply", async () => {
+    const fixApply = vi.fn(async (): Promise<FixApplyResult> => {
+      return { ...FIX_APPLY_CLOCK_FIXED, key: "dns", result: "fixed", detail: "DNS 已切换" };
+    });
+    const fake = createFakeIpc({ fixApply });
+    const { root, controller } = await runDetection(fake);
+    await controller.openFix();
+
+    const input = root.querySelector<HTMLInputElement>('[data-field="fix-dns-custom"]');
+    if (input === null) {
+      throw new Error("未找到自定义 DNS 输入框");
+    }
+    input.value = "10.2.12.153";
+    root.querySelector<HTMLButtonElement>('[data-action="fix-dns-custom"]')?.click();
+    root.querySelector<HTMLButtonElement>('[data-action="confirm-fix"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(fixApply).toHaveBeenCalledWith({
+        key: "dns",
+        optionId: "custom",
+        value: "10.2.12.153",
+      });
+    });
+  });
+
+  it("③ Android 引导项只展开手动步骤，不调用 fix_apply", async () => {
+    const fake = createFakeIpc({ fixDetect: vi.fn(async () => FIX_DETECT_GUIDE) });
+    const { root, controller } = await runDetection(fake);
+    await controller.openFix();
+
+    root.querySelector<HTMLButtonElement>('[data-action="fix-guide-clock"]')?.click();
+
+    const guide = root.querySelector('[data-guide="clock"]');
+    expect(guide).not.toBeNull();
+    expect(guide?.textContent).toContain("请手动修改：");
+    expect(fake.client.fixApply).not.toHaveBeenCalled();
+  });
+
+  it("④ 手动定位保存调用 location_manual_set 并回显", async () => {
+    const fake = createFakeIpc();
+    const { root, controller } = await runDetection(fake);
+
+    const campus = root.querySelector<HTMLSelectElement>('[data-field="campus-code"]');
+    const building = root.querySelector<HTMLInputElement>('[data-field="building"]');
+    const room = root.querySelector<HTMLInputElement>('[data-field="room"]');
+    if (campus === null || building === null || room === null) {
+      throw new Error("未找到手动定位表单");
+    }
+    campus.value = "ZX";
+    building.value = "3号楼";
+    room.value = "301";
+    root.querySelector<HTMLButtonElement>('[data-action="save-manual-location"]')?.click();
+
+    const expected: LocationManual = { campus_code: "ZX", building: "3号楼", room: "301" };
+    await vi.waitFor(() => {
+      expect(fake.client.locationManualSet).toHaveBeenCalledWith(expected);
+    });
+    await vi.waitFor(() => {
+      expect(controller.store.getState().manualLocation).toEqual(expected);
+    });
+    expect(root.textContent).toContain("已保存手动定位信息。");
+    expect(root.textContent).toContain("中心校区 / 3号楼 / 301");
+  });
+
+  it("⑦ 测速不可达 → 结果页显示【网络不可达，测速无法进行】", async () => {
+    const fake = createFakeIpc({
+      collectFull: vi.fn(async () => COLLECT_FULL_SPEED_UNREACHABLE),
+    });
+    const { root } = await runDetection(fake);
+    expect(root.textContent).toContain(SPEED_UNAVAILABLE);
+  });
+
+  it("BR-05 collect_full 失败 → 降级为 collect_minimal 且不阻断后续", async () => {
+    const fake = createFakeIpc({
+      collectFull: vi.fn(async () => {
+        throw new IpcError("collect_failed", "wifi scan crashed");
+      }),
+      collectMinimal: vi.fn(async () => MINIMAL_COLLECT),
+    });
+    const { root, controller } = await runDetection(fake);
+
+    expect(controller.store.getState().screen).toBe("result");
+    expect(controller.store.getState().collect).toBeNull();
+    expect(controller.store.getState().minimalCollect).toEqual(MINIMAL_COLLECT);
+    expect(controller.store.getState().collectDegraded).toBe(true);
+    expect(root.textContent).toContain(COLLECT_DEGRADED);
+    expect(root.textContent).toContain("最小采集");
   });
 });

@@ -1,12 +1,30 @@
 import {
+  CANCELLED_KEEP,
+  CANCEL_FAILED,
+  CANCELLING,
   CLIPBOARD_INVALID,
+  COLLECT_DEGRADED,
+  CONSENT_REQUIRED,
+  FIX_SKIPPED,
+  MANUAL_LOCATION_FAILED,
+  MANUAL_LOCATION_SAVED,
   importSuccess,
   VERSION_PROMPT,
   describeIpcError,
   stageMessage,
 } from "./copy";
 import { normalizeIpcError } from "./ipc";
-import type { AppInfo, CurrentConfig, IpcClient, Unlisten } from "./ipc";
+import type {
+  AppInfo,
+  CollectFull,
+  CurrentConfig,
+  FixApplyResult,
+  FixKey,
+  IpcClient,
+  LocationManual,
+  TraceFamily,
+  Unlisten,
+} from "./ipc";
 import type { Store, UiError } from "./state";
 
 /** 前端控制器：串起 IPC 调用、状态更新与页面流转（视图只负责渲染）。 */
@@ -24,10 +42,32 @@ export interface AppController {
   cancelImport(): void;
   /** 清除当前配置，进入独立模式。 */
   clearConfig(): Promise<void>;
-  /** 开始检测（预检 + 最小采集），订阅 collect_progress。 */
+  /** 首屏知情同意（§6/§11.4：未同意不得开始采集）。 */
+  setPrivacyConsent(consented: boolean): void;
+  /** 开始检测（M2：precheck + collect_full，失败降级为 collect_minimal，BR-05）。 */
   startDetection(): Promise<void>;
-  /** M1 取消占位：采集暂不支持中途取消。 */
-  cancelCollect(): void;
+  /** 取消采集（cancel_collect）：已完成的阶段保留（B9）。 */
+  cancelCollect(): Promise<void>;
+  /** 结果页切换 IPv4/IPv6 链路视图。 */
+  setTraceFamily(family: TraceFamily): void;
+  /** 进入快速修复页并执行 fix_detect（§2A.2）。 */
+  openFix(): Promise<void>;
+  /** 请求执行某项修复（只进入执行前确认，不直接执行）。 */
+  requestFix(key: FixKey, optionId: string, label: string, value?: string): void;
+  /** 取消待确认的修复动作（不执行 fix_apply）。 */
+  cancelFix(): void;
+  /** 确认并执行待处理的修复（fix_apply，§2A.3）。 */
+  confirmFix(): Promise<void>;
+  /** 跳过某项修复（记录 skipped，不修改系统）。 */
+  skipFix(key: FixKey): Promise<void>;
+  /** Android 仅引导：展开系统设置手动步骤（不调用提权修复）。 */
+  guideFix(key: FixKey): void;
+  /** 从修复页返回结果页。 */
+  backFromFix(): void;
+  /** 完成/跳过修复后继续上报：已配置→上传；独立模式→导出。 */
+  finishFix(): Promise<void>;
+  /** 保存手动兜底定位（location_manual_set，§2A.4）。 */
+  saveManualLocation(manual: LocationManual): Promise<void>;
   /** 已配置模式：组装并上传报告。 */
   uploadReport(): Promise<void>;
   /** 独立模式：导出报告 JSON。 */
@@ -209,6 +249,12 @@ export function createController(ipc: IpcClient, store: Store): AppController {
         upload: null,
         exported: null,
         collect: null,
+        minimalCollect: null,
+        collectDegraded: false,
+        fixes: null,
+        fixResults: {},
+        fixGuides: {},
+        manualLocation: null,
         progress: null,
       });
     } catch (cause) {
@@ -238,6 +284,12 @@ export function createController(ipc: IpcClient, store: Store): AppController {
         config: null,
         screen: "detect",
         collect: null,
+        minimalCollect: null,
+        collectDegraded: false,
+        fixes: null,
+        fixResults: {},
+        fixGuides: {},
+        manualLocation: null,
         progress: null,
         upload: null,
         exported: null,
@@ -248,24 +300,45 @@ export function createController(ipc: IpcClient, store: Store): AppController {
     }
   };
 
+  /** 本次采集是否已请求取消（用于区分「用户取消导致的失败」与真实失败）。 */
+  let cancelRequested = false;
+
+  const setPrivacyConsent = (consented: boolean): void => {
+    store.setState({ privacyConsented: consented });
+  };
+
   const startDetection = async (): Promise<void> => {
-    if (store.getState().busy) {
+    const state = store.getState();
+    if (state.busy) {
       return;
     }
+    if (!state.privacyConsented) {
+      // §6 首屏 / §11.4：用户点「开始检测」视为同意；未勾选同意前不得发起采集。
+      store.setState({ notice: CONSENT_REQUIRED, error: null });
+      return;
+    }
+    cancelRequested = false;
     store.setState({
       screen: "collect",
       busy: true,
+      cancelling: false,
       error: null,
       notice: null,
       collect: null,
+      minimalCollect: null,
+      collectDegraded: false,
       upload: null,
       exported: null,
+      fixes: null,
+      fixResults: {},
+      fixGuides: {},
       progress: { run_id: "", stage: "precheck", pct: 0, message: stageMessage("precheck") },
     });
     try {
-      const collect = await ipc.collectMinimal();
+      const collect: CollectFull = await ipc.collectFull();
       store.setState({
         busy: false,
+        cancelling: false,
         collect,
         screen: "result",
         progress: {
@@ -276,12 +349,174 @@ export function createController(ipc: IpcClient, store: Store): AppController {
         },
       });
     } catch (cause) {
-      store.setState({ busy: false, screen: "detect", error: toUiError(cause) });
+      if (cancelRequested) {
+        // 用户取消后 collect_full 可能以错误收尾：保留已完成部分不可得，回到首屏提示。
+        store.setState({
+          busy: false,
+          cancelling: false,
+          screen: "detect",
+          notice: CANCELLED_KEEP,
+        });
+        return;
+      }
+      // BR-05：完整采集失败降级为最小采集，不阻断后续上报/导出。
+      try {
+        const minimal = await ipc.collectMinimal();
+        store.setState({
+          busy: false,
+          cancelling: false,
+          collect: null,
+          minimalCollect: minimal,
+          collectDegraded: true,
+          screen: "result",
+          notice: COLLECT_DEGRADED,
+        });
+      } catch {
+        store.setState({
+          busy: false,
+          cancelling: false,
+          screen: "detect",
+          error: toUiError(cause),
+        });
+      }
     }
   };
 
-  const cancelCollect = (): void => {
-    store.setState({ notice: "取消功能将在 M2 提供；当前请等待采集完成。" });
+  const cancelCollect = async (): Promise<void> => {
+    if (store.getState().cancelling) {
+      return;
+    }
+    cancelRequested = true;
+    const runId = store.getState().progress?.run_id ?? "";
+    store.setState({ cancelling: true, error: null, notice: CANCELLING });
+    try {
+      await ipc.cancelCollect(runId);
+      store.setState({ cancelling: false, notice: CANCELLED_KEEP });
+    } catch (cause) {
+      cancelRequested = false;
+      store.setState({ cancelling: false, error: toUiError(cause), notice: CANCEL_FAILED });
+    }
+  };
+
+  const setTraceFamily = (family: TraceFamily): void => {
+    store.setState({ traceFamily: family });
+  };
+
+  const openFix = async (): Promise<void> => {
+    if (store.getState().busy) {
+      return;
+    }
+    store.setState({
+      screen: "fix",
+      busy: true,
+      error: null,
+      notice: null,
+      fixes: null,
+      fixPending: null,
+      fixResults: {},
+      fixGuides: {},
+    });
+    try {
+      const fixes = await ipc.fixDetect();
+      store.setState({ busy: false, fixes });
+    } catch (cause) {
+      store.setState({ busy: false, error: toUiError(cause) });
+    }
+  };
+
+  const requestFix = (key: FixKey, optionId: string, label: string, value?: string): void => {
+    if (store.getState().busy) {
+      return;
+    }
+    store.setState({
+      fixPending: value === undefined ? { key, optionId, label } : { key, optionId, label, value },
+      error: null,
+      notice: null,
+    });
+  };
+
+  const cancelFix = (): void => {
+    store.setState({ fixPending: null });
+  };
+
+  const confirmFix = async (): Promise<void> => {
+    const pending = store.getState().fixPending;
+    if (pending === null || store.getState().busy) {
+      return;
+    }
+    store.setState({ busy: true, error: null, notice: null, fixPending: null });
+    try {
+      const result = await ipc.fixApply(
+        pending.value === undefined
+          ? { key: pending.key, optionId: pending.optionId }
+          : { key: pending.key, optionId: pending.optionId, value: pending.value },
+      );
+      store.setState((state) => ({
+        busy: false,
+        fixResults: { ...state.fixResults, [pending.key]: result },
+      }));
+    } catch (cause) {
+      store.setState({ busy: false, error: toUiError(cause) });
+    }
+  };
+
+  const skipFix = async (key: FixKey): Promise<void> => {
+    if (store.getState().busy) {
+      return;
+    }
+    store.setState({ busy: true, error: null, notice: null });
+    try {
+      // 契约 fix_apply 结果含 skipped：后端若支持 option_id="skip" 则走同一审计；否则本地记录跳过。
+      const result = await ipc.fixApply({ key, optionId: "skip" });
+      store.setState((state) => ({
+        busy: false,
+        fixResults: { ...state.fixResults, [key]: result },
+      }));
+    } catch {
+      const skipped: FixApplyResult = {
+        key,
+        result: "skipped",
+        detail: FIX_SKIPPED,
+        original: {},
+        restored: false,
+      };
+      store.setState((state) => ({
+        busy: false,
+        fixResults: { ...state.fixResults, [key]: skipped },
+      }));
+    }
+  };
+
+  const guideFix = (key: FixKey): void => {
+    store.setState((state) => ({
+      fixGuides: { ...state.fixGuides, [key]: true },
+      notice: null,
+    }));
+  };
+
+  const backFromFix = (): void => {
+    store.setState({ screen: "result", fixPending: null });
+  };
+
+  const finishFix = async (): Promise<void> => {
+    if (store.getState().config === null) {
+      await exportStandalone();
+      return;
+    }
+    await uploadReport();
+  };
+
+  const saveManualLocation = async (manual: LocationManual): Promise<void> => {
+    if (store.getState().busy) {
+      return;
+    }
+    store.setState({ busy: true, error: null, notice: null });
+    try {
+      await ipc.locationManualSet(manual);
+      store.setState({ busy: false, manualLocation: manual, notice: MANUAL_LOCATION_SAVED });
+    } catch (cause) {
+      store.setState({ busy: false, error: toUiError(cause), notice: MANUAL_LOCATION_FAILED });
+    }
   };
 
   const uploadReport = async (): Promise<void> => {
@@ -388,8 +623,19 @@ export function createController(ipc: IpcClient, store: Store): AppController {
     confirmImport,
     cancelImport,
     clearConfig,
+    setPrivacyConsent,
     startDetection,
     cancelCollect,
+    setTraceFamily,
+    openFix,
+    requestFix,
+    cancelFix,
+    confirmFix,
+    skipFix,
+    guideFix,
+    backFromFix,
+    finishFix,
+    saveManualLocation,
     uploadReport,
     exportStandalone,
     retryReport,

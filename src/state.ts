@@ -1,14 +1,30 @@
 import type {
   AppInfo,
+  CollectFull,
   CollectProgress,
   CollectSummary,
   CurrentConfig,
   ExportResult,
+  FixApplyResult,
+  FixDetectItem,
+  FixKey,
   ImportPreview,
+  LocationManual,
+  TraceFamily,
   UploadResult,
   VersionCheck,
 } from "./ipc";
 import type { ScreenId } from "./steps";
+
+/** 待用户确认的修复动作（执行前确认，§3.6）。 */
+export interface PendingFix {
+  readonly key: FixKey;
+  readonly optionId: string;
+  /** 选项文案（确认框展示）。 */
+  readonly label: string;
+  /** 需要用户输入的参数（新代理 host:port / 自定义 DNS IP）。 */
+  readonly value?: string;
+}
 
 /** 界面错误：code 来自 IPC 契约，text 已映射为 service_logic §6 用户文案。 */
 export interface UiError {
@@ -42,8 +58,28 @@ export interface AppState {
   readonly importId: string | null;
   /** 最近一次采集进度事件。 */
   readonly progress: CollectProgress | null;
-  /** 采集结果（collect_minimal 返回）。 */
-  readonly collect: CollectSummary | null;
+  /** 是否已阅读隐私说明并同意开始检测（§6 首屏 / §11.4：同意前不采集）。 */
+  readonly privacyConsented: boolean;
+  /** 是否正在执行取消采集（cancel_collect 请求中）。 */
+  readonly cancelling: boolean;
+  /** M2 全量采集结果（collect_full 返回）。 */
+  readonly collect: CollectFull | null;
+  /** M1 最小采集结果（collect_full 失败时降级，BR-05）。 */
+  readonly minimalCollect: CollectSummary | null;
+  /** 是否因 collect_full 失败而降级为最小采集。 */
+  readonly collectDegraded: boolean;
+  /** 结果页链路地址族切换（v4/v6）。 */
+  readonly traceFamily: TraceFamily;
+  /** 修复检测结果（fix_detect 返回）。 */
+  readonly fixes: readonly FixDetectItem[] | null;
+  /** 待确认的修复动作（null 表示无确认框）。 */
+  readonly fixPending: PendingFix | null;
+  /** 各项修复执行结果。 */
+  readonly fixResults: Readonly<Partial<Record<FixKey, FixApplyResult>>>;
+  /** 已触发引导（Android guide-only）的修复项。 */
+  readonly fixGuides: Readonly<Partial<Record<FixKey, boolean>>>;
+  /** 已保存的手动定位（location_manual_set）。 */
+  readonly manualLocation: LocationManual | null;
   /** 上传/兜底结果（report_build_and_upload）。 */
   readonly upload: UploadResult | null;
   /** 导出结果（report_export）。 */
@@ -83,7 +119,17 @@ export function createInitialState(overrides: Partial<AppState> = {}): AppState 
     importPreview: null,
     importId: null,
     progress: null,
+    privacyConsented: false,
+    cancelling: false,
     collect: null,
+    minimalCollect: null,
+    collectDegraded: false,
+    traceFamily: "v4",
+    fixes: null,
+    fixPending: null,
+    fixResults: {},
+    fixGuides: {},
+    manualLocation: null,
     upload: null,
     exported: null,
     version: null,

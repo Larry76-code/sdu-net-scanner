@@ -1,0 +1,209 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { NO_WIFI_ADAPTER, PERMISSION_DENIED, SPEED_UNAVAILABLE } from "../copy";
+import type { LocationManual } from "../ipc";
+import {
+  COLLECT_FULL,
+  COLLECT_FULL_NO_WIFI,
+  COLLECT_FULL_SPEED_UNREACHABLE,
+  COLLECT_FULL_WIFI_DENIED,
+} from "../fixtures/m2";
+import { renderResultStep } from "../steps/result-step";
+import type { ResultStepProps } from "../steps/result-step";
+
+/** 从根节点取元素；找不到直接抛错（测试失败更直观）。 */
+function must<T extends Element>(root: ParentNode, selector: string): T {
+  const found = root.querySelector<T>(selector);
+  if (found === null) {
+    throw new Error("未找到元素：" + selector);
+  }
+  return found;
+}
+
+function render(overrides: Partial<ResultStepProps> = {}): HTMLElement {
+  const element = renderResultStep({
+    collect: COLLECT_FULL,
+    config: null,
+    busy: false,
+    traceFamily: "v4",
+    manualLocation: null,
+    onTraceFamily: vi.fn(),
+    onManualLocationSave: vi.fn(),
+    onOpenFix: vi.fn(),
+    onUpload: vi.fn(),
+    onExport: vi.fn(),
+    onRestart: vi.fn(),
+    onOpenSettings: vi.fn(),
+    ...overrides,
+  });
+  document.body.append(element);
+  return element;
+}
+
+afterEach(() => {
+  document.body.replaceChildren();
+});
+
+describe("结果页：WiFi 分区", () => {
+  it("① 周边 AP 按 RSSI 降序渲染、当前 AP 高亮并标记频段", () => {
+    const root = render();
+    const table = must<HTMLTableElement>(root, "table.wifi-table");
+    const rows = [...table.querySelectorAll("tbody tr")];
+    expect(rows.length).toBe(3);
+
+    // 按 RSSI 降序：-55（当前）→ -62 → -70
+    expect(rows[0]?.getAttribute("data-current")).toBe("true");
+    expect(rows[0]?.className).toContain("wifi-current");
+    expect(rows[1]?.getAttribute("data-current")).toBe("false");
+    expect(rows[2]?.getAttribute("data-current")).toBe("false");
+
+    const currentRowText = rows[0]?.textContent ?? "";
+    expect(currentRowText).toContain("sdu_net");
+    expect(currentRowText).toContain("AA:BB:CC:DD:EE:FF");
+    expect(currentRowText).toContain("-55 dBm");
+
+    const bodyText = table.textContent ?? "";
+    expect(bodyText).toContain("2.4G");
+    expect(bodyText).toContain("5G");
+    expect(bodyText).toContain("11n");
+  });
+
+  it("① 当前 AP 卡片展示 SSID/BSSID/信道/带宽/安全/协商速率", () => {
+    const root = render();
+    const currentAp = must(root, '[data-partition="current-ap"]');
+    const text = currentAp.textContent ?? "";
+    expect(text).toContain("sdu_net");
+    expect(text).toContain("AA:BB:CC:DD:EE:FF");
+    expect(text).toContain("149");
+    expect(text).toContain("80 MHz");
+    expect(text).toContain("WPA2-Enterprise");
+    expect(text).toContain("866.7 Mbps");
+  });
+
+  it("① scan_status=denied 显示权限被拒文案（B4），不渲表格", () => {
+    const root = render({ collect: COLLECT_FULL_WIFI_DENIED });
+    const wifi = must(root, '[data-partition="wifi"]');
+    expect(wifi.textContent).toContain(PERMISSION_DENIED);
+    expect(root.querySelector("table.wifi-table")).toBeNull();
+  });
+
+  it("① scan_status=no_hardware 显示无无线网卡文案（B3）", () => {
+    const root = render({ collect: COLLECT_FULL_NO_WIFI });
+    expect(must(root, '[data-partition="wifi"]').textContent).toContain(NO_WIFI_ADAPTER);
+  });
+});
+
+describe("结果页：链路与延迟分区", () => {
+  it("② traceroute 逐跳渲染（含 * 超时行）且可切换 IPv4/IPv6", () => {
+    const onTraceFamily = vi.fn();
+    const root = render({ onTraceFamily });
+    const link = must(root, '[data-partition="link"]');
+    const rows = [...link.querySelectorAll("table.trace-table tbody tr")];
+    expect(rows.length).toBe(3);
+    expect(rows[0]?.textContent).toContain("10.1.2.1");
+    // 第 2 跳无响应 → * 行样式
+    expect(rows[1]?.getAttribute("data-timeout")).toBe("true");
+    expect(rows[1]?.className).toContain("hop-timeout");
+    expect(rows[1]?.textContent).toContain("*（超时）");
+
+    // 表头包含契约要求的指标列
+    const headers = [...link.querySelectorAll("table.trace-table thead th")].map(
+      (th) => th.textContent ?? "",
+    );
+    expect(headers).toEqual([
+      "TTL",
+      "地址",
+      "发送",
+      "接收",
+      "丢包",
+      "最小",
+      "中位",
+      "最大",
+      "抖动",
+    ]);
+
+    must<HTMLButtonElement>(link, '[data-action="trace-v6"]').click();
+    expect(onTraceFamily).toHaveBeenCalledWith("v6");
+  });
+
+  it("② IPv6 视图只展示 v6 目标", () => {
+    const root = render({ traceFamily: "v6" });
+    const link = must(root, '[data-partition="link"]');
+    expect(link.textContent).toContain("test.sdu.edu.cn");
+    expect(link.textContent).not.toContain("10.1.2.1");
+  });
+
+  it("② perf 目标表展示 loss/min/median/p90/max/jitter", () => {
+    const root = render();
+    const perf = must(root, '[data-partition="perf"]');
+    const headers = [...perf.querySelectorAll("table.perf-table thead th")].map(
+      (th) => th.textContent ?? "",
+    );
+    expect(headers).toEqual([
+      "目标",
+      "地址",
+      "方式",
+      "发送",
+      "接收",
+      "丢包",
+      "最小",
+      "中位",
+      "P90",
+      "最大",
+      "抖动",
+    ]);
+    const text = perf.textContent ?? "";
+    expect(text).toContain("gateway");
+    expect(text).toContain("0%");
+    expect(text).toContain("10%");
+    expect(text).toContain("TCP（兜底）");
+  });
+
+  it("② 网卡分区标注虚拟网卡并展示驱动/MTU", () => {
+    const root = render();
+    const adapters = must(root, '[data-partition="adapters"]');
+    const text = adapters.textContent ?? "";
+    expect(text).toContain("Intel(R) Wi-Fi 7");
+    expect(text).toContain("866.7 Mbps");
+    expect(text).toContain("1500");
+    expect(text).toContain("虚拟");
+    expect(text).toContain("TAP-Windows Adapter V9");
+  });
+});
+
+describe("结果页：测速与定位", () => {
+  it("⑦ 测速 unreachable 显示规定文案", () => {
+    const root = render({ collect: COLLECT_FULL_SPEED_UNREACHABLE });
+    const speed = must(root, '[data-partition="speed"]');
+    expect(speed.textContent).toContain(SPEED_UNAVAILABLE);
+  });
+
+  it("④ 手动定位表单填写后回调保存", () => {
+    const onManualLocationSave = vi.fn();
+    const root = render({ onManualLocationSave });
+    const form = must(root, '[data-partition="manual-location"]');
+    const campus = must<HTMLSelectElement>(form, '[data-field="campus-code"]');
+    const building = must<HTMLInputElement>(form, '[data-field="building"]');
+    const room = must<HTMLInputElement>(form, '[data-field="room"]');
+    campus.value = "ZX";
+    building.value = "3号楼";
+    room.value = "301";
+
+    must<HTMLButtonElement>(form, '[data-action="save-manual-location"]').click();
+
+    const expected: LocationManual = { campus_code: "ZX", building: "3号楼", room: "301" };
+    expect(onManualLocationSave).toHaveBeenCalledWith(expected);
+  });
+
+  it("④ 已保存的手动定位回显", () => {
+    const root = render({
+      manualLocation: { campus_code: "ZX", building: "3号楼", room: "301" },
+    });
+    const form = must(root, '[data-partition="manual-location"]');
+    expect(form.textContent).toContain("中心校区 / 3号楼 / 301");
+  });
+
+  it("显示 DoH 提示（只提示不自动修改）", () => {
+    const root = render();
+    expect(must(root, '[data-partition="proxy-dns"]').textContent).toContain("加密 DNS");
+  });
+});
