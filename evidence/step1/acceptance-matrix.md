@@ -21,14 +21,14 @@
 | A08 | 时钟修复 | PARTIAL | detect/apply/回滚/denied 全部单测+组件测试；**真实 UAC 修改未执行（需用户在場）**，步骤见 tasks.md/证据 |
 | A09 | 代理修复 | PARTIAL | 同上（先验证可达、保存原值、回滚单测；真实 UAC 未执行） |
 | A10 | DNS 修复 | PARTIAL | 同上（SetInterfaceDnsSettings 提权路径单测；真实 UAC 未执行） |
-| A11 | 上传失败兜底 | PARTIAL | 客户端单测覆盖失败→导出 saved_path→网页兜底文案；真实断网上传未复现 |
+| A11 | 上传失败兜底 | **PASS（自动）** | `a11_upload_fallback` 真实执行：服务端签发配置 + 上报地址指向未监听端口 → `ok:false` + 非空 saved_path（844B 合法报告 JSON，schema_version=1/ticket.no）+ pending 保留；组件 mock 500 路径亦覆盖。缺口：物理断网/切热点未单独复现（等价路径） |
 | A12 | 网页兜底上传 + 工单展示 | **PASS** | 服务端 e2e（test_e2e_net_tool.py）+ A12 截图（probe 报告/研判/工具卡片完整渲染） |
 | A13 | 配置损坏/过期 | **PASS**（单元/组件） | client signature/store 测试（篡改/过期/kid 未知拒绝且不改原配置） |
 | A14 | 令牌过期/工单关闭 | **PASS**（服务端测试） | test_net_tool_upload：400 invalid_token / 409 ticket_closed |
 | A15 | 重复上传 | **PASS**（服务端测试） | 幂等 (jti, report_hash) 唯一 + 并发用例；客户端重试复用报告 |
 | A16 | 报告超 2MB | **PASS**（单元） | report::trims_oversized_report_under_limit；服务端 2MB 精确边界测试 |
 | A17 | Tracert 自研正确性 | **PASS**（对照） | 自研 14 跳 vs 系统 tracert 参考（acceptance/A17-system-tracert.txt）：1/2/3/7/8/14 跳地址一致、9–13 静默一致；4–6 跳自研多收到响应（合理差异，D16） |
-| A18 | 中途退出重开（B10 续传提示） | GAP | 未实现“未上传报告续传/重采提示”；M5 记录为已知缺口（非阻塞主流程） |
+| A18 | 中途退出重开（B10 续传提示） | **PASS（自动）** | T27 实现 pending-report 持久化 + 启动 `pending_report_found` + `pending_report_get/retry/discard`；首屏三动作（继续上传/重新采集/丢弃）；Rust 7 单测 + Vitest 组件测试（同 bytes/hash 续传、成功清除、失败保留）；缺口：GUI 杀进程重开的可视截图未做（逻辑已自动化） |
 | A19 | macOS | DEFERRED | D35：Step 2（tasks.md §9 MS0–MS6） |
 | A20 | Android 虚拟机/真机 | **PASS**（AVD；真机项 UNVERIFIED） | T22：AVD Android 17/x86_64 安装启动、权限、隐私同意、深链、剪贴板、采集、**上传成功 DIAG-4QA4KX**（evidence/step1/m3/avd-*.png、android-acceptance.md）；WiFi/BSSID/CellInfo 真实值 → UNVERIFIED，需真机 |
 | A21 | 公开下载页 | **PASS** | A21-download-page.png（匿名 /net-tool 渲染）；API 测试 |
