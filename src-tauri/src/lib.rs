@@ -7,6 +7,7 @@ pub mod collect;
 pub mod config;
 pub mod encoding;
 pub mod fix;
+pub mod http;
 mod ipc;
 pub mod log;
 pub mod platform;
@@ -29,6 +30,10 @@ pub fn run() {
 
     let builder = tauri::Builder::default();
 
+    // T21：Android 平台采集桥（Tauri 2 移动插件；Kotlin 采集 + 运行时权限）。
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_android_sensors::init());
+
     // 单实例插件仅在桌面端注册（移动端由系统任务栈管理）；该插件不暴露 IPC 权限面。
     // 第二个实例的 argv 可能包含配置链接（含导入码），只提取深链并转发，不记录原文。
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -44,6 +49,10 @@ pub fn run() {
             // T19：首次运行注册自定义 URL 协议（HKCU，免管理员；失败只记日志并降级）。
             workflow::deep_link::ensure_protocol_registered();
             ipc::setup_deep_link(app.handle());
+            // T21：Android 启动后申请运行时权限（定位/周边 WiFi）并自动读取剪贴板导入配置
+            // （D32/BR-28；拒绝时平台层降级并标注 scan_status=denied）。
+            #[cfg(target_os = "android")]
+            ipc::setup_android(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![

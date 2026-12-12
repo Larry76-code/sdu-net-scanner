@@ -5,6 +5,9 @@ dist/
 build/
 *.log
 
+# 本地临时工作目录（M3 AVD 自动化中间产物；证据另存 evidence/step1/m3）
+.tmp-build/
+
 # Tauri 生成物与本地工具缓存
 src-tauri/target/
 src-tauri/gen/

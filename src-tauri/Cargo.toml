@@ -15,9 +15,16 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 [build-dependencies]
 tauri-build = { version = "2.8.0", features = [] }
 
+[workspace]
+# T21：本地 Android 采集插件作为 workspace 成员（cargo fmt/clippy/nextest 门禁覆盖）。
+members = ["plugins/android-sensors"]
+resolver = "2"
+
 [dependencies]
 # 应用框架与原生插件（Tauri 2）
 tauri = { version = "2.13.0", features = [] }
+# T21：Android 平台采集桥（Tauri 2 移动插件；非 Android 宿主为空实现）
+tauri-plugin-android-sensors = { path = "plugins/android-sensors" }
 tauri-plugin-clipboard-manager = "2.5.0"
 tauri-plugin-deep-link = "2.6.3"
 tauri-plugin-single-instance = "2.5.5"
@@ -48,6 +55,12 @@ thiserror = "2.0.21"
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "fmt"] }
 socket2 = { version = "0.6.7", features = ["all"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+# T21：Android 无提权 ICMP/UDP 探测（libc 套接字，不调用系统命令）
+libc = "0.2"
+# T21：Android 无 rustls-platform-verifier 原生组件，HTTP 客户端改用内置根证书
+webpki-roots = "1.0"
 
 [target.'cfg(windows)'.dependencies]
 # Windows 平台 API（T13/T16/T17 填充）；T02 仅打通构建。

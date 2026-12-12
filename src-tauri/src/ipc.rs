@@ -137,10 +137,7 @@ impl AppState {
     /// 创建应用状态（安装 rustls 默认 provider）。
     pub fn new() -> Self {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-        let http = reqwest::Client::builder()
-            .timeout(Duration::from_secs(15))
-            .build()
-            .expect("构建 HTTP 客户端失败");
+        let http = crate::http::client_with_timeout(Duration::from_secs(15));
         Self {
             store: ConfigStore::default_store(),
             pending: Mutex::new(Vec::new()),
@@ -733,6 +730,152 @@ pub async fn collect_minimal(
     Ok(summary)
 }
 
+/// collect_full 的 IPC 返回投影（契约形状 §2A.1，Windows/Android 共用）。
+///
+/// 内部 `CollectFull` 的 `system` 是扁平 `SystemSnapshot`、部分可选字段为 null；
+/// 契约要求嵌套 system/network 且字段类型固定（mac/gpu 等为字符串、proxy 非空）。
+/// 这里统一投影：真实缺失值用空串/0/false 表达，避免 UI 因 null 崩溃，也保证
+/// 报告与 UI 消费同一契约形状。
+pub(crate) fn collect_full_contract(full: &CollectFull) -> serde_json::Value {
+    let adapters: Vec<serde_json::Value> = full
+        .network
+        .adapters
+        .iter()
+        .map(|adapter| {
+            serde_json::json!({
+                "name": &adapter.name,
+                "type": &adapter.adapter_type,
+                "mac": adapter.mac.clone().unwrap_or_default(),
+                "driver": adapter.driver.as_ref().map(|driver| serde_json::json!({
+                    "name": &driver.name,
+                    "version": &driver.version,
+                    "date": &driver.date,
+                })),
+                "status": &adapter.status,
+                "link_speed_kbps": adapter.link_speed_kbps.unwrap_or(0),
+                "ipv4": &adapter.ipv4,
+                "gateway": &adapter.gateway,
+                "dns": &adapter.dns,
+                "mtu": adapter.mtu,
+                "is_virtual": adapter.is_virtual,
+            })
+        })
+        .collect();
+    let routes: Vec<serde_json::Value> = full
+        .network
+        .routes
+        .iter()
+        .map(|route| {
+            serde_json::json!({
+                "dst": &route.dst,
+                "gateway": route.gateway.clone().unwrap_or_default(),
+                "iface": &route.iface,
+                "metric": route.metric,
+            })
+        })
+        .collect();
+    let proxy = full.network.proxy.as_ref().map_or_else(
+        || {
+            serde_json::json!({
+                "enabled": false,
+                "type": "http",
+                "host": "",
+                "port": 0,
+                "pac": "",
+                "sources": [],
+                "reachable": false,
+            })
+        },
+        |proxy| {
+            serde_json::json!({
+                "enabled": proxy.enabled,
+                "type": &proxy.proxy_type,
+                "host": &proxy.host,
+                "port": proxy.port,
+                "pac": &proxy.pac,
+                "sources": &proxy.sources,
+                "reachable": proxy.reachable.unwrap_or(false),
+            })
+        },
+    );
+    let system = &full.system;
+    let system_value = serde_json::json!({
+        "device": {
+            "manufacturer": &system.device_manufacturer,
+            "model": &system.device_model,
+            "type": &system.device_type,
+        },
+        "cpu": {
+            "model": &system.cpu_model,
+            "arch": &system.arch,
+            "cores_physical": system.cpu_cores_physical.unwrap_or(0),
+            "cores_logical": system.cpu_cores_logical,
+        },
+        "memory_total_mb": system.memory_total_mb,
+        "disk_total_gb": system.disk_total_gb,
+        "disk_free_gb": system.disk_free_gb,
+        "gpu": system.gpu.clone().unwrap_or_default(),
+        "battery": {
+            "present": system.battery_present,
+            "percent": system.battery_percent.unwrap_or(0),
+            "charging": system.battery_charging.unwrap_or(false),
+        },
+        "os": {
+            "name": &system.os_name,
+            "version": &system.os_version,
+            "build": &system.os_build,
+            "vm": system.is_vm,
+        },
+        "time": {
+            "timezone": &system.timezone,
+            "local": &system.local_time,
+            "utc_offset_min": system.utc_offset_min,
+            // 采集阶段不单独测时钟偏差（fix 子系统负责），契约字段置 0。
+            "skew_sec": 0,
+            "uptime_seconds": system.uptime_seconds,
+        },
+        "display": {
+            "screen": &system.display_screen,
+            "language": &system.language,
+        },
+    });
+    let mut wifi = serde_json::to_value(&full.wifi).unwrap_or(serde_json::Value::Null);
+    if let Some(current) = wifi
+        .get_mut("current")
+        .and_then(|value| value.as_object_mut())
+    {
+        if current
+            .get("link_speed_kbps")
+            .map(serde_json::Value::is_null)
+            .unwrap_or(true)
+        {
+            current.insert(
+                "link_speed_kbps".to_string(),
+                serde_json::Value::from(0_u64),
+            );
+        }
+    }
+    serde_json::json!({
+        "run_id": &full.run_id,
+        "started_at": &full.started_at,
+        "finished_at": &full.finished_at,
+        "cancelled": full.cancelled,
+        "precheck": &full.precheck,
+        "network": {
+            "adapters": adapters,
+            "routes": routes,
+            "proxy": proxy,
+            "dns": &full.network.dns,
+        },
+        "wifi": wifi,
+        "location": &full.location,
+        "system": system_value,
+        "perf": { "targets": &full.perf.targets },
+        "traceroute": &full.traceroute,
+        "speed": &full.speed,
+    })
+}
+
 /// ipc-contract §2A.1：全量采集（9 阶段进度 + 取消；AP 离线不采集）。
 #[tauri::command(rename_all = "snake_case")]
 pub async fn collect_full(
@@ -740,7 +883,7 @@ pub async fn collect_full(
     state: State<'_, AppState>,
     targets: Option<Vec<CollectTarget>>,
     timeout_ms: Option<u64>,
-) -> Result<CollectFull, AppError> {
+) -> Result<serde_json::Value, AppError> {
     let config = state
         .store
         .load()
@@ -782,8 +925,9 @@ pub async fn collect_full(
     )
     .await;
     state.clear_collect_cancel(&run_id);
-    state.set_full(result.clone());
-    Ok(result)
+    let view = collect_full_contract(&result);
+    state.set_full(result);
+    Ok(view)
 }
 
 /// ipc-contract §2A.1：取消采集（返回 {cancelled:true}；已完成阶段保留）。
@@ -818,6 +962,19 @@ pub async fn fix_apply(
         value,
     };
     let result = fix::apply(&env, &request).await;
+    // T21：Android 无提权能力 → guide 项只检测+引导：Intent API 打开对应系统设置页，
+    // 不尝试修改系统设置（结果保持 skipped 并如实记录）。
+    #[cfg(target_os = "android")]
+    if request.option_id == fix::OPTION_GUIDE && result.result == "skipped" {
+        let target = request.key.clone();
+        let jump =
+            tokio::task::spawn_blocking(move || crate::platform::open_settings_for_fix(&target))
+                .await;
+        match jump {
+            Ok(Ok(())) => tracing::info!(key = %result.key, "已跳转系统设置页（引导修复）"),
+            _ => tracing::warn!(key = %result.key, "跳转系统设置页失败（保留引导文案）"),
+        }
+    }
     let record = serde_json::json!({
         "key": result.key.clone(),
         "option_id": request.option_id,
@@ -888,6 +1045,59 @@ pub async fn version_check(state: State<'_, AppState>) -> Result<Option<VersionI
     Ok(info)
 }
 
+/// T21：Android 启动后申请运行时权限并自动读取剪贴板（D32/BR-28，A32）。
+///
+/// - 权限：定位/周边 WiFi；拒绝时平台层降级并在报告 wifi.scan_status=denied 标注。
+/// - 剪贴板：仅当内容能识别为配置链接/配置/导入码时才进入导入预览（emit import_pending），
+///   用户确认后才保存（不落盘预览、不记录原文）。
+#[cfg(target_os = "android")]
+pub fn setup_android(app: &AppHandle) {
+    use tauri_plugin_clipboard_manager::ClipboardExt;
+
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        // 等首帧渲染后再弹权限框（让用户看到上下文，也让 AVD 首屏截图先完成）。
+        tokio::time::sleep(Duration::from_millis(900)).await;
+
+        let permission = tauri::async_runtime::spawn_blocking(|| {
+            tauri_plugin_android_sensors::call::<serde_json::Value>(
+                "requestRuntimePermissions",
+                serde_json::json!({}),
+            )
+        })
+        .await;
+        match permission {
+            Ok(Ok(value)) => {
+                tracing::info!(granted = %value, "Android 运行时权限申请完成");
+            }
+            Ok(Err(err)) => {
+                tracing::warn!(reason = %err, "Android 运行时权限申请失败，采集降级");
+            }
+            Err(err) => tracing::warn!(reason = %err, "权限申请任务失败，采集降级"),
+        }
+
+        // 自动读剪贴板：Android 10+ 仅前台可读；读失败/非配置内容静默跳过。
+        let clipboard_handle = handle.clone();
+        let text = tauri::async_runtime::spawn_blocking(move || {
+            clipboard_handle.clipboard().read_text().ok()
+        })
+        .await
+        .ok()
+        .flatten();
+        let Some(text) = text else { return };
+        let trimmed = text.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        if crate::config::import::detect(trimmed).is_err() {
+            tracing::debug!(source = "clipboard", "剪贴板内容不是配置导入格式，忽略");
+            return;
+        }
+        tracing::info!(source = "clipboard", "剪贴板内容匹配配置格式，准备导入预览");
+        handle_import_text(&handle, trimmed.to_string(), "clipboard").await;
+    });
+}
+
 /// 注册深链处理器：收到 sdunetscanner:// 链接时准备预览并 emit import_pending。
 pub fn setup_deep_link(app: &AppHandle) {
     use tauri_plugin_deep_link::DeepLinkExt;
@@ -927,6 +1137,11 @@ pub(crate) fn import_failed_payload(code: &str) -> serde_json::Value {
 
 /// 深链统一处理入口（deep-link on_open_url 与单实例 argv 转发共用）。
 pub(crate) async fn handle_deep_link(app: &AppHandle, text: String) {
+    handle_import_text(app, text, "deep_link").await;
+}
+
+/// 导入文本统一处理入口（深链 / 剪贴板共用）：预览 -> 入队 -> emit import_pending。
+pub(crate) async fn handle_import_text(app: &AppHandle, text: String, source: &'static str) {
     let state = app.state::<AppState>();
     let import_id = state.next_import_id();
     match import::prepare(&state.http, &text, import_id).await {
@@ -946,7 +1161,7 @@ pub(crate) async fn handle_deep_link(app: &AppHandle, text: String) {
             }
         }
         Err(err) => {
-            tracing::info!(code = %err.code, "深链导入预览失败");
+            tracing::info!(source, code = %err.code, "导入预览失败（未落盘）");
             // 供前端提示（文案映射在 UI 批次）；只发错误码，不带 URL/导入码等敏感信息。
             let payload = import_failed_payload(&err.code);
             if let Err(emit_err) = app.emit("import_failed", payload) {
@@ -1037,6 +1252,51 @@ mod tests {
                 "命令缺少 rename_all=snake_case: {attr}"
             );
         }
+    }
+
+    #[test]
+    fn collect_full_contract_uses_nested_system_and_non_null_fields() {
+        // Android 侧 MAC/GPU/代理可能缺失；契约形状必须给字符串/对象默认值，
+        // 否则 UI 在 (mac|gpu).length / proxy.enabled 处崩溃（T22 AVD 实测）。
+        let mut full = CollectFull {
+            system: crate::platform::SystemSnapshot {
+                os_name: "Android".to_string(),
+                os_version: "17".to_string(),
+                arch: "x86_64".to_string(),
+                device_type: "phone".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        full.network
+            .adapters
+            .push(crate::collect::full::FullAdapter {
+                name: "wlan0".to_string(),
+                adapter_type: "wifi".to_string(),
+                mac: None,
+                driver: None,
+                status: "up".to_string(),
+                link_speed_kbps: None,
+                ipv4: Vec::new(),
+                gateway: None,
+                dns: Vec::new(),
+                mtu: 1500,
+                is_virtual: false,
+            });
+        let view = collect_full_contract(&full);
+        assert_eq!(view["system"]["cpu"]["arch"], "x86_64");
+        assert_eq!(view["system"]["cpu"]["cores_physical"], 0);
+        assert_eq!(view["system"]["gpu"], "");
+        assert_eq!(view["system"]["device"]["type"], "phone");
+        assert_eq!(view["network"]["adapters"][0]["mac"], "");
+        assert_eq!(
+            view["network"]["adapters"][0]["link_speed_kbps"],
+            serde_json::json!(0)
+        );
+        assert_eq!(view["network"]["proxy"]["enabled"], false);
+        assert!(view["network"]["proxy"]["sources"].is_array());
+        assert!(view["network"]["dns"]["servers"].is_array());
+        assert!(view["perf"]["targets"].is_array());
     }
 
     #[test]

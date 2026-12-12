@@ -18,12 +18,39 @@ pub const ENV_DATA_DIR: &str = "NET_TOOL_DATA_DIR";
 
 const SETTINGS_FILE: &str = "settings.json";
 
-/// 应用数据目录：NET_TOOL_DATA_DIR 覆盖，否则 %APPDATA%\SDU\NetScanner。
+/// Android 应用包名（与 tauri.conf.json 的 identifier 一致；有回归测试约束）。
+pub const ANDROID_APP_ID: &str = "cn.edu.sdu.netscanner";
+
+/// Android 应用内部存储根目录（config/logs/report 导出均落在应用私有目录）。
+///
+/// Android 上 `dirs::data_dir()` 返回 None（无 XDG/HOME），因此按 Android 应用私有
+/// 存储约定探测可写目录（`/data/user/0/<pkg>/files`），**只做文件系统探测，不调用
+/// 任何系统命令**；探测失败回退当前目录（独立模式仍可用，写失败会显式报错）。
+#[cfg(target_os = "android")]
+fn android_data_root() -> Option<PathBuf> {
+    for base in ["/data/user/0", "/data/data"] {
+        let candidate = PathBuf::from(base)
+            .join(ANDROID_APP_ID)
+            .join("files")
+            .join("SDU")
+            .join("NetScanner");
+        if fs::create_dir_all(&candidate).is_ok() {
+            return Some(candidate);
+        }
+    }
+    None
+}
+
+/// 应用数据目录：NET_TOOL_DATA_DIR 覆盖，否则平台应用数据目录。
 pub fn data_root() -> PathBuf {
     if let Ok(dir) = std::env::var(ENV_DATA_DIR) {
         if !dir.trim().is_empty() {
             return PathBuf::from(dir);
         }
+    }
+    #[cfg(target_os = "android")]
+    if let Some(root) = android_data_root() {
+        return root;
     }
     match dirs::data_dir() {
         Some(base) => base.join("SDU").join("NetScanner"),
@@ -215,6 +242,15 @@ pub fn unsafe_code() -> &'static str {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn android_app_id_matches_tauri_identifier() {
+        let config = include_str!("../../tauri.conf.json");
+        assert!(
+            config.contains(&format!("\"identifier\": \"{}\"", super::ANDROID_APP_ID)),
+            "Android 包名常量必须与 tauri.conf.json identifier 一致"
+        );
+    }
+
     use super::*;
     use crate::config::test_support::TempDir;
 
