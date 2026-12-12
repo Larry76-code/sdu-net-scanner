@@ -10,6 +10,8 @@ build/
 .env.*
 *.local
 *.secret
+contract/test-keys.json
+*.private.json
 
 # 工作树/临时目录（Step 1 起的 git worktree 放在仓库外，此处兜底）
 .worktrees/

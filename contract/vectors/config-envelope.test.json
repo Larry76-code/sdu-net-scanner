@@ -1,0 +1,90 @@
+{
+  "note": "Test vector. Verify with public_key_b64 + canonical rule. Private key is NOT committed.",
+  "public_key_b64": "JuffK7AMaHN832WFxlpGMJx4Zv0SLOF30YgDMr4UMJs=",
+  "canonical_sha256": "f0c0fbd82dc96b5ea1d36b864ea5bcdaa4ff1c060fb4b90357ab62ee86afc118",
+  "envelope": {
+    "envelope_version": 1,
+    "alg": "Ed25519",
+    "kid": "test-2026-12",
+    "payload": {
+      "schema_version": 1,
+      "config_id": "CFG-TEST-0001",
+      "iat": "2026-12-13T00:00:00Z",
+      "exp": "2026-12-20T00:00:00Z",
+      "ticket": {
+        "id": 123,
+        "no": "ZX-20260308-0001",
+        "campus_code": "ZX",
+        "status": "new"
+      },
+      "server": {
+        "base_url": "https://net-tool.test.invalid",
+        "upload_path": "/api/net-tool/report"
+      },
+      "token": {
+        "value": "caHGfFB3eu4JyK451EuPUyKENVzuYKCfe-hc_qAQdPc",
+        "expires_at": "2026-12-20T00:00:00Z",
+        "jti": "11111111-2222-3333-4444-555555555555"
+      },
+      "network": {
+        "ssids": [
+          "sdu_net"
+        ],
+        "campus_cidrs": [
+          "10.0.0.0/8",
+          "202.194.0.0/16"
+        ],
+        "gateway_cidrs": [
+          "10.0.0.0/8"
+        ],
+        "campus_dns": [
+          "10.2.12.153"
+        ]
+      },
+      "targets": {
+        "ping": [
+          {
+            "key": "campus_dns",
+            "host": "10.2.12.153"
+          }
+        ],
+        "trace": [
+          {
+            "key": "gateway",
+            "host": "10.0.0.1"
+          }
+        ]
+      },
+      "dns_presets": [
+        {
+          "label": "校内 DNS",
+          "servers": [
+            "10.2.12.153"
+          ]
+        }
+      ],
+      "campuses": [
+        {
+          "code": "ZX",
+          "name": "中心校区"
+        }
+      ],
+      "collect": {
+        "latency_samples": 10,
+        "traceroute_hops": 30,
+        "traceroute_probes": 5,
+        "speed_down_seconds": 5,
+        "speed_up_seconds": 5
+      },
+      "upload": {
+        "max_bytes": 2097152
+      },
+      "features": {
+        "location": true,
+        "speed": true,
+        "logs": true
+      }
+    },
+    "sig": "tz1DOouUC57fuvUdAvolkar3ahY8bVPRSNmi8O_VxND9IulRaeXKyer10ziDcna3j7UH-QKaM3Ea9iltkuXTDw"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "format": "v1.<base64url_nopad(canonical payload_json)>.<hex(hmac_sha256(token_key, 'v1.'+b64u_payload+':'+str(tid)))>",
+  "payload": {
+    "tid": 123,
+    "jti": "11111111-2222-3333-4444-555555555555",
+    "kid": "test-2026-12",
+    "exp": "2026-12-20T00:00:00Z"
+  },
+  "payload_b64url": "eyJleHAiOiIyMDI2LTEyLTIwVDAwOjAwOjAwWiIsImp0aSI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsImtpZCI6InRlc3QtMjAyNi0xMiIsInRpZCI6MTIzfQ",
+  "token": "v1.eyJleHAiOiIyMDI2LTEyLTIwVDAwOjAwOjAwWiIsImp0aSI6IjExMTExMTExLTIyMjItMzMzMy00NDQ0LTU1NTU1NTU1NTU1NSIsImtpZCI6InRlc3QtMjAyNi0xMiIsInRpZCI6MTIzfQ.bdde9bdc3b8faa89fce57c40e444a97889bba8ce90c6b6c1d5bf8d6829a1b8b8",
+  "note": "HMAC key is not committed; regenerate with scripts/gen-test-keys.ps1 --force"
+}

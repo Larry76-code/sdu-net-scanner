@@ -1,0 +1,108 @@
+{
+  "canonical_rule": "json.dumps(obj, sort_keys=True, separators=(",
+  ",": "), ensure_ascii=False).encode('utf-8'); no floats in payload",
+  "cases": [
+    {
+      "name": "simple_key_order",
+      "payload": {
+        "b": 2,
+        "a": 1
+      },
+      "canonical_utf8": "{\"a\":1,\"b\":2}",
+      "canonical_sha256": "43258cff783fe7036d8a43033f830adfc60ec037382473548ac742b888292777"
+    },
+    {
+      "name": "nested_sort",
+      "payload": {
+        "z": {
+          "y": 1,
+          "x": "中文"
+        },
+        "a": [],
+        "m": {
+          "q": true,
+          "p": null
+        }
+      },
+      "canonical_utf8": "{\"a\":[],\"m\":{\"p\":null,\"q\":true},\"z\":{\"x\":\"中文\",\"y\":1}}",
+      "canonical_sha256": "fb7935de18db5511033d15fe040a795e878d6fe015207ad6a7d85425460dcad5"
+    },
+    {
+      "name": "unicode_raw_utf8",
+      "payload": {
+        "s": "中文✓😀",
+        "k": "值"
+      },
+      "canonical_utf8": "{\"k\":\"值\",\"s\":\"中文✓😀\"}",
+      "canonical_sha256": "292b4e091b1e8e93cd421d0844ea9e6a39ffc7b1906042064f50223c2b9f09c5"
+    },
+    {
+      "name": "escaping",
+      "payload": {
+        "s": "quote\" backslash\\ newline\n tab\t"
+      },
+      "canonical_utf8": "{\"s\":\"quote\\\" backslash\\\\ newline\\n tab\\t\"}",
+      "canonical_sha256": "60cc0bd87ec15e01750f95ffc0b3f5730ee0ea7e511a8c5a798269e3d68cd0dd"
+    },
+    {
+      "name": "control_chars",
+      "payload": {
+        "s": "\u0001\u001f"
+      },
+      "canonical_utf8": "{\"s\":\"\\u0001\\u001f\"}",
+      "canonical_sha256": "38dc5e0128fedab8edba6b02f7f09663f16bfe0f1afb41a5774a29154732a6e0"
+    },
+    {
+      "name": "integers",
+      "payload": {
+        "max": 9223372036854775807,
+        "min": -9223372036854775808,
+        "zero": 0
+      },
+      "canonical_utf8": "{\"max\":9223372036854775807,\"min\":-9223372036854775808,\"zero\":0}",
+      "canonical_sha256": "f0312149245bc3a9766e8fe6e878016c359b5b8ea0bb65cf054f49ed68900f99"
+    },
+    {
+      "name": "bool_null",
+      "payload": {
+        "t": true,
+        "f": false,
+        "n": null
+      },
+      "canonical_utf8": "{\"f\":false,\"n\":null,\"t\":true}",
+      "canonical_sha256": "22e00dc2f7b01420f940fbdbfbdf34fa0667cc6500186495023ba37722cbd05e"
+    },
+    {
+      "name": "empty_containers",
+      "payload": {
+        "arr": [],
+        "obj": {}
+      },
+      "canonical_utf8": "{\"arr\":[],\"obj\":{}}",
+      "canonical_sha256": "7c557880ceed861401b04be6735c9708e326427e072562fd259da6f6a2612b96"
+    },
+    {
+      "name": "key_case_order",
+      "payload": {
+        "Z": 1,
+        "a": 2,
+        "_x": 3,
+        "0": 4
+      },
+      "canonical_utf8": "{\"0\":4,\"Z\":1,\"_x\":3,\"a\":2}",
+      "canonical_sha256": "fed81b5b01f1e75d43efd1d4e9d5b4d3209d5f3cb1fb13eb61bd1f118cbfc6db"
+    },
+    {
+      "name": "array_order_kept",
+      "payload": {
+        "arr": [
+          3,
+          1,
+          2
+        ]
+      },
+      "canonical_utf8": "{\"arr\":[3,1,2]}",
+      "canonical_sha256": "cab5b2405701293d6fae18f8809e9946d87a2720a4cff2b9fcac9dde50528852"
+    }
+  ]
+}
