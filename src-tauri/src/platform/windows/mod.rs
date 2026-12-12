@@ -7,7 +7,7 @@ mod system;
 mod util;
 mod wifi;
 
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::time::Duration;
 
 use super::{
@@ -57,6 +57,15 @@ impl Platform for WindowsPlatform {
 
     fn ping_v4_ttl(&self, target: Ipv4Addr, ttl: u8, timeout: Duration) -> Option<(Ipv4Addr, u64)> {
         net::icmp_ping_ttl(target, ttl, timeout)
+    }
+
+    fn ping_v6_ttl(
+        &self,
+        target: Ipv6Addr,
+        hop_limit: u8,
+        timeout: Duration,
+    ) -> Option<(Ipv6Addr, u64)> {
+        net::icmp6_ping_ttl(target, hop_limit, timeout)
     }
 
     fn set_system_time(&self, epoch_secs: i64) -> Result<(), PlatformError> {

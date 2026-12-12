@@ -951,6 +951,80 @@ mod tests {
     }
 
     #[test]
+    fn builds_from_full_with_probe_and_fix_sections() {
+        use crate::collect::full::{
+            CollectFull, HopStats, PerfSection, PingStats, SpeedResult, TraceResult,
+        };
+        let full = CollectFull {
+            perf: PerfSection {
+                targets: vec![PingStats {
+                    key: "gateway".to_string(),
+                    host: "10.0.0.1".to_string(),
+                    method: "icmp".to_string(),
+                    sent: 10,
+                    received: 9,
+                    loss_pct: 10,
+                    min_ms: 2,
+                    median_ms: 3,
+                    p90_ms: 5,
+                    max_ms: 8,
+                    jitter_ms: 1,
+                }],
+            },
+            traceroute: vec![TraceResult {
+                key: "gateway".to_string(),
+                target: "10.0.0.1".to_string(),
+                family: "v4".to_string(),
+                method: "icmp".to_string(),
+                reached: true,
+                hops: vec![HopStats {
+                    ttl: 1,
+                    addrs: vec!["10.0.0.1".to_string()],
+                    sent: 5,
+                    recv: 5,
+                    loss_pct: 0,
+                    min_ms: 2,
+                    median_ms: 3,
+                    max_ms: 5,
+                    jitter_ms: 1,
+                }],
+            }],
+            speed: SpeedResult {
+                status: "ok".to_string(),
+                down_kbps: 92_300,
+                up_kbps: 8_100,
+                ping_ms: 8,
+                jitter_ms: 2,
+                server: "test.sdu.edu.cn".to_string(),
+                elapsed_ms: 10_500,
+            },
+            fixes: vec![serde_json::json!({
+                "key": "dns",
+                "result": "changed",
+                "restored": false,
+            })],
+            ..CollectFull::default()
+        };
+        let built = finalize(
+            build_from_full(Some("ZX-20260308-0001"), &full),
+            MAX_REPORT_BYTES,
+        )
+        .expect("组装应成功");
+        let value: Value = serde_json::from_slice(&built.bytes).expect("报告 JSON");
+        assert_eq!(value["perf"]["targets"][0]["method"], "icmp");
+        assert_eq!(value["perf"]["targets"][0]["loss_pct"], 10);
+        assert_eq!(value["traceroute"][0]["family"], "v4");
+        assert_eq!(value["traceroute"][0]["hops"][0]["ttl"], 1);
+        assert_eq!(value["speed"]["status"], "ok");
+        assert_eq!(value["speed"]["down_kbps"], 92_300);
+        assert_eq!(value["fixes"][0]["result"], "changed");
+        assert!(
+            crate::canonical::canonical_bytes(&value).is_ok(),
+            "报告禁止 float"
+        );
+    }
+
+    #[test]
     fn empty_ticket_is_null_in_standalone_mode() {
         let built = build_trimmed(ReportInput {
             ticket_no: None,

@@ -4,7 +4,7 @@
 //! Unsupported { reason: "deferred_to_step2" }，其它宿主返回保守占位。
 //! 所有数值为整数（kbps / e6 坐标 / 分米精度），禁止 float（D38）。
 
-use std::net::Ipv4Addr;
+use std::net::{Ipv4Addr, Ipv6Addr};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -354,6 +354,18 @@ pub trait Platform: Send + Sync {
         _ttl: u8,
         _timeout: Duration,
     ) -> Option<(Ipv4Addr, u64)> {
+        None
+    }
+
+    /// 带 HopLimit 的 IPv6 ICMP 探测（Tracert 用）：返回响应地址与 RTT 毫秒。
+    ///
+    /// Windows 使用 Icmp6SendEcho2 + IP_OPTION_INFORMATION.Ttl（HopLimit）。
+    fn ping_v6_ttl(
+        &self,
+        _target: Ipv6Addr,
+        _hop_limit: u8,
+        _timeout: Duration,
+    ) -> Option<(Ipv6Addr, u64)> {
         None
     }
 

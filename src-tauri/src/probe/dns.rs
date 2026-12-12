@@ -1,8 +1,9 @@
-//! 最小 DNS 客户端（UDP 53，超时回退 TCP 53）：预检/修复验证用，不调用系统命令。
+//! 最小 DNS 客户端（UDP 53，超时回退 TCP 53）：预检/解析/修复验证用，不调用系统命令。
 //!
-//! 仅实现 A 记录查询与响应头校验（RCODE=0 视为 DNS 服务可用）。
+//! 实现 A/AAAA 记录解析与响应头校验（ID、QR、RCODE）；用于自研 tracert 的域名解析、
+//! 延迟探测目标解析与修复后的 DNS 验证。禁止 float。
 
-use std::net::{Ipv4Addr, SocketAddr};
+use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::time::{Duration, Instant};
 
 use thiserror::Error;
@@ -31,6 +32,11 @@ fn random_id() -> u16 {
 
 /// 构造 DNS A 查询报文。
 pub fn build_query(id: u16, name: &str) -> Result<Vec<u8>, DnsError> {
+    build_query_typed(id, name, 1)
+}
+
+/// 构造指定 QTYPE 的 DNS 查询报文（1=A、28=AAAA）。
+pub fn build_query_typed(id: u16, name: &str, qtype: u16) -> Result<Vec<u8>, DnsError> {
     let trimmed = name.trim().trim_end_matches('.');
     if trimmed.is_empty() {
         return Err(DnsError::InvalidName("name 为空".to_string()));
@@ -50,7 +56,7 @@ pub fn build_query(id: u16, name: &str) -> Result<Vec<u8>, DnsError> {
         packet.extend_from_slice(label.as_bytes());
     }
     packet.push(0);
-    packet.extend_from_slice(&[0x00, 0x01]); // QTYPE=A
+    packet.extend_from_slice(&qtype.to_be_bytes()); // QTYPE
     packet.extend_from_slice(&[0x00, 0x01]); // QCLASS=IN
     if packet.len() > 512 {
         return Err(DnsError::InvalidName(trimmed.to_string()));
@@ -83,18 +89,115 @@ pub fn validate_response(bytes: &[u8], expected_id: u16) -> Result<(), DnsError>
     Ok(())
 }
 
-async fn query_udp(server: Ipv4Addr, name: &str, timeout: Duration) -> Result<u64, DnsError> {
+fn read_u16(bytes: &[u8], offset: usize) -> Result<u16, DnsError> {
+    let slice = bytes
+        .get(offset..offset + 2)
+        .ok_or_else(|| DnsError::BadResponse("报文截断".to_string()))?;
+    Ok(u16::from_be_bytes([slice[0], slice[1]]))
+}
+
+/// 跳过一个 DNS 名字（支持压缩指针），返回名字之后的偏移。
+fn skip_name(bytes: &[u8], mut offset: usize) -> Result<usize, DnsError> {
+    loop {
+        let length = *bytes
+            .get(offset)
+            .ok_or_else(|| DnsError::BadResponse("名字越界".to_string()))?;
+        if length == 0 {
+            return Ok(offset + 1);
+        }
+        if length & 0xC0 == 0xC0 {
+            // 压缩指针占 2 字节且不再展开（解析答案时无需取名字）。
+            return offset
+                .checked_add(2)
+                .filter(|value| *value <= bytes.len())
+                .ok_or_else(|| DnsError::BadResponse("压缩指针越界".to_string()));
+        }
+        if length & 0xC0 != 0 {
+            return Err(DnsError::BadResponse("非法名字标签".to_string()));
+        }
+        offset = offset
+            .checked_add(1 + length as usize)
+            .filter(|value| *value <= bytes.len())
+            .ok_or_else(|| DnsError::BadResponse("名字越界".to_string()))?;
+    }
+}
+
+/// 解析指定 QTYPE 的答案记录负载（只取 IN 类、指定类型的 RDATA）。
+fn parse_records(bytes: &[u8], expected_id: u16, qtype: u16) -> Result<Vec<Vec<u8>>, DnsError> {
+    validate_response(bytes, expected_id)?;
+    let question_count = u16::from_be_bytes([bytes[4], bytes[5]]) as usize;
+    let answer_count = u16::from_be_bytes([bytes[6], bytes[7]]) as usize;
+    let mut offset = 12usize;
+    for _ in 0..question_count {
+        offset = skip_name(bytes, offset)?;
+        offset = offset
+            .checked_add(4)
+            .filter(|value| *value <= bytes.len())
+            .ok_or_else(|| DnsError::BadResponse("问题区截断".to_string()))?;
+    }
+    let mut records = Vec::new();
+    for _ in 0..answer_count {
+        offset = skip_name(bytes, offset)?;
+        let record_type = read_u16(bytes, offset)?;
+        let record_class = read_u16(bytes, offset + 2)?;
+        let data_length = read_u16(bytes, offset + 8)? as usize;
+        offset += 10;
+        let data = bytes
+            .get(offset..offset + data_length)
+            .ok_or_else(|| DnsError::BadResponse("答案数据截断".to_string()))?;
+        if record_type == qtype && record_class == 1 {
+            records.push(data.to_vec());
+        }
+        offset += data_length;
+    }
+    Ok(records)
+}
+
+/// 解析 A 记录地址列表（校验响应头 + 跳过问题区/其它记录）。
+pub fn parse_a_records(bytes: &[u8], expected_id: u16) -> Result<Vec<Ipv4Addr>, DnsError> {
+    parse_records(bytes, expected_id, 1)?
+        .into_iter()
+        .map(|data| {
+            if data.len() != 4 {
+                return Err(DnsError::BadResponse("A 记录长度非法".to_string()));
+            }
+            Ok(Ipv4Addr::new(data[0], data[1], data[2], data[3]))
+        })
+        .collect()
+}
+
+/// 解析 AAAA 记录地址列表。
+pub fn parse_aaaa_records(bytes: &[u8], expected_id: u16) -> Result<Vec<Ipv6Addr>, DnsError> {
+    parse_records(bytes, expected_id, 28)?
+        .into_iter()
+        .map(|data| {
+            if data.len() != 16 {
+                return Err(DnsError::BadResponse("AAAA 记录长度非法".to_string()));
+            }
+            let mut octets = [0u8; 16];
+            octets.copy_from_slice(&data);
+            Ok(Ipv6Addr::from(octets))
+        })
+        .collect()
+}
+
+async fn udp_exchange(
+    server: Ipv4Addr,
+    name: &str,
+    qtype: u16,
+    timeout: Duration,
+) -> Result<(Vec<u8>, u16, u64), DnsError> {
     let socket = UdpSocket::bind("0.0.0.0:0")
         .await
         .map_err(|err| DnsError::Network(err.to_string()))?;
     let id = random_id();
-    let query = build_query(id, name)?;
+    let query = build_query_typed(id, name, qtype)?;
     let start = Instant::now();
     socket
         .send_to(&query, SocketAddr::from((server, 53)))
         .await
         .map_err(|err| DnsError::Network(err.to_string()))?;
-    let mut buffer = [0u8; 1024];
+    let mut buffer = [0u8; 2048];
     let (length, peer) = tokio::time::timeout(timeout, socket.recv_from(&mut buffer))
         .await
         .map_err(|_| DnsError::Network("UDP 查询超时".to_string()))?
@@ -106,13 +209,18 @@ async fn query_udp(server: Ipv4Addr, name: &str, timeout: Duration) -> Result<u6
             peer.ip()
         )));
     }
-    validate_response(&buffer[..length], id)?;
-    Ok(start.elapsed().as_millis() as u64)
+    let elapsed = start.elapsed().as_millis() as u64;
+    Ok((buffer[..length].to_vec(), id, elapsed))
 }
 
-async fn query_tcp(server: Ipv4Addr, name: &str, timeout: Duration) -> Result<u64, DnsError> {
+async fn tcp_exchange(
+    server: Ipv4Addr,
+    name: &str,
+    qtype: u16,
+    timeout: Duration,
+) -> Result<(Vec<u8>, u16, u64), DnsError> {
     let id = random_id();
-    let query = build_query(id, name)?;
+    let query = build_query_typed(id, name, qtype)?;
     let start = Instant::now();
     let connect = TcpStream::connect(SocketAddr::from((server, 53)));
     let mut stream = tokio::time::timeout(timeout, connect)
@@ -137,16 +245,21 @@ async fn query_tcp(server: Ipv4Addr, name: &str, timeout: Duration) -> Result<u6
         .await
         .map_err(|_| DnsError::Network("TCP 读取超时".to_string()))?
         .map_err(|err| DnsError::Network(err.to_string()))?;
-    validate_response(&buffer, id)?;
-    Ok(start.elapsed().as_millis() as u64)
+    let elapsed = start.elapsed().as_millis() as u64;
+    Ok((buffer, id, elapsed))
 }
 
-/// 查询 A 记录：UDP 优先，失败/超时回退 TCP；返回 RTT 毫秒。
-pub async fn query_a(server: Ipv4Addr, name: &str, timeout: Duration) -> Result<u64, DnsError> {
-    match query_udp(server, name, timeout).await {
-        Ok(rtt) => Ok(rtt),
-        Err(udp_error) => match query_tcp(server, name, timeout).await {
-            Ok(rtt) => Ok(rtt),
+/// UDP 优先，失败/超时回退 TCP；返回（响应报文, 查询 ID, RTT 毫秒）。
+async fn exchange(
+    server: Ipv4Addr,
+    name: &str,
+    qtype: u16,
+    timeout: Duration,
+) -> Result<(Vec<u8>, u16, u64), DnsError> {
+    match udp_exchange(server, name, qtype, timeout).await {
+        Ok(value) => Ok(value),
+        Err(udp_error) => match tcp_exchange(server, name, qtype, timeout).await {
+            Ok(value) => Ok(value),
             Err(tcp_error) => Err(DnsError::Network(format!(
                 "UDP 失败（{udp_error}），TCP 失败（{tcp_error}）"
             ))),
@@ -154,9 +267,64 @@ pub async fn query_a(server: Ipv4Addr, name: &str, timeout: Duration) -> Result<
     }
 }
 
+/// 查询 A 记录是否存在：UDP 优先、TCP 回退；返回 RTT 毫秒（不解析地址）。
+pub async fn query_a(server: Ipv4Addr, name: &str, timeout: Duration) -> Result<u64, DnsError> {
+    let (bytes, id, rtt) = exchange(server, name, 1, timeout).await?;
+    validate_response(&bytes, id)?;
+    Ok(rtt)
+}
+
+/// 查询 A 记录并解析地址（自研解析，用于 tracert/延迟目标的域名解析）。
+pub async fn query_a_record(
+    server: Ipv4Addr,
+    name: &str,
+    timeout: Duration,
+) -> Result<(Vec<Ipv4Addr>, u64), DnsError> {
+    let (bytes, id, rtt) = exchange(server, name, 1, timeout).await?;
+    Ok((parse_a_records(&bytes, id)?, rtt))
+}
+
+/// 查询 AAAA 记录并解析地址（双栈 tracert）。
+pub async fn query_aaaa_record(
+    server: Ipv4Addr,
+    name: &str,
+    timeout: Duration,
+) -> Result<(Vec<Ipv6Addr>, u64), DnsError> {
+    let (bytes, id, rtt) = exchange(server, name, 28, timeout).await?;
+    Ok((parse_aaaa_records(&bytes, id)?, rtt))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn answer_response(id: u16, qtype: u16, rdata: &[u8]) -> Vec<u8> {
+        let mut packet = Vec::new();
+        packet.extend_from_slice(&id.to_be_bytes());
+        packet.extend_from_slice(&0x8180u16.to_be_bytes()); // QR=1 RD RA RCODE=0
+        packet.extend_from_slice(&1u16.to_be_bytes()); // QDCOUNT
+        packet.extend_from_slice(&1u16.to_be_bytes()); // ANCOUNT
+        packet.extend_from_slice(&[0, 0, 0, 0]); // NS/AR
+        packet.extend_from_slice(&[3]);
+        packet.extend_from_slice(b"www");
+        packet.extend_from_slice(&[3]);
+        packet.extend_from_slice(b"sdu");
+        packet.extend_from_slice(&[3]);
+        packet.extend_from_slice(b"edu");
+        packet.extend_from_slice(&[2]);
+        packet.extend_from_slice(b"cn");
+        packet.push(0);
+        packet.extend_from_slice(&qtype.to_be_bytes());
+        packet.extend_from_slice(&[0, 1]);
+        // 答案：压缩指针 + TYPE/CLASS/TTL/RDLENGTH + RDATA
+        packet.extend_from_slice(&[0xC0, 0x0C]);
+        packet.extend_from_slice(&qtype.to_be_bytes());
+        packet.extend_from_slice(&[0, 1]);
+        packet.extend_from_slice(&[0, 0, 0, 60]);
+        packet.extend_from_slice(&(rdata.len() as u16).to_be_bytes());
+        packet.extend_from_slice(rdata);
+        packet
+    }
 
     #[test]
     fn builds_query_packet() {
@@ -167,6 +335,12 @@ mod tests {
         assert_eq!(packet[12], 3);
         assert_eq!(&packet[13..16], b"www");
         assert_eq!(&packet[packet.len() - 4..], &[0x00, 0x01, 0x00, 0x01]);
+    }
+
+    #[test]
+    fn builds_aaaa_query_packet() {
+        let packet = build_query_typed(0x4321, "www.sdu.edu.cn", 28).expect("构造应成功");
+        assert_eq!(&packet[packet.len() - 4..], &[0x00, 28, 0x00, 0x01]);
     }
 
     #[test]
@@ -188,5 +362,45 @@ mod tests {
         let mut error_response = response.clone();
         error_response[3] = 0x03; // RCODE=3 (NXDOMAIN)
         assert!(validate_response(&error_response, id).is_err());
+    }
+
+    #[test]
+    fn parses_a_records_with_compression_pointer() {
+        let id = 0x1001u16;
+        let response = answer_response(id, 1, &[10, 2, 12, 153]);
+        let records = parse_a_records(&response, id).expect("应解析出 A 记录");
+        assert_eq!(records, vec![Ipv4Addr::new(10, 2, 12, 153)]);
+    }
+
+    #[test]
+    fn parses_aaaa_records() {
+        let id = 0x1002u16;
+        let mut rdata = [0u8; 16];
+        rdata[0] = 0x20;
+        rdata[1] = 0x01;
+        rdata[15] = 1;
+        let response = answer_response(id, 28, &rdata);
+        let records = parse_aaaa_records(&response, id).expect("应解析出 AAAA 记录");
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].octets()[0..2], [0x20, 0x01]);
+    }
+
+    #[test]
+    fn ignores_answer_type_mismatch_and_truncated_packets() {
+        let id = 0x1003u16;
+        let response = answer_response(id, 28, &[0u8; 16]);
+        assert!(parse_a_records(&response, id).expect("应成功").is_empty());
+        assert!(parse_a_records(&response[..12], id).is_err());
+        assert!(parse_a_records(&response[..response.len() - 2], id).is_err());
+    }
+
+    #[test]
+    fn rejects_truncated_answer_pointer() {
+        let id = 0x1004u16;
+        let response = answer_response(id, 1, &[1, 2, 3, 4]);
+        // 答案名压缩指针只剩 1 字节：必须报错而不是越界读取。
+        let answer_start = response.len() - 4 - 10 - 2;
+        let truncated = &response[..answer_start + 1];
+        assert!(parse_a_records(truncated, id).is_err());
     }
 }

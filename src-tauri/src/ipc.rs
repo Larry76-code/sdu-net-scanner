@@ -13,11 +13,13 @@ use thiserror::Error;
 
 use crate::collect::full::{
     self as full_collect, CollectContext, CollectFull, CollectTarget, ManualLocation,
+    OwnedCollectEngines,
 };
 use crate::collect::{self, CollectSnapshot, NetworkTargets};
 use crate::config::import::{self, ImportPreview, PendingImport};
 use crate::config::store::ConfigStore;
 use crate::config::{default_server, CurrentConfigView};
+use crate::fix::{self, FixApplyRequest, FixApplyResult, FixItem};
 use crate::platform::{self, PlatformStatus};
 use crate::probe::precheck::SystemProbe;
 use crate::report::{self, BuiltReport};
@@ -127,6 +129,8 @@ pub struct AppState {
     collect_cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
     /// 手动定位（location_manual_set 写入报告草稿）。
     manual_location: Mutex<Option<ManualLocation>>,
+    /// 修复记录（fix_apply 写入报告 fixes 分区）。
+    fixes: Mutex<Vec<serde_json::Value>>,
 }
 
 impl AppState {
@@ -147,6 +151,7 @@ impl AppState {
             last_full: Mutex::new(None),
             collect_cancels: Mutex::new(HashMap::new()),
             manual_location: Mutex::new(None),
+            fixes: Mutex::new(Vec::new()),
         }
     }
 
@@ -250,11 +255,15 @@ impl AppState {
         }
     }
 
-    /// 写入手动定位（T17 location_manual_set 使用）。
-    #[allow(dead_code)]
+    /// 写入手动定位（T17 location_manual_set 使用），并同步最近一次全量采集。
     pub fn set_manual_location(&self, manual: ManualLocation) {
         if let Ok(mut slot) = self.manual_location.lock() {
-            *slot = Some(manual);
+            *slot = Some(manual.clone());
+        }
+        if let Ok(mut slot) = self.last_full.lock() {
+            if let Some(full) = slot.as_mut() {
+                full.location.manual = Some(manual);
+            }
         }
     }
 
@@ -264,6 +273,31 @@ impl AppState {
             .lock()
             .ok()
             .and_then(|slot| slot.clone())
+    }
+
+    /// 追加一条修复记录（报告 fixes 分区，并同步最近一次全量采集）。
+    pub fn record_fix(&self, record: serde_json::Value) {
+        if let Ok(mut list) = self.fixes.lock() {
+            list.push(record);
+            let snapshot = list.clone();
+            if let Ok(mut slot) = self.last_full.lock() {
+                if let Some(full) = slot.as_mut() {
+                    full.fixes = snapshot;
+                }
+            }
+        }
+        // 修复后旧报告（上传失败导出缓存）失效，重新组装以包含 fixes。
+        if let Ok(mut slot) = self.last_report.lock() {
+            *slot = None;
+        }
+    }
+
+    /// 读取修复记录（按执行顺序）。
+    pub fn fixes(&self) -> Vec<serde_json::Value> {
+        self.fixes
+            .lock()
+            .map(|list| list.clone())
+            .unwrap_or_default()
     }
 }
 
@@ -432,13 +466,15 @@ pub async fn report_build_and_upload(
     let ticket_no = config
         .as_ref()
         .map(|loaded| loaded.payload.ticket_no().to_string());
-    let report_model = match state.full_snapshot() {
+    let mut report_model = match state.full_snapshot() {
         Some(full) => report::build_from_full(ticket_no.as_deref(), &full),
         None => report::build_report(report::ReportInput {
             ticket_no: ticket_no.as_deref(),
             snapshot: snapshot.as_ref(),
         }),
     };
+    // T17：修复记录写入报告 fixes 分区（BR-20 / ipc-contract §2A.3）。
+    report_model.fixes = state.fixes();
     let limit = config
         .as_ref()
         .map(|loaded| loaded.payload.upload_max_bytes() as usize)
@@ -509,10 +545,12 @@ pub fn report_export(state: State<'_, AppState>) -> Result<ReportExportResult, A
                 .ok()
                 .flatten()
                 .map(|loaded| loaded.payload.ticket_no().to_string());
-            report::build_trimmed(report::ReportInput {
+            let mut model = report::build_report(report::ReportInput {
                 ticket_no: ticket_no.as_deref(),
                 snapshot: snapshot.as_ref(),
-            })?
+            });
+            model.fixes = state.fixes();
+            report::finalize(model, report::MAX_REPORT_BYTES)?
         }
     };
     let path = upload::export_report(&built.bytes, built.ticket_no.as_deref())?;
@@ -730,9 +768,13 @@ pub async fn collect_full(
             tracing::warn!(%err, "emit collect_progress 失败");
         }
     };
+    // T17：真实探测引擎（延迟 / Tracert / LibreSpeed 测速）。
+    let owned_engines = OwnedCollectEngines::new(state.http.clone());
+    let engines = owned_engines.engines();
     let result = full_collect::collect_full(
         platform::current(),
         &SystemProbe::new(),
+        &engines,
         &context,
         run_id.clone(),
         cancel,
@@ -752,6 +794,66 @@ pub fn cancel_collect(
 ) -> Result<serde_json::Value, AppError> {
     state.request_cancel(&run_id);
     Ok(serde_json::json!({"cancelled": true}))
+}
+
+/// ipc-contract §2A.2：检测时钟/代理/DNS 异常与可修复方式。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn fix_detect(state: State<'_, AppState>) -> Result<Vec<FixItem>, AppError> {
+    let env = fix::SystemFixEnvironment::new(state.http.clone());
+    Ok(fix::detect_all(&env).await)
+}
+
+/// ipc-contract §2A.3：应用修复（先验证可达、保存原值、失败/取消回滚；写入报告 fixes）。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn fix_apply(
+    state: State<'_, AppState>,
+    key: String,
+    option_id: String,
+    value: Option<String>,
+) -> Result<FixApplyResult, AppError> {
+    let env = fix::SystemFixEnvironment::new(state.http.clone());
+    let request = FixApplyRequest {
+        key,
+        option_id,
+        value,
+    };
+    let result = fix::apply(&env, &request).await;
+    let record = serde_json::json!({
+        "key": result.key.clone(),
+        "option_id": request.option_id,
+        "value": request.value,
+        "result": result.result.clone(),
+        "detail": result.detail.clone(),
+        "original": result.original.clone(),
+        "restored": result.restored,
+        "at": crate::timeutil::now_rfc3339(),
+    });
+    state.record_fix(record);
+    let _ = crate::log::write_event(
+        "info",
+        "fix",
+        &[
+            ("key", result.key.as_str()),
+            ("result", result.result.as_str()),
+        ],
+    );
+    Ok(result)
+}
+
+/// ipc-contract §2A.4：写入手动定位（报告草稿兜底）。
+#[tauri::command(rename_all = "snake_case")]
+pub fn location_manual_set(
+    state: State<'_, AppState>,
+    campus_code: String,
+    building: String,
+    room: String,
+) -> Result<serde_json::Value, AppError> {
+    state.set_manual_location(ManualLocation {
+        campus_code,
+        building,
+        room,
+    });
+    Ok(serde_json::json!({"ok": true}))
 }
 
 /// 设置页：日志开关（本地日志可关闭、无 PII）。
@@ -899,8 +1001,8 @@ mod tests {
             .collect();
         assert_eq!(
             command_attrs.len(),
-            13,
-            "M1+T16 命令数应为 13（ipc-contract §2.1-2.9 + §2A.1 + 日志开关）"
+            16,
+            "M2+T17 命令数应为 16（ipc-contract §2.1-2.9 + §2A.1-2A.4 + 日志开关）"
         );
         for attr in &command_attrs {
             assert!(
@@ -908,6 +1010,37 @@ mod tests {
                 "命令缺少 rename_all=snake_case: {attr}"
             );
         }
+    }
+
+    #[test]
+    fn app_state_records_fixes_in_order() {
+        let state = AppState::new();
+        assert!(state.fixes().is_empty());
+        state.record_fix(serde_json::json!({"key": "clock", "result": "fixed"}));
+        state.record_fix(serde_json::json!({"key": "dns", "result": "skipped"}));
+        let fixes = state.fixes();
+        assert_eq!(fixes.len(), 2);
+        assert_eq!(fixes[0]["key"], "clock");
+        assert_eq!(fixes[1]["result"], "skipped");
+    }
+
+    #[test]
+    fn manual_location_propagates_to_full_snapshot() {
+        let state = AppState::new();
+        state.set_full(CollectFull::default());
+        state.set_manual_location(ManualLocation {
+            campus_code: "ZX".to_string(),
+            building: "3号楼".to_string(),
+            room: "301".to_string(),
+        });
+        let full = state.full_snapshot().expect("必须有全量快照");
+        let manual = full.location.manual.expect("手动定位应写入全量快照");
+        assert_eq!(manual.campus_code, "ZX");
+        assert_eq!(manual.room, "301");
+        assert_eq!(
+            state.manual_location().map(|value| value.building),
+            Some("3号楼".to_string())
+        );
     }
 
     #[test]
