@@ -170,6 +170,10 @@ impl AppState {
         if let Ok(mut slot) = self.last_collect.lock() {
             *slot = Some(snapshot);
         }
+        // 新采集后失效旧报告，避免导出/上传复用上一轮报告。
+        if let Ok(mut slot) = self.last_report.lock() {
+            *slot = None;
+        }
     }
 
     /// 读取最近一次采集快照。
@@ -210,7 +214,7 @@ pub struct AppInfo {
 }
 
 /// ipc-contract §2.1：应用名 / 版本 / 平台 / 平台状态。
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn app_info() -> AppInfo {
     AppInfo {
         name: env!("CARGO_PKG_NAME").to_string(),
@@ -221,13 +225,13 @@ pub fn app_info() -> AppInfo {
 }
 
 /// ipc-contract §2.2：当前配置；独立模式返回 null。
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn config_current(state: State<'_, AppState>) -> Result<Option<CurrentConfigView>, AppError> {
     state.store.current_view()
 }
 
 /// ipc-contract §2.3：解析导入文本并返回预览（不落盘）。
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub async fn config_import_preview(
     state: State<'_, AppState>,
     text: String,
@@ -240,7 +244,7 @@ pub async fn config_import_preview(
 }
 
 /// ipc-contract §2.4：用户确认后保存为单一当前配置。
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn config_import_confirm(
     state: State<'_, AppState>,
     import_id: String,
@@ -252,7 +256,7 @@ pub fn config_import_confirm(
 }
 
 /// ipc-contract §2.5：清除配置，返回 null（独立模式）。
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn config_clear(state: State<'_, AppState>) -> Result<(), AppError> {
     state.store.clear()
 }
@@ -342,7 +346,7 @@ pub struct ReportExportResult {
 }
 
 /// ipc-contract §2.7：组装报告并上传；失败时兜底导出（saved_path 非空）。
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub async fn report_build_and_upload(
     state: State<'_, AppState>,
 ) -> Result<ReportUploadResult, AppError> {
@@ -411,7 +415,7 @@ pub async fn report_build_and_upload(
 }
 
 /// ipc-contract §2.8：导出报告 JSON（独立模式/上传失败兜底）。
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub fn report_export(state: State<'_, AppState>) -> Result<ReportExportResult, AppError> {
     let built = match state.cached_report() {
         Some(built) => built,
@@ -575,7 +579,7 @@ impl CollectSummary {
 }
 
 /// ipc-contract §2.6：最小采集（网卡 + 预检 + 系统信息），并 emit collect_progress。
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub async fn collect_minimal(
     app: AppHandle,
     state: State<'_, AppState>,
@@ -610,7 +614,7 @@ pub async fn collect_minimal(
 }
 
 /// ipc-contract §2.9：版本检查；失败返回 null（静默降级）。
-#[tauri::command]
+#[tauri::command(rename_all = "snake_case")]
 pub async fn version_check(state: State<'_, AppState>) -> Result<Option<VersionInfo>, AppError> {
     let Some(base_url) = default_server::effective_base_url() else {
         return Ok(None);
@@ -728,6 +732,28 @@ mod tests {
         assert!(summary.adapters.is_empty());
         assert_eq!(summary.precheck.classification, "A");
         assert_eq!(summary.system.arch, std::env::consts::ARCH);
+    }
+
+    #[test]
+    fn all_commands_use_snake_case_args() {
+        // 自检源码：所有命令属性都必须显式 rename_all = "snake_case"（前端按契约传 snake_case 参数）。
+        let source = include_str!("ipc.rs");
+        let command_attrs: Vec<&str> = source
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with("#[tauri::command"))
+            .collect();
+        assert_eq!(
+            command_attrs.len(),
+            9,
+            "M1 命令数应为 9（ipc-contract §2.1-2.9）"
+        );
+        for attr in &command_attrs {
+            assert!(
+                attr.starts_with("#[tauri::command(rename_all = \"snake_case\")]"),
+                "命令缺少 rename_all=snake_case: {attr}"
+            );
+        }
     }
 
     #[test]
