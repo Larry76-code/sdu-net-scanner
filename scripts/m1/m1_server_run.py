@@ -34,6 +34,9 @@ def main() -> int:
         if state.get(value):
             os.environ[key] = str(state[value])
     os.environ["COOKIE_SECURE"] = "0"
+    # 冒烟/截图编排需要模拟登录（仅本机测试 profile；_isolated_env 默认清除该开关）
+    os.environ["DEV_LOGIN"] = "1"
+    os.environ["DEV_LOGIN_TOKEN"] = "test-dev-login-token"
     os.environ["NET_TOOL_DEFAULT_BASE_URL"] = str(state.get("base_url") or "")
 
     keys_file = find_test_keys(Path(args.state).resolve().parent) or find_test_keys(server_root)
