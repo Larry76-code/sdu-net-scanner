@@ -29,3 +29,4 @@ contract/test-keys.json
 .DS_Store
 Thumbs.db
 evidence/step1/m1/client-data/
+!evidence/step1/**/*.log

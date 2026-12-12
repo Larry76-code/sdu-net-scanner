@@ -1,0 +1,8 @@
+2026-12-13 03:01:02,662 INFO alembic.runtime.migration: Context impl SQLiteImpl.
+2026-12-13 03:01:02,662 INFO alembic.runtime.migration: Will assume non-transactional DDL.
+2026-12-13 03:01:02,692 INFO werkzeug: [31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on http://127.0.0.1:5099
+2026-12-13 03:01:02,692 INFO werkzeug: [33mPress CTRL+C to quit[0m
+2026-12-13 03:01:03,170 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 03:01:03] "GET /readyz HTTP/1.1" 200 -
+2026-12-13 03:01:10,796 INFO audit: {"time": "2026-12-13 03:01:10", "actor": "ÄäÃû", "event": "ÉÏ´«ÍøÂçÕï¶Ï±¨¸æ", "ip": "127.0.0.1", "detail": "¹¤µ¥ ZX-TEST-0001 Æ½Ì¨ windows °æ±¾ 0.1.0 ´óÐ¡ 3639B"}
+2026-12-13 03:01:10,803 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 03:01:10] "POST /api/net-tool/report HTTP/1.1" 200 -

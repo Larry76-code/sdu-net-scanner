@@ -1,0 +1,19 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.69s
+     Running tests\m1_e2e.rs (target\debug\build\sdu-net-scanner/75575d890b9120b4\out\m1_e2e-75575d890b9120b4.exe)
+
+running 1 test
+verified config: ticket_no=ZX-TEST-0001, kid=test-2026-12, server=http://127.0.0.1:5099
+config store ok: ticket_no=ZX-TEST-0001, campus=中心校区, server_host=127.0.0.1
+collect_progress stage=precheck pct=5 message=正在检查网络连通性…
+collect_progress stage=precheck pct=20 message=正在探测网关/校内服务/公网…
+collect_progress stage=precheck pct=55 message=预检完成
+collect_progress stage=adapters pct=65 message=正在读取网卡信息…
+collect_progress stage=system pct=80 message=正在读取系统信息…
+collect_progress stage=done pct=100 message=采集完成
+collect ok: classification=A, adapters=7, system=Windows 10 Home 10.0.26300 (x86_64)
+report ok: bytes=3639, hash=af4ea22d10edfc8ceba294685479c0c2c9c54f7aa7d1c3607f01b4d74f91b6de, verdict=ok, issue_count=0, precheck=A
+{"bytes":3639,"code":"DIAG-S6RX8U","ok":true,"precheck":"A","report_hash":"af4ea22d10edfc8ceba294685479c0c2c9c54f7aa7d1c3607f01b4d74f91b6de","ticket_no":"ZX-TEST-0001","verdict_level":"bad"}
+test m1_end_to_end_import_collect_report_upload ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.67s
+
