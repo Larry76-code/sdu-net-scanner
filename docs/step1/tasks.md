@@ -323,3 +323,11 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 ### 13.5 Deferred 提醒
 
 - **macOS 全部任务（MS0–MS6）未执行**，不计入 Step 1 完成度；详见 §9 与 report.md §7。
+## 14. 第二轮补齐（2026-12-13 04:50 起，目标：关闭可自主完成的缺口）
+
+| ID | 目标 | 依赖 | 人时 | 写范围 | 负责人 | 验收 |
+|---|---|---|---|---|---|---|
+| T27 | A18 未上传报告续传提示（B10）+ A11 上传失败兜底自动化 + T19 前端遗留（剪贴板插件化/opener/import_failed 文案） | 集成分支 | 14 | `src/**`、`src-tauri/src/{ipc,lib,workflow,report,upload,config,log}`、package.json、Cargo.toml、capabilities、tauri.conf | impl-ui-4（worktree `.wt/scanner/a18`） | Rust/Vitest 新测试 + 门禁全绿；A18/A11 可自动化证据；T19 遗留关闭 |
+| T28 | T20 Windows tauri-driver UI E2E（真实 App + msedgedriver），覆盖 A22/A23/A27/A31 UI 视觉 | 集成分支 | 10 | `tests/e2e/**`、`scripts/e2e/**`、`evidence/step1/e2e/**` | impl-e2e（worktree `.wt/scanner/t20`） | 脚本可复跑 + 截图/日志；断言 PASS/FAIL 真实；失败则 PARTIAL+原因（不伪造） |
+
+> 两任务 worktree 已创建；完成后主 agent review + 合并 + 重跑门禁 + 更新 acceptance-matrix/report。
