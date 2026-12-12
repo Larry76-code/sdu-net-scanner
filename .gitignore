@@ -5,6 +5,14 @@ dist/
 build/
 *.log
 
+# Tauri 生成物与本地工具缓存
+src-tauri/target/
+src-tauri/gen/
+.vite/
+coverage/
+*.tsbuildinfo
+artifacts/
+
 # 本地配置/密钥（不提交）
 .env
 .env.*

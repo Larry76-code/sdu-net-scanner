@@ -1,0 +1,57 @@
+/* Material 3 风格设计令牌（纯本地，无 CDN、无运行时框架依赖）。 */
+:root {
+  color-scheme: light dark;
+
+  /* 主色 / 语义色（浅色模式） */
+  --md-sys-color-primary: #005ac1;
+  --md-sys-color-on-primary: #ffffff;
+  --md-sys-color-primary-container: #d8e2ff;
+  --md-sys-color-on-primary-container: #001a41;
+  --md-sys-color-secondary: #565e71;
+  --md-sys-color-surface: #fdfbff;
+  --md-sys-color-surface-variant: #e2e2ec;
+  --md-sys-color-on-surface: #1b1b1f;
+  --md-sys-color-on-surface-variant: #45464f;
+  --md-sys-color-outline: #757780;
+  --md-sys-color-error: #ba1a1a;
+  --md-sys-color-on-error: #ffffff;
+  --md-sys-color-success: #146c2e;
+
+  /* 字体：仅系统字体栈，不引入 CDN 字体 */
+  --md-sys-typescale-font-family:
+    "HarmonyOS Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC",
+    system-ui, sans-serif;
+  --md-sys-typescale-body-large: 1rem;
+  --md-sys-typescale-title-large: 1.375rem;
+  --md-sys-typescale-headline-small: 1.75rem;
+
+  /* 形状 / 间距 / 海拔 */
+  --md-sys-shape-corner-small: 8px;
+  --md-sys-shape-corner-medium: 12px;
+  --md-sys-shape-corner-large: 16px;
+  --md-sys-space-1: 4px;
+  --md-sys-space-2: 8px;
+  --md-sys-space-3: 12px;
+  --md-sys-space-4: 16px;
+  --md-sys-space-6: 24px;
+  --md-sys-space-8: 32px;
+  --md-sys-elevation-1: 0 1px 2px rgb(0 0 0 / 30%), 0 1px 3px 1px rgb(0 0 0 / 15%);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --md-sys-color-primary: #adc6ff;
+    --md-sys-color-on-primary: #002e69;
+    --md-sys-color-primary-container: #004494;
+    --md-sys-color-on-primary-container: #d8e2ff;
+    --md-sys-color-secondary: #bec6dc;
+    --md-sys-color-surface: #131316;
+    --md-sys-color-surface-variant: #2b2b31;
+    --md-sys-color-on-surface: #e4e1e6;
+    --md-sys-color-on-surface-variant: #c4c6d0;
+    --md-sys-color-outline: #8e9099;
+    --md-sys-color-error: #ffb4ab;
+    --md-sys-color-on-error: #690005;
+    --md-sys-color-success: #7ee2a8;
+  }
+}
