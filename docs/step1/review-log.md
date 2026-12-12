@@ -207,6 +207,17 @@
 | 偏差（接受） | network 增 access 字段（BR-02/03 暴露）；报告 adapter prefix 暂 0、IPv6 暂空；WiFi 带宽/标准为 IE 近似；DoH 尽力而为；T17 分区占位（perf/traceroute 空、speed=skipped） |
 | 结论 | 放行（T17 完成后重跑 M2 端到端并复核报告全分区） |
 
+## 3.12 服务端 M4 主 review 记录（T09/T10/D44/rev-server 修复）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | 合并 0b04ca9：T09 4707a7f（公开下载页/API-02/03/08/09/11/12）、T10 8f0a998（API-10 网页兜底 + probe 展示 + 原始 JSON）、e6196d0（D44 analyzer 拆分 net_tool_precheck）、4598b25（rev-server 10 项修复） |
+| 安全修复复核（主 review 读码） | API-06 解析前 Content-Length 校验 + 上限 4KB（net_tool_common:18/35）；resolve_base_url 删除 Host 回退、强制 https/测试 profile loopback、缺失 503（net_tool_config:97-108）；signing_unavailable 同时检查 Ed25519+HMAC key+base_url |
+| rev-server 10 项 | 全部落地：8 个测试文件加 integration 标记（CI 收集 82 个 net_tool 用例，修复前 0）；API-06 限长；TokenUnavailable→503；base_url；analyzer 文案；深度/类型限制；TTL 30min；限流分键；详情页只分析最近 3 条；补并发/413/CSRF 测试 |
+| 门禁（agent 报 + 主 agent 复跑中） | ruff/mypy(212 files) 通过；全量 non-e2e 562 passed/5 skipped；e2e 2 passed；CI 标记收集 82 |
+| 偏差（接受） | uploads 只落 ok/duplicate；单 key；error 长度 256；详情页最近 3 条；未加复合索引 |
+| 结论 | 放行（主 agent 全量门禁复跑通过后合并已生效） |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

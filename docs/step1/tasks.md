@@ -165,7 +165,8 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T06 | ✅ 已完成 | impl-server | 8 | fc564ca（merge 270b152） | 签名/canonical JSON/契约向量 10 用例逐字节匹配 | 主 review 通过 |
 | T07 | ✅ 已完成 | impl-server | 14 | ffdec15 | 导入码/HMAC 令牌/API-04/05/06；限流/原子消费/503 | 主 review 通过 |
 | T08 | ✅ 已完成 | impl-server | 16 | 2e3f4d8 | 上传/analyzer/绑定/幂等/2MB 413/D42 按 source 分派；58 net-tool tests | 主 review 通过（1 项偏差接受） |
-| T09 | ✅ 已完成（待复核合并） | impl-server | 30 | 4707a7f | 公开下载页/下载/版本/日志/管理配置/报告列表 | 待合并门禁 + rev-server 修复 |
+| T09 | ✅ 已完成 | impl-server | 30 | 4707a7f（merge 0b04ca9） | 下载页/下载/版本/日志/管理配置/报告列表 | 主 review 通过 |
+| T10 | ✅ 已完成 | impl-server | 14 | 8f0a998 | 网页兜底上传/probe 展示/原始 JSON | 主 review 通过 |
 | T10 | ✅ 已完成（待复核合并） | impl-server | 14 | 8f0a998 | 网页兜底上传/probe 展示/原始 JSON | 待合并门禁 + rev-server 修复 |
 | T19-FE | ✅ 已完成 | impl-ui-3 | 10 | 5f6b86b（merge de9ac85） | 75 Vitest 全绿；8 项前端修复 | 主 review 通过 |
 | T19（Rust 部分） | 🟡 待 T16/T17 后 | 主 + impl-ui | — | — | 深链注册/单实例转发/日志开关 IPC/opener/版本 null | — |
