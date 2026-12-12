@@ -2,7 +2,9 @@ import {
   RETURN_TO_TICKET,
   STANDALONE_UPLOAD_HINT,
   TICKET_CLOSED,
+  TICKET_LINK_HINT,
   TOKEN_EXPIRED,
+  UPLOAD_FAILED_NO_PATH,
   WEB_FALLBACK_GUIDE,
   formatBytes,
   standaloneExport,
@@ -11,7 +13,16 @@ import {
   verdictLabel,
 } from "../copy";
 import type { CurrentConfig, ExportResult, UploadFailure, UploadResult } from "../ipc";
-import { actions, actionButton, createCard, el, field, muted, pageHeading } from "../views/dom";
+import {
+  actions,
+  actionButton,
+  createCard,
+  el,
+  field,
+  fieldNode,
+  muted,
+  pageHeading,
+} from "../views/dom";
 
 /** 上传/导出结果页属性。 */
 export interface UploadStepProps {
@@ -33,8 +44,44 @@ function failureCopy(failure: UploadFailure): string {
     case "upload_ticket_closed":
       return TICKET_CLOSED;
     default:
-      return uploadFailed(failure.saved_path);
+      return failure.saved_path.length > 0
+        ? uploadFailed(failure.saved_path)
+        : UPLOAD_FAILED_NO_PATH;
   }
+}
+
+/**
+ * 复制工单链接到剪贴板（不依赖 opener/浏览器打开能力）。
+ * 无剪贴板权限时提示用户手动选中输入框文本复制。
+ */
+async function copyTicketUrl(text: string, button: HTMLButtonElement): Promise<void> {
+  try {
+    const clipboard = globalThis.navigator?.clipboard;
+    if (clipboard === undefined || typeof clipboard.writeText !== "function") {
+      throw new Error("clipboard unavailable");
+    }
+    await clipboard.writeText(text);
+    button.textContent = "已复制";
+  } catch {
+    button.textContent = "请手动选中复制";
+  }
+}
+
+/** 有 ticket_url 时展示只读链接输入框 + 复制按钮（内容可选中/复制）。 */
+function renderTicketLink(ticketUrl: string): HTMLElement {
+  const linkInput = el("input", {
+    className: "input ticket-link-input",
+    attrs: { type: "text", readonly: "", "aria-label": "工单链接" },
+  });
+  linkInput.value = ticketUrl;
+  const copyButton = actionButton("复制链接", "copy-ticket-url", undefined, { variant: "text" });
+  copyButton.addEventListener("click", () => {
+    void copyTicketUrl(ticketUrl, copyButton);
+  });
+  return el("div", { className: "ticket-link", dataset: { ticketUrl } }, [
+    fieldNode("返回工单", el("span", { className: "ticket-link-row" }, [linkInput, copyButton])),
+    muted(TICKET_LINK_HINT),
+  ]);
 }
 
 /** 渲染上传成功卡片。 */
@@ -57,8 +104,9 @@ function renderSuccessCard(
   if (upload.summary.length > 0) {
     card.append(el("p", { className: "summary-text", text: upload.summary }));
   }
+  const ticketUrl = upload.ticket_url?.trim() ?? "";
   card.append(
-    muted(RETURN_TO_TICKET),
+    ticketUrl.length > 0 ? renderTicketLink(ticketUrl) : muted(RETURN_TO_TICKET),
     actions(
       actionButton("返回结果", "back-result", props.onBack, { variant: "primary" }),
       actionButton("设置与关于", "open-settings", props.onOpenSettings, { variant: "text" }),
@@ -69,14 +117,15 @@ function renderSuccessCard(
 
 /** 渲染上传失败（兜底）卡片。 */
 function renderFailureCard(failure: UploadFailure, props: UploadStepProps): HTMLElement {
+  const hasSavedPath = failure.saved_path.length > 0;
   const card = createCard(
-    "上传失败（已保存报告）",
+    hasSavedPath ? "上传失败（已保存报告）" : "上传失败",
     el("p", {
       className: "result-line",
       text: failureCopy(failure),
     }),
   );
-  if (failure.saved_path.length > 0) {
+  if (hasSavedPath) {
     card.append(field("已保存路径", failure.saved_path));
   }
   card.append(

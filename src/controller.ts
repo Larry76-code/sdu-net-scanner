@@ -13,7 +13,7 @@ import {
   describeIpcError,
   stageMessage,
 } from "./copy";
-import { normalizeIpcError } from "./ipc";
+import { isUsableUploadSuccess, normalizeIpcError } from "./ipc";
 import type {
   AppInfo,
   CollectFull,
@@ -24,6 +24,7 @@ import type {
   LocationManual,
   TraceFamily,
   Unlisten,
+  UploadResult,
 } from "./ipc";
 import type { Store, UiError } from "./state";
 
@@ -96,18 +97,28 @@ function toUiError(error: unknown): UiError {
   };
 }
 
-/** 平台是否不受支持：优先读取 platform_status，旧后端按 platform 推断。 */
-function isUnsupportedPlatform(
-  appInfo: { platform: string; platform_status?: unknown } | null,
-): boolean {
-  if (appInfo === null) {
-    return false;
+/**
+ * 归一化上传结果：Rust 偶发返回 `ok=true` 但缺 `code`（报告短码）时按失败处理，
+ * 避免界面展示 undefined；若响应里带了兜底保存路径则保留，供 BR-12 文案使用。
+ */
+export function normalizeUploadResult(result: UploadResult): UploadResult {
+  if (result.ok === false || isUsableUploadSuccess(result)) {
+    return result;
   }
-  const status = appInfo.platform_status;
-  if (typeof status === "object" && status !== null && "kind" in status) {
-    return (status as { kind?: unknown }).kind === "unsupported";
-  }
-  return appInfo.platform === "macos";
+  const savedPath = (result as { saved_path?: unknown }).saved_path;
+  return {
+    ok: false,
+    saved_path: typeof savedPath === "string" ? savedPath : "",
+    error: {
+      code: "upload_failed",
+      message: "上传响应缺少报告编号（code），已按失败处理",
+    },
+  };
+}
+
+/** 平台是否不受支持（platform_status 为 ipc-contract §2.1 必填字段）。 */
+function isUnsupportedPlatform(appInfo: AppInfo | null): boolean {
+  return appInfo?.platform_status.kind === "unsupported";
 }
 
 /** 比较语义化版本：a > b 返回正数，a < b 返回负数。 */
@@ -536,7 +547,8 @@ export function createController(ipc: IpcClient, store: Store): AppController {
       exported: null,
     });
     try {
-      const upload = await ipc.reportBuildAndUpload();
+      // 配合 Rust 修复：成功响应缺 code（如 {"ok":true}）时按失败兜底，不展示 undefined。
+      const upload = normalizeUploadResult(await ipc.reportBuildAndUpload());
       store.setState({ busy: false, upload });
     } catch (cause) {
       store.setState({ busy: false, error: toUiError(cause) });

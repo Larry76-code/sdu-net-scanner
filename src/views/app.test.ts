@@ -3,7 +3,13 @@ import {
   CANCELLED_KEEP,
   COLLECT_DEGRADED,
   CONSENT_REQUIRED,
+  FOOTER_PRIVACY,
+  PLATFORM_UNSUPPORTED,
+  PROTOCOL_NOT_REGISTERED,
   SPEED_UNAVAILABLE,
+  TICKET_CLOSED,
+  TICKET_LINK_HINT,
+  UPLOAD_FAILED_NO_PATH,
   importConfirm,
   standaloneExport,
 } from "../copy";
@@ -29,6 +35,8 @@ import type {
   IpcClient,
   LocationManual,
   UploadFailure,
+  UploadResult,
+  UploadSuccess,
   VersionCheck,
 } from "../ipc";
 import { createAppView } from "./app";
@@ -80,6 +88,17 @@ const UPLOAD_FAILURE: UploadFailure = {
   saved_path:
     "C:\\Users\\student\\AppData\\Local\\sdu-net-scanner\\sdu-net-scanner-ZX-20260308-0001.json",
   error: { code: "upload_failed", message: "network unreachable" },
+};
+
+const UPLOAD_SUCCESS: UploadSuccess = {
+  ok: true,
+  code: "DIAG-ABC123",
+  ticket_no: CONFIG.ticket_no,
+  verdict_level: "warn",
+  summary: "已连上校园网但无法访问外网",
+  issue_count: 4,
+  report_bytes: 12345,
+  report_hash: "0123456789abcdef0123456789abcdef",
 };
 
 interface FakeIpc {
@@ -606,5 +625,117 @@ describe("M2 全量 UI 交互（T18）", () => {
     expect(controller.store.getState().collectDegraded).toBe(true);
     expect(root.textContent).toContain(COLLECT_DEGRADED);
     expect(root.textContent).toContain("最小采集");
+  });
+});
+
+describe("T19-FE 前端修复批次（rev-client M1/T18 评审）", () => {
+  it("页脚隐私文案与首屏一致：只上传到用户导入的工单", async () => {
+    const fake = createFakeIpc();
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    const footer = root.querySelector(".app-footer");
+    expect(footer?.textContent).toBe(FOOTER_PRIVACY);
+    expect(footer?.textContent).toContain("仅上传到你导入的工单");
+    expect(footer?.textContent).not.toContain("不上传隐私数据");
+  });
+
+  it("首屏导入入口与设置页展示 B15 协议未注册文案", async () => {
+    const fake = createFakeIpc();
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    // 首屏（含「从剪贴板导入」按钮）提示协议未注册时改用剪贴板导入
+    expect(root.textContent).toContain(PROTOCOL_NOT_REGISTERED);
+    expect(
+      root.querySelector<HTMLButtonElement>('[data-action="import-clipboard"]'),
+    ).not.toBeNull();
+
+    // 导入确认页同样保留该静态提示
+    await controller.importFromText("sdunetscanner://import?code=abc");
+    expect(controller.store.getState().screen).toBe("import");
+    expect(root.textContent).toContain(PROTOCOL_NOT_REGISTERED);
+
+    controller.openSettings();
+    expect(controller.store.getState().screen).toBe("settings");
+    expect(root.textContent).toContain(PROTOCOL_NOT_REGISTERED);
+  });
+
+  it("platform_status 必填：unsupported 时显示「本平台暂不支持」", async () => {
+    const fake = createFakeIpc({
+      appInfo: vi.fn(async (): Promise<AppInfo> => ({
+        ...APP_INFO,
+        platform: "macos",
+        platform_status: { kind: "unsupported", reason: "deferred_to_step2" },
+      })),
+    });
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    expect(controller.store.getState().unsupportedPlatform).toBe(true);
+    expect(root.textContent).toContain(PLATFORM_UNSUPPORTED);
+  });
+
+  it("version_check.default_base_url=null 时版本检查正常（不展示 null）", async () => {
+    const fake = createFakeIpc();
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    await controller.checkVersion();
+
+    expect(controller.store.getState().version?.default_base_url).toBeNull();
+    expect(root.textContent).toContain("当前已是最新版本。");
+    expect(root.textContent).not.toContain("null");
+  });
+
+  it("导入返回 config_ticket_closed → 展示「该工单已结束」而非错误码", async () => {
+    const fake = createFakeIpc({
+      configImportPreview: vi.fn(async () => {
+        throw new IpcError("config_ticket_closed", "ticket closed");
+      }),
+    });
+    const { root, controller } = setup(fake);
+    await controller.start();
+
+    await controller.importFromText("sdunetscanner://import?code=closed");
+
+    expect(controller.store.getState().screen).toBe("detect");
+    expect(root.textContent).toContain(TICKET_CLOSED);
+    expect(root.textContent).not.toContain("config_ticket_closed");
+  });
+
+  it("上传返回 {ok:true} 但缺 code → 按失败兜底，不展示 undefined", async () => {
+    const fake = createFakeIpc({
+      configCurrent: vi.fn(async () => CONFIG),
+      reportBuildAndUpload: vi.fn(async () => ({ ok: true }) as unknown as UploadResult),
+    });
+    const { root, controller } = await runDetection(fake);
+
+    await controller.uploadReport();
+
+    const upload = controller.store.getState().upload;
+    expect(upload?.ok).toBe(false);
+    expect(controller.store.getState().screen).toBe("upload");
+    expect(root.textContent).toContain(UPLOAD_FAILED_NO_PATH);
+    expect(root.textContent).not.toContain("undefined");
+    expect(root.textContent).toContain("重试上传");
+  });
+
+  it("上传成功且带 ticket_url → 完成页展示可复制的工单链接", async () => {
+    const fake = createFakeIpc({
+      configCurrent: vi.fn(async () => CONFIG),
+      reportBuildAndUpload: vi.fn(async () => ({
+        ...UPLOAD_SUCCESS,
+        ticket_url: "/tickets/123",
+      })),
+    });
+    const { root, controller } = await runDetection(fake);
+
+    await controller.uploadReport();
+
+    expect(controller.store.getState().upload).toMatchObject({ ok: true, code: "DIAG-ABC123" });
+    const link = root.querySelector<HTMLInputElement>('[aria-label="工单链接"]');
+    expect(link?.value).toBe("/tickets/123");
+    expect(root.textContent).toContain(TICKET_LINK_HINT);
   });
 });

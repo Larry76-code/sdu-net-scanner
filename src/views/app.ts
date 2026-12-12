@@ -1,7 +1,7 @@
 import { compareVersions, createController } from "../controller";
 import type { AppController } from "../controller";
 import type { IpcClient } from "../ipc";
-import { PLATFORM_UNSUPPORTED } from "../copy";
+import { FOOTER_PRIVACY, PLATFORM_UNSUPPORTED } from "../copy";
 import { createInitialState, createStore } from "../state";
 import type { AppState } from "../state";
 import { SCREENS } from "../steps";
@@ -52,7 +52,7 @@ export function createAppView(root: HTMLElement, client: IpcClient): AppControll
     ]),
     banners,
     main,
-    el("footer", { className: "app-footer", text: "本地诊断 · 不上传隐私数据" }),
+    el("footer", { className: "app-footer", text: FOOTER_PRIVACY }),
   ]);
   root.replaceChildren(shell);
 
@@ -333,7 +333,7 @@ export function renderBrowserPreviewNotice(root: HTMLElement): void {
         ),
       ),
     ]),
-    el("footer", { className: "app-footer", text: "本地诊断 · 不上传隐私数据" }),
+    el("footer", { className: "app-footer", text: FOOTER_PRIVACY }),
   ]);
   root.replaceChildren(shell);
 }

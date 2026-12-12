@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NO_WIFI_ADAPTER, PERMISSION_DENIED, SPEED_UNAVAILABLE } from "../copy";
-import type { LocationManual } from "../ipc";
+import { NO_WIFI_ADAPTER, PERMISSION_DENIED, PRECHECK_COPY, SPEED_UNAVAILABLE } from "../copy";
+import type { CollectFull, LocationManual } from "../ipc";
 import {
   COLLECT_FULL,
   COLLECT_FULL_NO_WIFI,
@@ -41,6 +41,37 @@ function render(overrides: Partial<ResultStepProps> = {}): HTMLElement {
 
 afterEach(() => {
   document.body.replaceChildren();
+});
+
+/** D44 第 4 态：预检四层全部可达（正常）。 */
+const COLLECT_FULL_OK: CollectFull = {
+  ...COLLECT_FULL,
+  precheck: {
+    classification: "ok",
+    steps: [
+      { key: "gateway", ok: true, rtt_ms: 3, error: null },
+      { key: "campus_dns", ok: true, rtt_ms: 12, error: null },
+      { key: "campus_site", ok: true, rtt_ms: 40, error: null },
+      { key: "internet", ok: true, rtt_ms: 60, error: null },
+    ],
+  },
+};
+
+describe("结果页：预检第 4 态 ok（D44）", () => {
+  it("classification=ok → 正常文案 + 绿色徽标，不再提示无法访问外网", () => {
+    const root = render({ collect: COLLECT_FULL_OK });
+    const summary = must(root, '[data-partition="summary"]');
+    expect(summary.textContent).toContain(PRECHECK_COPY.ok);
+    expect(summary.textContent).not.toContain("无法访问外网");
+    const classificationBadge = summary.querySelector(".badge");
+    expect(classificationBadge?.className).toContain("badge-ok");
+    expect(classificationBadge?.textContent).toContain("预检分类 ok");
+  });
+
+  it("A 分类仍显示原有异常文案（不回退）", () => {
+    const root = render({ collect: COLLECT_FULL });
+    expect(must(root, '[data-partition="summary"]').textContent).toContain(PRECHECK_COPY.A);
+  });
 });
 
 describe("结果页：WiFi 分区", () => {
