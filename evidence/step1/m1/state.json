@@ -1,8 +1,8 @@
 {
-  "instance_dir": "F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_aeb7owqa",
-  "database_url": "sqlite:///F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_aeb7owqa\\test.db",
-  "upload_dir": "F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_aeb7owqa\\uploads",
-  "audit_log": "F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_aeb7owqa\\audit.log",
+  "instance_dir": "F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_cddloi2r",
+  "database_url": "sqlite:///F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_cddloi2r\\test.db",
+  "upload_dir": "F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_cddloi2r\\uploads",
+  "audit_log": "F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_cddloi2r\\audit.log",
   "secret_key": "test-only-secret",
   "base_url": "http://127.0.0.1:5099",
   "ticket_id": 1,
