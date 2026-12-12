@@ -48,3 +48,15 @@
 - 9 项 PARTIAL 的组件证据留档：evidence/step1/acceptance/component-evidence.txt（17/17 PASS）。
 - A31 debug-only 注册失败仿真 PASS：截图 + 日志 event=protocol result=failed（真实 HKCU 拦截仍人工复核）。
 - 最终验收计数：PASS 23 / PARTIAL 8 / GAP 0 / DEFERRED 1（macOS）。
+## 第四轮交付前最终验证（2026-12-13 05:23）
+
+| 门禁 | 结果 |
+|---|---|
+| npm run build | exit 0 |
+| npm run test | **108 passed** |
+| tsc / eslint / prettier | 全部 exit 0 |
+| cargo fmt / clippy -D warnings | exit 0 |
+| cargo nextest | **232 passed, 4 skipped** |
+| 两仓 git status | scanner clean；server clean（均未 push） |
+
+结论：交付物存在性/一致性/门禁复核通过；入口清单见 `evidence/step1/FINAL-CHECKLIST.md`。
