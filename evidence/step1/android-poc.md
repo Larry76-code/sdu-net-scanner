@@ -27,7 +27,18 @@ npx tauri android init
 npx tauri android build --debug --target x86_64
 ```
 
-## 4. 对 M3（T21/T22）的影响
+## 4. AVD 运行验证（同一 APK）
+
+| 项 | 结果 |
+|---|---|
+| 设备 | AVD `Medium_Phone_API_37.0`（WHPX；Android **17** / API 37，abi **x86_64**） |
+| 安装 | `adb install -r app-universal-debug.apk` → **Success** |
+| 启动 | `monkey -p cn.edu.sdu.netscanner ...` → topResumedActivity = `cn.edu.sdu.netscanner/.MainActivity`，`visible=true` |
+| 截图 | `evidence/step1/android/avd-launch.png`（1080x2400，275,167 bytes）——中文向导首屏渲染正常（标题/8 步流程/M3 风格） |
+| logcat | 无 panic/FATAL（仅系统 Connectivity 日志）；WebView 与 Tauri 进程正常 |
+| 结论 | **Tauri 2.13 Android 运行时链路可用**（构建→安装→启动→渲染）；WiFi/BSSID/CellInfo 真实值仍受 AVD 限制（M3/A20 标 UNVERIFIED） |
+
+## 5. 对 M3（T21/T22）的影响
 
 - T21/T22 直接沿用该链路；**主线必须先补 `mobile_entry_point`**（已在 impl-core 任务说明中要求）。
 - AVD 运行验证（安装/启动/截图/logcat）见 `evidence/step1/android/`（随本轮 AVD 验证补充）。
