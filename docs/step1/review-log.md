@@ -229,6 +229,16 @@
 | 偏差（接受） | DNS preset 4 个（D19 超集）；助手额外 `--result-file` 通道（ShellExecuteExW 无法取 stdout）；测速站仅 API 级可配置（配置 schema 冻结）；未实现 TCP 逐跳 fallback；时钟用 HTTPS Date 头（NTP 未实现）；v6 未真机验证（本机无 IPv6） |
 | 结论 | 放行（M2 端到端与 A08–A10 人工验收待做） |
 
+## 3.14 M2 真机证据（T16/T17 合并后复跑，2026-12-13 03:33）
+
+| 项 | 结果 |
+|---|---|
+| 门禁（集成分支） | 75 Vitest ✅ / tsc ✅ / eslint ✅ / prettier ✅ / fmt ✅ / clippy ✅ / nextest **186 passed, 3 skipped** |
+| collect_full 真机（50.66s） | access=not_campus；7 适配器；**WiFi 扫描 40 BSS + 当前 AP 428**；precheck=ok（D44）；perf 2 目标（网关 0% loss；campus_dns_0 ICMP 屏蔽→TCP fallback 100% loss，方法标注 tcp）；traceroute：网关 1 跳到达、campus_dns_0 8 跳未达；speed=skipped（该真机测试为控时禁用） |
+| ping/trace 真机 | 网关 1 跳、0% loss；`223.5.5.5` **14 跳到达**；静默跳正确记空 addrs + loss 100% + sent=5；jitter/median/p90 均正确 |
+| 证据文件 | evidence/step1/m2/real-collect-full.json、real-ping-trace.json |
+| 结论 | M2 采集/探测链路真机可用；剩余 M2 端到端（上传真实全量报告）待 m2_e2e + 本地服务端编排 |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
