@@ -117,3 +117,12 @@ pwsh scripts/m3/build-android.ps1   # 或见 evidence/step1/m3/build.log
 - 测试密钥在仓库外（`.test-secrets/`），仓库内仅公钥/指纹；无生产凭据入库。
 - 正式域名/生产密钥未提供：默认地址与签名公钥以测试值占位，Step 3 上线前必须注入（D40/运维文档）。
 - macOS 在 Step 1 的任何完成清单中均未标记完成。
+## 11. 最终门禁复跑（定稿）
+
+| 仓库 | 结果 |
+|---|---|
+| scanner | build ✅ / Vitest **75 passed** ✅ / tsc ✅ / eslint ✅ / prettier ✅ / fmt ✅ / clippy ✅ / nextest **202 passed, 3 skipped** ✅ / cargo-audit exit 0（4 条 unmaintained 警告，无漏洞） |
+| server | ruff ✅ / mypy（115 files）✅ / 混沌 **5 passed** ✅ / 全量非 e2e **611 passed, 1 skipped, 79 deselected** ✅ / 浏览器 e2e **2 passed** ✅ |
+
+> 门禁明细见 `evidence/step1/final-gates.txt`；完整提交清单见 `evidence/step1/final-commits.txt`（scanner 122 commits，server 18 commits 于集成分支）。
+> 本轮门禁曾暴露 `net_tool_analyzer.py` 406 行 > 400 限制，已拆出 `net_tool_sections.py` 修复（analyzer 349 行）。
