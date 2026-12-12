@@ -59,9 +59,9 @@ function New-Variant([string]$name, [string]$variant, [string]$webviewDir) {
   if ($webviewDir) {
     Copy-Item -Recurse $webviewDir (Join-Path $stage "webview2")
     $launcher = @(
-      "@echo off",
-      "set WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=%~dp0webview2",
-      "start "" "%~dp0sdu-net-scanner.exe""
+      '@echo off',
+      'set WEBVIEW2_BROWSER_EXECUTABLE_FOLDER=%~dp0webview2',
+      'start "" "%~dp0sdu-net-scanner.exe"'
     )
     Set-Content -Path (Join-Path $stage "启动-Win10.cmd") -Value ($launcher -join "`r`n") -Encoding ascii
   }
