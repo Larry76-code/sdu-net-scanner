@@ -178,7 +178,7 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T18 | ✅ 已完成 | impl-ui-2 | 40 | 5c044ac（merge ef0ec23） | 48 Vitest passed/build/tsc/eslint/prettier 全绿；WiFi/链路/测速/修复/9 stage/知情同意 | 主 review 通过 |
 | T10 | ✅ 已完成（待复核合并） | impl-server | 14 | 8f0a998 | 网页兜底上传/probe 展示/原始 JSON | 待合并门禁 + rev-server 修复 |
 | T16 | ✅ 已完成 | impl-core | 40 | b237a6a（merge 208f512） | 116 Rust tests；真机 7 网卡/43 BSS/定位/precheck=ok | 主 review 通过 |
-| T17 | 🟡 进行中 | impl-core-2 | — | — | 探测引擎/修复/提权助手 | — |
+| T17 | ✅ 已完成 | impl-core-2 | 32 | 1524667（merge 2b44774） | 186 Rust tests；真机 14 跳 tracert + collect_full 50.6s | 主 review 通过 |
 | T19（Rust 部分） | 🟡 待 T17 后 | 主 + impl-ui | — | — | 深链注册/单实例转发/opener | — |
 | T11–T18 其余、T20–T26 | 见上方各自状态 | — | — | — | — | — |
 

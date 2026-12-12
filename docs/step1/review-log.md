@@ -218,6 +218,17 @@
 | 偏差（接受） | uploads 只落 ok/duplicate；单 key；error 长度 256；详情页最近 3 条；未加复合索引 |
 | 结论 | 放行（主 agent 全量门禁复跑通过后合并已生效） |
 
+## 3.13 T17 主 review 记录（impl-core-2）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | 1524667（合并 2b44774）：probe/latency.rs（ICMP 10 次 + TCP fallback）、probe/traceroute.rs（自研 TTL 1..30×5、双栈、静默跳 *）、probe/speed.rs（LibreSpeed）、fix/{clock,proxy,dns}.rs + fix/helper.rs（提权助手白名单 op）、collect/full.rs 集成真实 perf/tracert/speed、IPC 16 命令（fix_detect/fix_apply/location_manual_set） |
+| 门禁（主 agent 复跑） | build ✅ / 75 Vitest ✅ / tsc ✅ / eslint ✅ / fmt ✅ / clippy ✅ / nextest **186 passed, 3 skipped** |
+| 真机证据 | collect_full 真机通过（50.66s，包含 WiFi 扫描/perf/tracert/speed）；`223.5.5.5` **14 跳到达**，静默跳正确记空 addrs/loss=100%/sent=5；网关 ping jitter 2ms |
+| 安全 review | 零系统命令（ICMP/DNS/HTTP 全 API/socket）；提权助手仅 3 个白名单 op + 严格参数校验 + 结果文件固定前缀 create_new；UAC 取消→denied；修复先验证后应用、保存原值、失败回滚 restored=true |
+| 偏差（接受） | DNS preset 4 个（D19 超集）；助手额外 `--result-file` 通道（ShellExecuteExW 无法取 stdout）；测速站仅 API 级可配置（配置 schema 冻结）；未实现 TCP 逐跳 fallback；时钟用 HTTPS Date 头（NTP 未实现）；v6 未真机验证（本机无 IPv6） |
+| 结论 | 放行（M2 端到端与 A08–A10 人工验收待做） |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
