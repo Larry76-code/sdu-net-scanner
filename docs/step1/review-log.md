@@ -84,6 +84,17 @@
 | 兼容性记录 | Node 26 无阻塞（Vite 8.4.2/Vitest 5.1.2/Tauri CLI 2.13 实测通过）；TypeScript 6.0.3（typescript-eslint peer <6.1）；reqwest rustls 用 aws-lc-rs（需 CMake，本机已有）；rustup 安装同版本 1.100.1（非升降级） |
 | 结论 | **放行**，已 `--no-ff` 合并（3513dc2）；遗留：`bundle.targets=all`/`webviewInstallMode=downloadBootstrapper` 留 T19 调整 |
 
+## 3.3 T27/T05 主 review 记录（impl-server）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | `e2eea46`（T27 蓝图/卡片/导航/样式/CSRFError/测试密钥）+ `352ba9d`（T05 0014 迁移 + 7 模型 + NET_TOOL_* 配置） |
+| 代码 review | 迁移 head=0013→0014 正确；模型与 §10.2 字段逐项对齐（uploads 唯一约束、releases 四元组唯一、settings 用 Text）；CSRF 仅 06/07/09 豁免且仅对 `/api/net-tool/*` 返 JSON；卡片 0 SQL（不破详情页 42 条预算）；蓝图按 public/config/upload 拆分 |
+| **严重问题** | `tests/_isolated_env.py` **硬编码 Ed25519 私钥与 HMAC key**（违反硬规则 4）→ 已要求 impl-server 改为"env → 外部 test-keys.json → 进程内随机"，并清理未合并分支历史；**修复完成前不得合并** |
+| 一般问题 | ① `NET_TOOL_TOKEN_KEY` 注释"64-hex"与契约 base64 不一致 → 已要求两种都接受；② uploads 缺 `(token_jti, created_at)`/`(ticket_id, created_at)` 复合索引（§10.2 要求）→ T08 实施限次查询时补 |
+| 验证 | `pytest test_schema/test_smoke` 13 passed；`test_diag -m "not e2e"` 6 passed；ruff 通过；mypy 通过（impl-server 报告，主 agent 复跑中） |
+| 结论 | **有条件放行**（待硬编码密钥修复 commit 后合并） |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

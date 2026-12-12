@@ -34,10 +34,11 @@ Rust 等价实现要求：
 | 变量 | 值 | 说明 |
 |---|---|---|
 | `NET_TOOL_CONFIG_SIGNING_KEY` | base64(32B Ed25519 seed) | 仅服务端签名用；缺失 → API-04/05/06 返回 `503 signing_unavailable` |
-| `NET_TOOL_TOKEN_KEY` | base64(≥32B) | HMAC 上传令牌；可轮换（`kid` 映射） |
+| `NET_TOOL_TOKEN_KEY` | base64(≥32B) **或** 64-hex | HMAC 上传令牌密钥；可轮换（`kid` 映射）；服务端两种编码都接受（先试 hex，失败再 base64） |
 | `NET_TOOL_DEFAULT_BASE_URL` | https URL | 构建期注入（D40）；测试可用 `http://127.0.0.1:<port>` |
 
 > 测试密钥只在本机 `.test-secrets`；测试代码通过环境变量或该文件读取，**不得把 key 写入仓库**。
+> 测试代码的注入优先级（服务端 `tests/_isolated_env.py` / 客户端测试共用）：① 已存在的环境变量 → ② `F:\sdu-ticket-system\.test-secrets\test-keys.json`（存在时）→ ③ 进程内随机生成临时密钥（不落盘）。**禁止硬编码任何私钥/HMAC key。**
 
 ## 3. HMAC 上传令牌（D39）
 
