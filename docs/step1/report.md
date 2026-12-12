@@ -73,8 +73,9 @@
 |---|---|---|---|
 | macOS 全部 | **未完成** | D35 移出 Step 1；Mac VM 待就绪 | Step 2（tasks.md §9） |
 | Win10 变体（内置固定版 WebView2） | 本地验证已构建；**Win10 真机 UNVERIFIED** | 用本机 Evergreen 159 运行时副本打包成功（zip 553,467,793 B，SHA-256 0e65e293…）+ Win11 冒烟启动通过；但非官方 Fixed Version、本机无 Win10 | 正式产物需 Microsoft Fixed Version（构建机/运维）；D41 |
-| Windows tauri-driver E2E 套件 | 未执行 | 时间/环境成本；已用打包冒烟+协议注册+深链自动化覆盖关键路径 | T20 余项（可在 M5 后补） |
+| Windows tauri-driver E2E 套件 | ✅ 已落地（T28） | 64→63 断言、真实 tauri-driver+msedgedriver；A22/A23/A27 PASS、A31 PARTIAL | 脚本 `scripts/e2e/run-ui-e2e.ps1`（约 70s） |
 | A08–A10 真实 UAC 修复 | 未执行 | 需用户在場确认 UAC（规则：不擅自改系统设置） | 人工步骤见 matrix §2 |
+| A31 真实 HKCU 写失败 | 未模拟 | 需破坏注册表权限（风险高） | 人工验证（可用安全软件/受限账户复现） |
 | A02/A05/A06 实机网络/权限分支 | PARTIAL | 需断网/禁用网卡/拒绝权限的交互环境 | 人工步骤见 matrix §2 |
 | A18 续传提示 | GAP | 未实现 B10 | 后续迭代 |
 | Android 真实 WiFi/BSSID/CellInfo | UNVERIFIED | AVD 为模拟 AP/基站 | 真机补验（A20 标注） |

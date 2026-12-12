@@ -32,16 +32,16 @@
 | A19 | macOS | DEFERRED | D35：Step 2（tasks.md §9 MS0–MS6） |
 | A20 | Android 虚拟机/真机 | **PASS**（AVD；真机项 UNVERIFIED） | T22：AVD Android 17/x86_64 安装启动、权限、隐私同意、深链、剪贴板、采集、**上传成功 DIAG-4QA4KX**（evidence/step1/m3/avd-*.png、android-acceptance.md）；WiFi/BSSID/CellInfo 真实值 → UNVERIFIED，需真机 |
 | A21 | 公开下载页 | **PASS** | A21-download-page.png（匿名 /net-tool 渲染）；API 测试 |
-| A22 | 配置链接导入（协议） | PARTIAL | HKCU 注册 + 深链唤起单实例转发自动验证（windows-smoke.txt）；导入确认 UI 视觉需人工 |
-| A23 | 剪贴板导入 | PARTIAL | 逻辑/组件测试覆盖；前端剪贴板插件化待 T19 批次（rev-client 一般项） |
+| A22 | 配置链接导入（协议） | **PASS（自动，真实 App）** | T20 tauri-driver：HKCU 注册→Shell 唤起→单实例转发→兑换（本地替身）→验签→导入确认页→确认导入→工单模式；截图 05/05b；UI 断言 A22-01~09 全 PASS |
+| A23 | 剪贴板导入 | **PASS（自动，真实 App）** | T20 复跑（T27 已改 Tauri clipboard 插件）：真实系统剪贴板写入非法配置→点击「从剪贴板导入」→读取成功并拒绝（A23-01/02/03 PASS）；手动粘贴对照 PASS。系统剪贴板成功导入真实配置的可视路径建议人工复核（同等价链路已由 A22 覆盖） |
 | A24 | 离线配置导入 | **PASS**（E2E 等价） | M1/M2 E2E：离线信封验签→保存→使用（不依赖联网） |
 | A25 | 配置签名篡改 | **PASS**（单元） | client signature 测试 + 服务端 contract_vectors 篡改拒绝 |
 | A26 | 导入码过期/重复使用 | **PASS**（服务端测试） | test_net_tool_config_api：400 expired/used + 不覆盖 |
-| A27 | 独立模式 | PARTIAL | 组件/单测覆盖（无配置 null→导出引导）；未做完整 UI 实机流程 |
+| A27 | 独立模式 | **PASS（自动，真实 App）** | T20：无配置→同意→全量采集→结果页→导出 JSON；导出报告含 network.adapters/precheck 真实分区（修复前为空壳 827B，已修 report_export full 快照优先 + 回归单测）；A27-01~12 断言通过 |
 | A28 | 独立模式网页上传 | **PASS** | A28-web-upload.png（登录后可上传表单）+ 服务端 web upload 测试 |
 | A29 | 单配置覆盖/清除 | **PASS**（单元） | client store 测试（单一配置/清除/覆盖） |
 | A30 | 默认服务地址更新 | **PASS**（单元） | client default_server/version 测试（https 校验/null 序列化） |
-| A31 | Windows 协议注册失败降级 | PARTIAL | 注册失败仅日志降级 + B15 静态文案（组件测试）；实机安全软件拦截未复现 |
+| A31 | Windows 协议注册失败降级 | PARTIAL | T20 断言首屏/设置页降级文案 PASS；真实 HKCU 写失败未模拟（需破坏注册表权限，风险高，留人工） |
 | A32 | Android 自动读剪贴板 | **PASS** | T22：写入真实系统剪贴板→重启→自动读取并弹导入确认（不自动导入）；avd-10-clipboard-import.png |
 
 ## 2. 需用户在場的人工验收步骤（A08–A10、A22/A23/A31、A02/A05/A06、Android 权限/真机）
@@ -55,5 +55,5 @@
 
 ## 3. 结论
 
-- 自动可验证部分：A01/A07/A12/A13/A14/A15/A16/A17/A21/A24/A25/A26/A28/A29/A30 = **PASS**；A02–A06/A08–A11/A22/A23/A27/A31/A32 = **PARTIAL（人工/实机缺口明确）**；A18 = **GAP**；A19 = **DEFERRED**。
+- 自动可验证部分：**PASS 22 项**（A01、A07、A11、A12、A13、A14、A15、A16、A17、A18、A20、A21、A22、A23、A24、A25、A26、A27、A28、A29、A30、A32）；**PARTIAL 9 项**（A02–A06、A08–A10、A31，均为人机交互实机项，步骤见 §2）；**GAP 0**；**DEFERRED 1**（A19 macOS → Step 2）。
 - 报告中不得把 PARTIAL/GAP/DEFERRED 计为通过；Step 1 完成度按 services/Windows/Android 三端 + 自动测试矩阵 + 人工项清单如实表述。

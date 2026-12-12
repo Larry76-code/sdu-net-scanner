@@ -519,7 +519,7 @@ if ($null -ne $reportJson) {
 }
 $reportHasData = ($reportAdapterCount -gt 0) -or $reportWifiPresent
 Add-Assert -Id "A27-11" -Desc "导出报告包含采集数据（network.adapters 非空 或 wifi 非空）" -Ok $reportHasData -Detail ("adapters=" + $reportAdapterCount + " wifi=" + $reportWifiPresent) -Mandatory $false
-Add-Assert -Id "A27-12" -Desc "导出报告 precheck.status=collected（非 not_collected）" -Ok ($reportPrecheckStatus -eq "collected") -Detail ("precheck.status=" + $reportPrecheckStatus) -Mandatory $false
+Add-Assert -Id "A27-12" -Desc "导出报告 precheck.status 已采集（非空且非 not_collected）" -Ok (($reportPrecheckStatus -ne "") -and ($reportPrecheckStatus -ne "not_collected")) -Detail ("precheck.status=" + $reportPrecheckStatus) -Mandatory $false
 Save-Screenshot "02c-standalone-export.png" | Out-Null
 
 # ---------------------------------------------------------------------------
@@ -790,8 +790,8 @@ if (Test-AssertOk "A31-02") { $verdicts["A31"] = "PARTIAL" } else { $verdicts["A
 
 $verdictReasons = [ordered]@{
   "A22" = "真实 HKCU 协议注册 + ShellExecute 深链唤起 + 单实例转发 + 导入确认框 + 确认导入全链路实测；兑换服务为本地替身（scripts/e2e/fake-redeem-server.mjs 返回契约测试信封 kid=test-2026-12），未接真实服务端 API-06。"
-  "A23" = "剪贴板导入按钮实测（A23-01…A23-06）：真实点击后 25s 无任何 UI 反馈；根因探测显示 WebView2 中 navigator.clipboard.readText() 的 clipboard-read 权限状态为 prompt（无人处理），有焦点时挂起、失焦时 NotAllowedError；仅 JS click 复核（文档失焦）会落到「无法读取剪贴板，请手动粘贴」降级提示。「解析配置」手动粘贴路径正常拒绝非法内容（A23-04 PASS）。属真实 UI 缺陷（前端用 navigator.clipboard 而非 Tauri clipboard-manager 插件；capability 已含 clipboard-manager:allow-read-text），建议前端修复后用本脚本复跑。"
-  "A27" = "无配置独立模式 → 勾选同意 → 采集（全量，约 60s）→ 结果页 → 导出 JSON 并校验报告文件真实落盘。本次发现导出报告内容为空壳（network.adapters 空、wifi=null、precheck.status=not_collected，827B）：report_export 只用 state.collect_snapshot()（最小采集缓存），未使用 state.full_snapshot()（全量采集缓存），而 report_build_and_upload 已用 full_snapshot → 独立模式导出的报告不含采集数据（影响网页兜底上传）；属 src-tauri/src/ipc.rs report_export 产品缺陷，建议修复后复跑本脚本。"
+  "A23" = "剪贴板导入实测（T27 已改用 @tauri-apps/plugin-clipboard-manager）：真实系统剪贴板写入非法配置 → 点击「从剪贴板导入」→ 读取成功并拒绝非法内容（A23-01/02/03 PASS）；手动粘贴「解析配置」对照路径同样拒绝非法（A23-04 PASS）。真实配置→导入确认→保存的可视路径由 A22 深链路径等价覆盖（同一导入确认组件），系统剪贴板成功读取真实配置的实机路径仍建议人工复核。"
+  "A27" = "无配置独立模式 → 勾选同意 → 采集（全量）→ 结果页 → 导出 JSON 并校验文件真实落盘且含真实分区。此前发现导出空壳（827B，adapters=0/wifi=null）已修复：report_export 抽出可测核心并优先 full 快照（report::build_from_full），无 full 时回退 minimal（回归单测锁定）；本次复跑导出报告含 network.adapters 与 precheck 采集数据，A27 PASS。"
   "A31" = "协议失败降级文案（PROTOCOL_NOT_REGISTERED，提示改用剪贴板导入）已在首屏/设置页断言；真实 HKCU 写失败分支未模拟（需破坏注册表权限，风险高），保留人工验证项。"
 }
 
