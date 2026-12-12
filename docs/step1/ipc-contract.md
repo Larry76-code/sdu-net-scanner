@@ -60,6 +60,60 @@
 ### 2.9 version_check
 `invoke("version_check")` → `{"latest":"0.2.0","min_supported":"0.1.0","download_page":"/net-tool","default_base_url":null}`；失败返回 `null`（静默降级）。
 
+
+## 2A. M2（Windows 全量）命令扩展（T16/T17/T18 共用）
+
+> 本节为 M2 的共享边界：impl-core 按此实现 Rust，impl-ui 按此实现 UI（先用 mock 数据 + 组件测试，T20 接真实命令）。字段 snake_case，时间 ISO8601，**禁止 float**（坐标精度/速率如为小数，统一用整数表示：`accuracy_dm`=分米、`rate_kbps`=千比特/秒）。
+
+### 2A.1 collect_full
+`invoke("collect_full", { targets?: [{key,host}], timeout_ms?: 90000 })` → `CollectFull`：
+```json
+{
+  "run_id":"run-2", "started_at":"...", "finished_at":"...", "cancelled":false,
+  "precheck": {"classification":"A|B|C", "steps":[{"key":"gateway","ok":true,"rtt_ms":3,"error":null}]},
+  "network": {
+    "adapters":[{"name":"WLAN","type":"wifi|ethernet|virtual|vpn","mac":"..","driver":{"name":"..","version":"..","date":".."},
+                 "status":"up|down","link_speed_kbps":866700,"ipv4":["10.0.0.5"],"gateway":"10.0.0.1","dns":["10.2.12.153"],"mtu":1500,"is_virtual":false}],
+    "routes":[{"dst":"0.0.0.0/0","gateway":"10.0.0.1","iface":"WLAN","metric":0}],
+    "proxy":{"enabled":true,"type":"http|socks|pac","host":"127.0.0.1","port":7890,"pac":"","sources":["wininet"],"reachable":false},
+    "dns":{"servers":["10.2.12.153"],"queries":[{"server":"10.2.12.153","ok":true,"rtt_ms":9}],"doh":{"detected":false,"evidence":[]}}
+  },
+  "wifi": {"scan_status":"ok|denied|no_hardware","current":{"ssid":"sdu_net","bssid":"..","rssi_dbm":-55,"frequency_mhz":5745,"channel":149,"width_mhz":80,"standard":"11ax","security":"WPA2-Enterprise","link_speed_kbps":866700}|null,
+            "scan":[{"ssid":"sdu_net","bssid":"..","rssi_dbm":-55,"frequency_mhz":5745,"band":"2.4G|5G|6G","channel":149,"width_mhz":80,"standard":"11ax","security":"..","hidden":false}]},
+  "location": {"primary":{"source":"system|cell|wifi|ip|manual","lat_e6":36670000,"lng_e6":117050000,"accuracy_dm":300,"timestamp":"..."}|null,
+               "all_sources":[],"manual":{"campus_code":"ZX","building":"3号楼","room":"301"}|null,"ap_fingerprint":null},
+  "system": {"device":{"manufacturer":"..","model":"..","type":"laptop|desktop|phone"},"cpu":{"model":"..","arch":"x86_64","cores_physical":8,"cores_logical":16},
+             "memory_total_mb":16384,"disk_total_gb":512,"disk_free_gb":200,"gpu":"..","battery":{"present":true,"percent":80,"charging":true},
+             "os":{"name":"Windows 11","version":"10.0.22631","build":"..","vm":false},"time":{"timezone":"Asia/Shanghai","local":"...","utc_offset_min":480,"skew_sec":2,"uptime_seconds":12345},
+             "display":{"screen":"1920x1080@1","language":"zh-CN"}},
+  "perf": {"targets":[{"key":"gateway","host":"10.0.0.1","method":"icmp|tcp","sent":10,"received":9,"loss_pct":10,"min_ms":2,"median_ms":3,"p90_ms":5,"max_ms":8,"jitter_ms":1}]},
+  "traceroute": [{"key":"gateway","target":"10.0.0.1","family":"v4|v6","method":"icmp|udp","reached":true,"hops":[{"ttl":1,"addrs":["10.0.0.1"],"sent":5,"recv":5,"loss_pct":0,"min_ms":2,"median_ms":3,"max_ms":5,"jitter_ms":1}]}],
+  "speed": {"status":"ok|unreachable|skipped","down_kbps":92300,"up_kbps":8100,"ping_ms":8,"jitter_ms":2,"server":"test.sdu.edu.cn","elapsed_ms":10500}
+}
+```
+- 进度事件 `collect_progress`（同 §3），M2 的 stage ∈ `precheck|adapters|system|wifi|location|perf|traceroute|speed|done`。
+- 取消：`invoke("cancel_collect", { run_id })` → `{cancelled:true}`；已完成的阶段保留（B9）。
+- 降级语义：WiFi 被拒→`scan_status=denied`；无无线网卡→`no_hardware`；测速失败→`speed.status=unreachable`；ICMP 被屏蔽→`method=tcp`。
+
+### 2A.2 fix_detect
+`invoke("fix_detect")` →
+```json
+[{"key":"clock","abnormal":true,"detected":{"skew_sec":300},"needs_privilege":true,"options":[{"id":"sync","label":"立即同步"}]},
+ {"key":"proxy","abnormal":true,"detected":{"enabled":true,"reachable":false},"needs_privilege":true,"options":[{"id":"disable","label":"禁用代理"},{"id":"set","label":"设置新代理","requires_value":"host:port"}]},
+ {"key":"dns","abnormal":true,"detected":{"servers":[".."],"ok":false},"needs_privilege":true,"options":[{"id":"preset","label":"使用预设 DNS","values":["10.2.12.153","223.5.5.5"]},{"id":"custom","label":"自定义","requires_value":"ip"}]}]
+```
+- Android 上 `needs_privilege` 能力不可用时返回 `options:[{"id":"guide","label":"去设置中修改"}]`（只检测+引导）。
+
+### 2A.3 fix_apply
+`invoke("fix_apply", { key, option_id, value? })` →
+```json
+{"key":"dns","result":"fixed|changed|disabled|failed|denied|skipped","detail":"...","original":{"servers":[".."]},"restored":false}
+```
+- 规则：先验证可达（新代理/新 DNS）再应用；失败/取消必须回滚并 `restored=true`；每步写报告 `fixes`。
+
+### 2A.4 location_manual_set
+`invoke("location_manual_set", { campus_code, building, room })` → `{ok:true}`（写入当前报告草稿，供定位兜底）。
+
 ## 3. 事件
 | 事件 | payload | 说明 |
 |---|---|---|
