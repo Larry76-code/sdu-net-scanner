@@ -10,6 +10,7 @@ import type {
   FixKey,
   ImportPreview,
   LocationManual,
+  PendingReportInfo,
   TraceFamily,
   UploadResult,
   VersionCheck,
@@ -80,6 +81,8 @@ export interface AppState {
   readonly fixGuides: Readonly<Partial<Record<FixKey, boolean>>>;
   /** 已保存的手动定位（location_manual_set）。 */
   readonly manualLocation: LocationManual | null;
+  /** 最近一次未上传报告（A18/B10 续传提示；无报告为 null）。 */
+  readonly pendingReport: PendingReportInfo | null;
   /** 上传/兜底结果（report_build_and_upload）。 */
   readonly upload: UploadResult | null;
   /** 导出结果（report_export）。 */
@@ -130,6 +133,7 @@ export function createInitialState(overrides: Partial<AppState> = {}): AppState 
     fixResults: {},
     fixGuides: {},
     manualLocation: null,
+    pendingReport: null,
     upload: null,
     exported: null,
     version: null,

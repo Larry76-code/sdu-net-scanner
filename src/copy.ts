@@ -117,8 +117,34 @@ export function standaloneExport(path: string): string {
 export const RETURN_TO_TICKET =
   "返回工单：请登录工单系统 →「我的工单」→ 打开对应工单查看诊断报告。";
 
-/** 有 ticket_url 时的工单链接操作提示（不依赖 opener，复制后手动打开）。 */
-export const TICKET_LINK_HINT = "复制后粘贴到浏览器打开（需先在工单系统登录）。";
+/** 有 ticket_url 时的工单链接操作提示（T19：opener 打开 + 复制兜底）。 */
+export const TICKET_LINK_HINT =
+  "点击「打开工单」在系统浏览器中打开（需先在工单系统登录）；打不开时可复制链接手动打开。";
+
+/** 工单链接不安全（非 https / 不在白名单域）：阻止打开（T19）。 */
+export const TICKET_OPEN_BLOCKED =
+  "工单链接不是 https 或不在白名单域，已阻止打开；请复制链接手动打开。";
+
+/** 打开工单失败（系统浏览器不可用等）：降级为复制链接（T19）。 */
+export const TICKET_OPEN_FAILED = "打开浏览器失败，请复制链接手动打开。";
+
+/** 发现未上传报告（A18/B10）：首屏提示与三个动作说明。 */
+export const PENDING_REPORT_PROMPT =
+  "发现上次未上传的报告。继续上传会复用同一份报告（报告编号不变）；重新采集会开始新的检测（原报告文件保留，新报告生成后会替换它）；丢弃会删除本机保存的报告。";
+
+/** 未上传报告的工单号缺失时展示（独立模式导出）。 */
+export const PENDING_REPORT_NO_TICKET = "未知（独立模式导出）";
+
+/** 丢弃未上传报告成功（A18）。 */
+export const PENDING_REPORT_DISCARDED = "已丢弃未上传报告。";
+
+/** 重新采集前需先同意隐私说明（A18）。 */
+export const PENDING_REPORT_RESTART_NEED_CONSENT = "请先勾选知情同意，再开始重新采集。";
+
+/** 继续上传失败（保留 pending）时的兜底文案（复用 BR-12）。 */
+export function pendingReportContinueFailed(savedPath: string): string {
+  return savedPath.length > 0 ? uploadFailed(savedPath) : UPLOAD_FAILED_NO_PATH;
+}
 
 /** 用户取消采集（B9）。 */
 export const CANCELLED_KEEP = "已取消采集，已保留已完成部分；可继续上传/导出。";

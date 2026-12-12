@@ -8,11 +8,18 @@ import {
   FIX_SKIPPED,
   MANUAL_LOCATION_FAILED,
   MANUAL_LOCATION_SAVED,
+  PENDING_REPORT_DISCARDED,
+  PENDING_REPORT_RESTART_NEED_CONSENT,
+  TICKET_OPEN_BLOCKED,
+  TICKET_OPEN_FAILED,
   importSuccess,
+  pendingReportContinueFailed,
   VERSION_PROMPT,
   describeIpcError,
   stageMessage,
 } from "./copy";
+import type { ClipboardPort } from "./clipboard";
+import { systemClipboard } from "./clipboard";
 import { isUsableUploadSuccess, normalizeIpcError } from "./ipc";
 import type {
   AppInfo,
@@ -22,10 +29,13 @@ import type {
   FixKey,
   IpcClient,
   LocationManual,
+  PendingReportInfo,
   TraceFamily,
   Unlisten,
   UploadResult,
 } from "./ipc";
+import type { OpenerPort } from "./opener";
+import { resolveTicketUrl, systemOpener } from "./opener";
 import type { Store, UiError } from "./state";
 
 /** 前端控制器：串起 IPC 调用、状态更新与页面流转（视图只负责渲染）。 */
@@ -73,8 +83,18 @@ export interface AppController {
   uploadReport(): Promise<void>;
   /** 独立模式：导出报告 JSON。 */
   exportStandalone(): Promise<void>;
-  /** 上传/导出失败后的重试入口（按当前配置模式分派）。 */
+  /** 上传/导出失败后的重试入口（按当前配置模式分派；有 pending 时优先续传）。 */
   retryReport(): Promise<void>;
+  /** 复制文本到系统剪贴板（插件化；失败返回 false，由调用方提示手动复制）。 */
+  copyText(text: string): Promise<boolean>;
+  /** 打开工单链接（opener 插件化；仅 https/白名单域，失败提示复制链接）。 */
+  openTicket(url: string): Promise<void>;
+  /** A18：继续上传最近一次未上传报告（复用同一 bytes/hash）。 */
+  continuePendingReport(): Promise<void>;
+  /** A18：重新采集（保留原报告文件，新报告生成后替换 pending）。 */
+  restartAfterPending(): Promise<void>;
+  /** A18：丢弃最近一次未上传报告。 */
+  discardPendingReport(): Promise<void>;
   /** 版本检查（失败静默降级）。 */
   checkVersion(): Promise<void>;
   /** 日志开关（M1 占位，M2 生效）。 */
@@ -136,10 +156,38 @@ export function compareVersions(a: string, b: string): number {
   return 0;
 }
 
+/** 控制器可注入依赖（测试替身 / 非 Tauri 环境降级）。 */
+export interface ControllerDependencies {
+  /** 系统剪贴板（默认 tauri-plugin-clipboard-manager）。 */
+  readonly clipboard?: ClipboardPort;
+  /** 系统浏览器打开（默认 tauri-plugin-opener）。 */
+  readonly opener?: OpenerPort;
+}
+
 /** 创建控制器。 */
-export function createController(ipc: IpcClient, store: Store): AppController {
+export function createController(
+  ipc: IpcClient,
+  store: Store,
+  dependencies: ControllerDependencies = {},
+): AppController {
   const unlisteners: Unlisten[] = [];
   let disposed = false;
+  /** 用户已处理/丢弃本次启动的续传提示（事件晚到时不重复弹）。 */
+  let pendingDismissed = false;
+
+  const clipboard: ClipboardPort = dependencies.clipboard ?? systemClipboard;
+  const opener: OpenerPort = dependencies.opener ?? systemOpener;
+
+  /** 把未上传报告信息写入状态（事件/启动查询共用；已忽略时不重复提示）。 */
+  const applyPendingReport = (info: PendingReportInfo | null): void => {
+    if (info === null || pendingDismissed) {
+      return;
+    }
+    if (store.getState().pendingReport !== null) {
+      return;
+    }
+    store.setState({ pendingReport: info });
+  };
 
   const subscribeEvents = async (): Promise<void> => {
     try {
@@ -164,6 +212,33 @@ export function createController(ipc: IpcClient, store: Store): AppController {
         });
       });
       unlisteners.push(stopImport);
+      const stopImportFailed = await ipc.onImportFailed((payload) => {
+        if (disposed) {
+          return;
+        }
+        const normalized = normalizeIpcError({ code: payload.code, message: payload.code });
+        store.setState({
+          error: {
+            code: normalized.code,
+            message: normalized.message,
+            text: describeIpcError(normalized),
+          },
+        });
+      });
+      unlisteners.push(stopImportFailed);
+      const stopPending = await ipc.onPendingReportFound((payload) => {
+        if (disposed) {
+          return;
+        }
+        applyPendingReport({
+          bytes: payload.bytes,
+          hash: "",
+          ticket_no: payload.ticket_no,
+          created_at: payload.created_at,
+          path: "",
+        });
+      });
+      unlisteners.push(stopPending);
     } catch {
       // 非 Tauri 环境/旧后端可能没有事件能力：订阅失败不阻断主流程。
     }
@@ -190,6 +265,14 @@ export function createController(ipc: IpcClient, store: Store): AppController {
       }
     }
 
+    // A18/B10：启动读取最近一次未上传报告（事件 pending_report_found 之外的第二重兜底）。
+    let pendingReport: PendingReportInfo | null;
+    try {
+      pendingReport = await ipc.pendingReportGet();
+    } catch {
+      pendingReport = null;
+    }
+
     store.setState({
       ready: true,
       appInfo,
@@ -198,6 +281,7 @@ export function createController(ipc: IpcClient, store: Store): AppController {
       unsupportedPlatform: isUnsupportedPlatform(appInfo),
       error,
       screen: "detect",
+      pendingReport,
     });
     await subscribeEvents();
   };
@@ -228,13 +312,11 @@ export function createController(ipc: IpcClient, store: Store): AppController {
 
   const importFromClipboard = async (): Promise<void> => {
     try {
-      const clipboard = globalThis.navigator?.clipboard;
-      if (clipboard === undefined || typeof clipboard.readText !== "function") {
-        throw new Error("clipboard unavailable");
-      }
+      // T19：统一走 @tauri-apps/plugin-clipboard-manager（原生插件，非 navigator.clipboard）。
       const text = await clipboard.readText();
       await importFromText(text);
     } catch {
+      // 插件不可用/无权限时降级：保留手动粘贴入口。
       store.setState({ notice: "无法读取剪贴板，请在下方手动粘贴配置文本。" });
     }
   };
@@ -549,7 +631,13 @@ export function createController(ipc: IpcClient, store: Store): AppController {
     try {
       // 配合 Rust 修复：成功响应缺 code（如 {"ok":true}）时按失败兜底，不展示 undefined。
       const upload = normalizeUploadResult(await ipc.reportBuildAndUpload());
-      store.setState({ busy: false, upload });
+      // A18：上传成功由 Rust 清除 pending-report.json，前端同步清掉续传提示。
+      if (upload.ok) {
+        pendingDismissed = true;
+        store.setState({ busy: false, upload, pendingReport: null });
+      } else {
+        store.setState({ busy: false, upload });
+      }
     } catch (cause) {
       store.setState({ busy: false, error: toUiError(cause) });
     }
@@ -576,11 +664,105 @@ export function createController(ipc: IpcClient, store: Store): AppController {
   };
 
   const retryReport = async (): Promise<void> => {
+    // A18：存在未上传报告时优先续传（复用同一报告），避免用空会话重新组装报告。
+    if (store.getState().pendingReport !== null) {
+      await continuePendingReport();
+      return;
+    }
     if (store.getState().config === null) {
       await exportStandalone();
       return;
     }
     await uploadReport();
+  };
+
+  /** 复制文本到系统剪贴板（插件化；失败返回 false，由 UI 提示手动复制）。 */
+  const copyText = async (text: string): Promise<boolean> => {
+    try {
+      await clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  /** 打开工单链接（T19 opener）：相对路径按当前配置域补全，校验失败/打开失败提示复制。 */
+  const openTicket = async (url: string): Promise<void> => {
+    const { config } = store.getState();
+    const resolved = resolveTicketUrl(url, config?.server_host ?? "");
+    if (resolved === null) {
+      store.setState({ notice: TICKET_OPEN_BLOCKED, error: null });
+      return;
+    }
+    try {
+      await opener.open(resolved);
+      store.setState({ notice: null });
+    } catch {
+      store.setState({ notice: TICKET_OPEN_FAILED, error: null });
+    }
+  };
+
+  /** A18：继续上传最近一次未上传报告（复用 Rust 保存的同一 bytes/hash）。 */
+  const continuePendingReport = async (): Promise<void> => {
+    if (store.getState().busy) {
+      return;
+    }
+    store.setState({ busy: true, error: null, notice: null });
+    try {
+      const upload = normalizeUploadResult(await ipc.pendingReportRetry());
+      if (upload.ok) {
+        // Rust 已清除 pending；前端清提示并进入上传结果页展示成功信息。
+        pendingDismissed = true;
+        store.setState({
+          busy: false,
+          upload,
+          pendingReport: null,
+          screen: "upload",
+          exported: null,
+        });
+        return;
+      }
+      // 失败保持 pending：停留在首屏续传卡片，展示 BR-12 兜底文案（含保存路径）。
+      const savedPath = (upload as { saved_path?: unknown }).saved_path;
+      const fallback = pendingReportContinueFailed(typeof savedPath === "string" ? savedPath : "");
+      store.setState({
+        busy: false,
+        error: { code: upload.error.code, message: upload.error.message, text: fallback },
+      });
+    } catch (cause) {
+      store.setState({ busy: false, error: toUiError(cause) });
+    }
+  };
+
+  /** A18：重新采集（保留原报告文件；新报告生成后替换 pending）。 */
+  const restartAfterPending = async (): Promise<void> => {
+    const state = store.getState();
+    if (state.busy) {
+      return;
+    }
+    // 隐藏续传提示但**不删除** pending-report.json（新报告生成后会覆盖）。
+    pendingDismissed = true;
+    store.setState({ pendingReport: null, error: null, notice: null });
+    if (!state.privacyConsented) {
+      store.setState({ notice: PENDING_REPORT_RESTART_NEED_CONSENT });
+      return;
+    }
+    await startDetection();
+  };
+
+  /** A18：丢弃最近一次未上传报告。 */
+  const discardPendingReport = async (): Promise<void> => {
+    if (store.getState().busy) {
+      return;
+    }
+    store.setState({ busy: true, error: null, notice: null });
+    try {
+      await ipc.pendingReportDiscard();
+      pendingDismissed = true;
+      store.setState({ busy: false, pendingReport: null, notice: PENDING_REPORT_DISCARDED });
+    } catch (cause) {
+      store.setState({ busy: false, error: toUiError(cause) });
+    }
   };
 
   const checkVersion = async (): Promise<void> => {
@@ -651,6 +833,11 @@ export function createController(ipc: IpcClient, store: Store): AppController {
     uploadReport,
     exportStandalone,
     retryReport,
+    copyText,
+    openTicket,
+    continuePendingReport,
+    restartAfterPending,
+    discardPendingReport,
     checkVersion,
     toggleLogs,
     openSettings,

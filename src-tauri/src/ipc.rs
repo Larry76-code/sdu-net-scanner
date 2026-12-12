@@ -111,6 +111,8 @@ impl AppError {
 
 /// 应用级共享状态（Tauri manage）。
 pub struct AppState {
+    /// 应用数据目录（配置/报告导出/未上传报告同根）。
+    data_root: std::path::PathBuf,
     /// 当前配置存储。
     pub store: ConfigStore,
     /// 待确认导入（内存，不落盘；最多 8 条）。
@@ -136,10 +138,16 @@ pub struct AppState {
 impl AppState {
     /// 创建应用状态（安装 rustls 默认 provider）。
     pub fn new() -> Self {
+        Self::with_data_root(crate::config::default_server::data_root())
+    }
+
+    /// 使用指定数据目录创建应用状态（测试/注入用；配置、导出与未上传报告同根）。
+    pub fn with_data_root(root: std::path::PathBuf) -> Self {
         let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let http = crate::http::client_with_timeout(Duration::from_secs(15));
         Self {
-            store: ConfigStore::default_store(),
+            store: ConfigStore::at(root.clone()),
+            data_root: root,
             pending: Mutex::new(Vec::new()),
             pending_seq: AtomicU64::new(0),
             http,
@@ -150,6 +158,11 @@ impl AppState {
             manual_location: Mutex::new(None),
             fixes: Mutex::new(Vec::new()),
         }
+    }
+
+    /// 应用数据目录（报告导出 / 未上传报告 / 配置同根）。
+    pub fn data_root(&self) -> &std::path::Path {
+        &self.data_root
     }
 
     /// 生成预览 id（imp-1、imp-2 ...）。
@@ -449,12 +462,18 @@ pub struct ReportExportResult {
     pub bytes: usize,
 }
 
-/// ipc-contract §2.7：组装报告并上传；失败时兜底导出（saved_path 非空）。
-#[tauri::command(rename_all = "snake_case")]
-pub async fn report_build_and_upload(
-    state: State<'_, AppState>,
-) -> Result<ReportUploadResult, AppError> {
-    let snapshot = state.collect_snapshot();
+/// 组装报告所需的上下文（上传/导出/未上传报告持久化共用）。
+struct AssembledReport {
+    /// 已组装并裁剪的报告。
+    built: BuiltReport,
+    /// 当前配置（独立模式/配置损坏时为 None）。
+    config: Option<crate::config::store::LoadedConfig>,
+    /// 配置读取错误（损坏/过期时为 Some，用于失败兜底）。
+    load_error: Option<AppError>,
+}
+
+/// 从当前应用状态组装报告（缓存快照 -> report -> 修复记录 -> 裁剪）。
+fn assemble_report(state: &AppState) -> Result<AssembledReport, AppError> {
     let loaded = state.store.load();
     let (config, load_error) = match loaded {
         Ok(config) => (config, None),
@@ -463,6 +482,7 @@ pub async fn report_build_and_upload(
     let ticket_no = config
         .as_ref()
         .map(|loaded| loaded.payload.ticket_no().to_string());
+    let snapshot = state.collect_snapshot();
     let mut report_model = match state.full_snapshot() {
         Some(full) => report::build_from_full(ticket_no.as_deref(), &full),
         None => report::build_report(report::ReportInput {
@@ -478,10 +498,74 @@ pub async fn report_build_and_upload(
         .unwrap_or(report::MAX_REPORT_BYTES)
         .min(report::MAX_REPORT_BYTES);
     let built = report::finalize(report_model, limit)?;
+    Ok(AssembledReport {
+        built,
+        config,
+        load_error,
+    })
+}
+
+/// 把报告写入 `pending-report.json`（A18/B10）；失败只记日志，不阻断主流程。
+fn persist_pending_report(state: &AppState, built: &BuiltReport) {
+    let record =
+        match upload::pending::PendingReport::from_built(built, crate::timeutil::now_rfc3339()) {
+            Ok(record) => record,
+            Err(err) => {
+                tracing::warn!(code = %err.code, "未上传报告构造失败，跳过落盘");
+                return;
+            }
+        };
+    match upload::pending::write_at(state.data_root(), &record) {
+        Ok(path) => tracing::debug!(path = %path.display(), "未上传报告已落盘"),
+        Err(err) => tracing::warn!(code = %err.code, "未上传报告落盘失败（不阻断主流程）"),
+    }
+}
+
+/// 采集完成即落盘未上传报告：应用中途退出后下次启动可提示续传/重采（A18）。
+fn persist_pending_after_collect(state: &AppState) {
+    match assemble_report(state) {
+        Ok(assembled) => persist_pending_report(state, &assembled.built),
+        Err(err) => tracing::warn!(code = %err.code, "采集完成但报告组装失败，未落盘未上传报告"),
+    }
+}
+
+/// 上传成功后清除未上传报告（失败只记日志）。
+fn clear_pending_report(state: &AppState) {
+    match upload::pending::clear_at(state.data_root()) {
+        Ok(true) => tracing::info!("未上传报告已清除（上传成功）"),
+        Ok(false) => {}
+        Err(err) => tracing::warn!(code = %err.code, "清除未上传报告失败"),
+    }
+}
+
+/// ipc-contract §2.7：组装报告并上传；失败时兜底导出（saved_path 非空）。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn report_build_and_upload(
+    state: State<'_, AppState>,
+) -> Result<ReportUploadResult, AppError> {
+    build_and_upload_report(state.inner(), None).await
+}
+
+/// `report_build_and_upload` 的核心实现（命令体；集成测试可注入上报基地址）。
+///
+/// - `base_url_override`：仅供自动化验收注入不可达地址（A11 失败兜底），正常调用为 None；
+/// - 组装报告后先落盘 `pending-report.json`，上传成功再清除（A18/B10 中途退出续传）。
+pub async fn build_and_upload_report(
+    state: &AppState,
+    base_url_override: Option<&str>,
+) -> Result<ReportUploadResult, AppError> {
+    let AssembledReport {
+        built,
+        config,
+        load_error,
+    } = assemble_report(state)?;
     state.cache_report(built.clone());
+    // A18：先落盘未上传报告（上传/退出/导出失败都保留），上传成功后清除。
+    persist_pending_report(state, &built);
 
     if let Some(err) = load_error {
-        let path = upload::export_report(&built.bytes, built.ticket_no.as_deref())?;
+        let path =
+            upload::export_report_at(state.data_root(), &built.bytes, built.ticket_no.as_deref())?;
         let _ = crate::log::write_event(
             "warn",
             "upload",
@@ -490,7 +574,8 @@ pub async fn report_build_and_upload(
         return Ok(ReportUploadResult::failure(&err.code, &err.message, path));
     }
     let Some(config) = config else {
-        let path = upload::export_report(&built.bytes, built.ticket_no.as_deref())?;
+        let path =
+            upload::export_report_at(state.data_root(), &built.bytes, built.ticket_no.as_deref())?;
         let _ = crate::log::write_event("info", "upload", &[("result", "standalone_export")]);
         return Ok(ReportUploadResult::failure(
             codes::UPLOAD_FAILED,
@@ -500,7 +585,7 @@ pub async fn report_build_and_upload(
     };
 
     let request = upload::UploadRequest {
-        base_url: &config.payload.server.base_url,
+        base_url: base_url_override.unwrap_or(&config.payload.server.base_url),
         upload_path: &config.payload.server.upload_path,
         token: &config.payload.token.value,
         report_bytes: &built.bytes,
@@ -509,6 +594,7 @@ pub async fn report_build_and_upload(
     };
     match upload::upload_report(&state.http, request, &RetryPolicy::default()).await {
         Ok(success) => {
+            clear_pending_report(state);
             let bytes_text = built.bytes.len().to_string();
             let _ = crate::log::write_event(
                 "info",
@@ -518,7 +604,12 @@ pub async fn report_build_and_upload(
             Ok(ReportUploadResult::success(&built, success))
         }
         Err(err) => {
-            let path = upload::export_report(&built.bytes, built.ticket_no.as_deref())?;
+            // 失败保留 pending-report.json，同时导出兜底文件（BR-12 / A11）。
+            let path = upload::export_report_at(
+                state.data_root(),
+                &built.bytes,
+                built.ticket_no.as_deref(),
+            )?;
             let _ = crate::log::write_event(
                 "warn",
                 "upload",
@@ -534,27 +625,190 @@ pub async fn report_build_and_upload(
 pub fn report_export(state: State<'_, AppState>) -> Result<ReportExportResult, AppError> {
     let built = match state.cached_report() {
         Some(built) => built,
-        None => {
-            let snapshot = state.collect_snapshot();
-            let ticket_no = state
-                .store
-                .load()
-                .ok()
-                .flatten()
-                .map(|loaded| loaded.payload.ticket_no().to_string());
-            let mut model = report::build_report(report::ReportInput {
-                ticket_no: ticket_no.as_deref(),
-                snapshot: snapshot.as_ref(),
-            });
-            model.fixes = state.fixes();
-            report::finalize(model, report::MAX_REPORT_BYTES)?
-        }
+        None => assemble_report(&state)?.built,
     };
-    let path = upload::export_report(&built.bytes, built.ticket_no.as_deref())?;
+    // 独立模式导出同样视为“未上传报告”，供下次启动续传提示（A18）。
+    persist_pending_report(&state, &built);
+    let path =
+        upload::export_report_at(state.data_root(), &built.bytes, built.ticket_no.as_deref())?;
     Ok(ReportExportResult {
         path: path.to_string_lossy().to_string(),
         bytes: built.bytes.len(),
     })
+}
+
+/// 未上传报告信息（`pending_report_get` 返回；不含完整报告内容）。
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PendingReportInfo {
+    /// 报告字节数。
+    pub bytes: usize,
+    /// 报告 canonical sha256（续传复用同一 hash）。
+    pub hash: String,
+    /// 工单号（独立模式为 None）。
+    pub ticket_no: Option<String>,
+    /// 报告生成时间（RFC3339）。
+    pub created_at: String,
+    /// 本机 pending 文件路径（UI 兜底提示用）。
+    pub path: String,
+}
+
+/// ipc-contract §2.10：读取最近一次未上传报告；不存在/损坏返回 null（不阻塞启动）。
+#[tauri::command(rename_all = "snake_case")]
+pub fn pending_report_get(
+    state: State<'_, AppState>,
+) -> Result<Option<PendingReportInfo>, AppError> {
+    pending_report_info(&state)
+}
+
+/// `pending_report_get` 的核心实现。
+pub fn pending_report_info(state: &AppState) -> Result<Option<PendingReportInfo>, AppError> {
+    match upload::pending::read_at(state.data_root()) {
+        Ok(Some(record)) => Ok(Some(PendingReportInfo {
+            bytes: record.bytes,
+            hash: record.hash,
+            ticket_no: record.ticket_no,
+            created_at: record.created_at,
+            path: upload::pending::path_at(state.data_root())
+                .to_string_lossy()
+                .to_string(),
+        })),
+        Ok(None) => Ok(None),
+        Err(err) => {
+            tracing::warn!(code = %err.code, "读取未上传报告失败（按无报告处理）");
+            Ok(None)
+        }
+    }
+}
+
+/// ipc-contract §2.11：用同一报告 bytes/hash 重试上传；成功清除，失败保留 pending。
+#[tauri::command(rename_all = "snake_case")]
+pub async fn pending_report_retry(
+    state: State<'_, AppState>,
+) -> Result<ReportUploadResult, AppError> {
+    retry_pending_report(&state).await
+}
+
+/// `pending_report_retry` 的核心实现（命令体；单元测试直接调用）。
+pub async fn retry_pending_report(state: &AppState) -> Result<ReportUploadResult, AppError> {
+    let pending_path = upload::pending::path_at(state.data_root());
+    let Some(record) = upload::pending::read_at(state.data_root())? else {
+        return Err(AppError::new(
+            codes::UPLOAD_FAILED,
+            "没有待续传的未上传报告",
+        ));
+    };
+    // 续传必须复用同一报告：canonical 重编码 + hash 校验。
+    let built = record.to_built()?;
+    state.cache_report(built.clone());
+
+    let loaded = state.store.load();
+    let (config, load_error) = match loaded {
+        Ok(config) => (config, None),
+        Err(err) => (None, Some(err)),
+    };
+    if let Some(err) = load_error {
+        let _ = crate::log::write_event(
+            "warn",
+            "upload",
+            &[
+                ("result", "pending_retry_config_invalid"),
+                ("code", &err.code),
+            ],
+        );
+        return Ok(ReportUploadResult::failure(
+            &err.code,
+            &err.message,
+            pending_path,
+        ));
+    }
+    let Some(config) = config else {
+        return Ok(ReportUploadResult::failure(
+            codes::UPLOAD_FAILED,
+            "未导入工单配置，无法自动续传（未上传报告已保留，可导出后登录网页上传）",
+            pending_path,
+        ));
+    };
+
+    let request = upload::UploadRequest {
+        base_url: &config.payload.server.base_url,
+        upload_path: &config.payload.server.upload_path,
+        token: &config.payload.token.value,
+        report_bytes: &built.bytes,
+        report_hash: &built.hash,
+        tool_version: report::TOOL_VERSION,
+    };
+    match upload::upload_report(&state.http, request, &RetryPolicy::default()).await {
+        Ok(success) => {
+            clear_pending_report(state);
+            let _ = crate::log::write_event("info", "upload", &[("result", "pending_retry_ok")]);
+            Ok(ReportUploadResult::success(&built, success))
+        }
+        Err(err) => {
+            // 失败保持 pending：报告未上传，下次启动/再次点击仍可续传（A18）。
+            let _ = crate::log::write_event(
+                "warn",
+                "upload",
+                &[("result", "pending_retry_failed"), ("code", err.code())],
+            );
+            Ok(ReportUploadResult::failure(
+                err.code(),
+                &err.message,
+                pending_path,
+            ))
+        }
+    }
+}
+
+/// ipc-contract §2.12：丢弃未上传报告；返回 {ok, cleared}。
+#[tauri::command(rename_all = "snake_case")]
+pub fn pending_report_discard(state: State<'_, AppState>) -> Result<serde_json::Value, AppError> {
+    let cleared = discard_pending_report(&state)?;
+    Ok(serde_json::json!({"ok": true, "cleared": cleared}))
+}
+
+/// `pending_report_discard` 的核心实现。
+pub fn discard_pending_report(state: &AppState) -> Result<bool, AppError> {
+    let cleared = upload::pending::clear_at(state.data_root())?;
+    let _ = crate::log::write_event(
+        "info",
+        "upload",
+        &[(
+            "result",
+            if cleared {
+                "pending_discarded"
+            } else {
+                "pending_absent"
+            },
+        )],
+    );
+    Ok(cleared)
+}
+
+/// 启动时检测未上传报告：存在则 emit `pending_report_found`（A18/B10）。
+///
+/// 事件在 webview 完成前端订阅后送达（延迟 600ms）；前端启动时也会调用
+/// `pending_report_get` 兜底，二者任一存在即可展示续传提示。
+pub fn setup_pending_report(app: &AppHandle) {
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(600)).await;
+        let state = handle.state::<AppState>();
+        match upload::pending::read_at(state.data_root()) {
+            Ok(Some(record)) => {
+                let payload = record.event_payload();
+                match handle.emit("pending_report_found", payload) {
+                    Ok(()) => tracing::info!(
+                        bytes = record.bytes,
+                        ticket_no = record.ticket_no.as_deref().unwrap_or(""),
+                        "启动发现未上传报告，已通知前端续传提示"
+                    ),
+                    Err(err) => tracing::warn!(%err, "emit pending_report_found 失败"),
+                }
+            }
+            Ok(None) => {}
+            Err(err) => tracing::warn!(code = %err.code, "启动检测未上传报告失败"),
+        }
+    });
 }
 
 /// collect_minimal 返回结构（ipc-contract §2.6）。
@@ -727,6 +981,8 @@ pub async fn collect_minimal(
         collect::collect_minimal(platform::current(), &prober, &targets, run_id, &progress).await?;
     let summary = CollectSummary::from_snapshot(&snapshot);
     state.set_collect(snapshot);
+    // A18/B10：采集完成即落盘未上传报告，应用中途退出后下次启动提示续传/重采。
+    persist_pending_after_collect(&state);
     Ok(summary)
 }
 
@@ -927,6 +1183,8 @@ pub async fn collect_full(
     state.clear_collect_cancel(&run_id);
     let view = collect_full_contract(&result);
     state.set_full(result);
+    // A18/B10：采集完成即落盘未上传报告（新报告替换旧 pending），供退出后续传提示。
+    persist_pending_after_collect(&state);
     Ok(view)
 }
 
@@ -1175,8 +1433,56 @@ pub(crate) async fn handle_import_text(app: &AppHandle, text: String, source: &'
 mod tests {
     use super::*;
     use crate::config::signature;
-    use crate::config::test_support::{base_payload, TestSigner};
+    use crate::config::test_support::{
+        base_payload, spawn_http_mock, MockResponse, TempDir, TestSigner,
+    };
     use proptest::prelude::*;
+
+    /// 构造一个“令牌已过期”的上传令牌（上传前快速判定直接失败，测试无需真实网络）。
+    fn expired_token_value() -> String {
+        let payload = serde_json::json!({
+            "tid": 1,
+            "jti": "unit-test",
+            "kid": "unit-test",
+            "exp": "2000-01-01T00:00:00Z",
+        });
+        let bytes = serde_json::to_vec(&payload).expect("序列化令牌 payload");
+        format!("v1.{}.deadbeef", crate::encoding::encode_b64url(&bytes))
+    }
+
+    /// 测试签名器 kid 计数器（并行测试必须使用不同 kid，避免公钥表覆盖）。
+    static NEXT_KID: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+    /// 构造已保存配置的应用状态（数据目录 = 临时目录）。
+    fn configured_state(dir: &TempDir, base_url: &str, token_value: &str) -> AppState {
+        let state = AppState::with_data_root(dir.path().to_path_buf());
+        let kid = format!(
+            "test-ipc-a18-{}-{}",
+            std::process::id(),
+            NEXT_KID.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        );
+        let signer = TestSigner::new(&kid);
+        let mut payload = base_payload();
+        payload["server"]["base_url"] = serde_json::Value::String(base_url.to_string());
+        payload["token"]["value"] = serde_json::Value::String(token_value.to_string());
+        let verified = signature::verify_envelope(&signer.envelope(payload)).expect("合法信封");
+        state.store.save(&verified, "unit-test").expect("保存配置");
+        state
+    }
+
+    fn built_report() -> BuiltReport {
+        report::build_trimmed(report::ReportInput {
+            ticket_no: Some("ZX-20260308-0001"),
+            snapshot: None,
+        })
+        .expect("组装最小报告")
+    }
+
+    fn write_pending(dir: &TempDir, built: &BuiltReport) {
+        let record = upload::pending::PendingReport::from_built(built, "2026-12-13T04:00:00+08:00")
+            .expect("构造 pending");
+        upload::pending::write_at(dir.path(), &record).expect("写入 pending");
+    }
 
     #[test]
     fn error_serializes_to_contract_shape() {
@@ -1243,8 +1549,8 @@ mod tests {
             .collect();
         assert_eq!(
             command_attrs.len(),
-            16,
-            "M2+T17 命令数应为 16（ipc-contract §2.1-2.9 + §2A.1-2A.4 + 日志开关）"
+            19,
+            "命令数应为 19（ipc-contract §2.1-2.9 + §2A.1-2A.4 + 日志开关 + A18 未上传报告 3 命令）"
         );
         for attr in &command_attrs {
             assert!(
@@ -1391,5 +1697,152 @@ mod tests {
         }
         assert!(state.take_pending("imp-0").is_none(), "最旧预览应被丢弃");
         assert!(state.take_pending("imp-9").is_some());
+    }
+
+    #[test]
+    fn pending_report_info_is_none_without_file() {
+        let dir = TempDir::new();
+        let state = AppState::with_data_root(dir.path().to_path_buf());
+        assert!(pending_report_info(&state).expect("读取应成功").is_none());
+    }
+
+    #[test]
+    fn pending_report_info_exposes_metadata_only() {
+        let dir = TempDir::new();
+        let state = AppState::with_data_root(dir.path().to_path_buf());
+        let built = built_report();
+        write_pending(&dir, &built);
+        let info = pending_report_info(&state)
+            .expect("读取应成功")
+            .expect("pending 必须存在");
+        assert_eq!(info.bytes, built.bytes.len());
+        assert_eq!(info.hash, built.hash);
+        assert_eq!(info.ticket_no.as_deref(), Some("ZX-20260308-0001"));
+        assert!(info.path.ends_with("pending-report.json"));
+    }
+
+    #[tokio::test]
+    async fn upload_success_clears_pending_report() {
+        let dir = TempDir::new();
+        let body = serde_json::json!({
+            "ok": true,
+            "code": "DIAG-TEST01",
+            "ticket_no": "ZX-20260308-0001",
+        })
+        .to_string();
+        let server = spawn_http_mock(vec![MockResponse::json(200, body)]).await;
+        let state = configured_state(&dir, &server.base_url, "v1.not-a-token");
+        let result = build_and_upload_report(&state, None)
+            .await
+            .expect("命令体必须返回结果");
+        assert!(result.ok, "上传应成功");
+        assert!(result.saved_path.is_none());
+        let cached = state.cached_report().expect("上传后必须缓存报告");
+        assert_eq!(result.report_hash.as_deref(), Some(cached.hash.as_str()));
+        assert_eq!(result.report_bytes, Some(cached.bytes.len()));
+        assert!(
+            upload::pending::read_at(dir.path())
+                .expect("读取 pending")
+                .is_none(),
+            "上传成功后应清除 pending-report.json"
+        );
+        assert_eq!(server.requests().len(), 1);
+    }
+
+    #[tokio::test]
+    async fn upload_failure_keeps_pending_and_returns_saved_path() {
+        let dir = TempDir::new();
+        let state = configured_state(&dir, "http://127.0.0.1:1", &expired_token_value());
+        let result = build_and_upload_report(&state, None)
+            .await
+            .expect("命令体必须返回结果");
+        assert!(!result.ok, "令牌过期必须失败");
+        let saved_path = result
+            .saved_path
+            .clone()
+            .expect("失败必须有兜底 saved_path");
+        let saved = std::path::PathBuf::from(&saved_path);
+        assert!(saved.exists(), "兜底导出文件必须存在: {saved_path}");
+        let value: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&saved).expect("读取兜底文件"))
+                .expect("兜底文件必须是合法 JSON");
+        assert_eq!(value["schema_version"], 1);
+        assert_eq!(value["ticket"]["no"], "ZX-20260308-0001");
+
+        let pending = upload::pending::read_at(dir.path())
+            .expect("读取 pending")
+            .expect("上传失败必须保留 pending-report.json");
+        assert_eq!(pending.ticket_no.as_deref(), Some("ZX-20260308-0001"));
+        let rebuilt = pending.to_built().expect("pending 必须可恢复");
+        assert_eq!(rebuilt.hash.len(), 64);
+    }
+
+    #[tokio::test]
+    async fn pending_retry_reuses_same_bytes_and_hash_then_clears() {
+        let dir = TempDir::new();
+        let body = serde_json::json!({"ok": true, "code": "DIAG-RETRY1"}).to_string();
+        let server = spawn_http_mock(vec![MockResponse::json(200, body)]).await;
+        let state = configured_state(&dir, &server.base_url, "v1.not-a-token");
+        let built = built_report();
+        write_pending(&dir, &built);
+
+        let info = pending_report_info(&state)
+            .expect("读取应成功")
+            .expect("pending 必须存在");
+        assert_eq!(info.hash, built.hash);
+
+        let result = retry_pending_report(&state)
+            .await
+            .expect("续传必须返回结果");
+        assert!(result.ok, "续传应成功");
+        assert_eq!(result.report_hash.as_deref(), Some(built.hash.as_str()));
+        assert_eq!(result.report_bytes, Some(built.bytes.len()));
+
+        let requests = server.requests();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].body, built.bytes, "续传必须复用同一报告 bytes");
+        assert!(
+            upload::pending::read_at(dir.path())
+                .expect("读取 pending")
+                .is_none(),
+            "续传成功后应清除 pending"
+        );
+    }
+
+    #[tokio::test]
+    async fn pending_retry_failure_keeps_pending_and_saved_path() {
+        let dir = TempDir::new();
+        let state = configured_state(&dir, "http://127.0.0.1:1", &expired_token_value());
+        let built = built_report();
+        write_pending(&dir, &built);
+
+        let result = retry_pending_report(&state)
+            .await
+            .expect("续传必须返回结果");
+        assert!(!result.ok, "令牌过期必须失败");
+        let saved_path = result.saved_path.clone().expect("失败必须返回兜底路径");
+        assert!(saved_path.ends_with("pending-report.json"));
+        assert!(
+            upload::pending::read_at(dir.path())
+                .expect("读取 pending")
+                .is_some(),
+            "续传失败必须保留 pending"
+        );
+    }
+
+    #[test]
+    fn discard_pending_report_removes_file() {
+        let dir = TempDir::new();
+        let state = AppState::with_data_root(dir.path().to_path_buf());
+        let built = built_report();
+        write_pending(&dir, &built);
+        assert!(discard_pending_report(&state).expect("丢弃应成功"));
+        assert!(upload::pending::read_at(dir.path())
+            .expect("读取")
+            .is_none());
+        assert!(
+            !discard_pending_report(&state).expect("重复丢弃应成功"),
+            "已无文件"
+        );
     }
 }
