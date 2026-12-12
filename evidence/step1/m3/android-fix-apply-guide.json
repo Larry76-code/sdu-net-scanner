@@ -1,0 +1,1 @@
+{"key":"dns","result":"skipped","detail":"当前平台不支持自动修改 DNS，请按引导在系统设置中修改","original":{"servers":["10.0.2.3","fec0::3","10.0.2.4"]},"restored":false}

@@ -1,0 +1,1 @@
+[{"key":"clock","abnormal":false,"detected":{"skew_sec":4},"needs_privilege":false,"options":[]},{"key":"proxy","abnormal":false,"detected":{"enabled":false,"reachable":null},"needs_privilege":false,"options":[]},{"key":"dns","abnormal":false,"detected":{"ok":true,"servers":["10.0.2.3","fec0::3","10.0.2.4"]},"needs_privilege":false,"options":[]}]

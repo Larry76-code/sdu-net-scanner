@@ -1,0 +1,15 @@
+# M3 Android 构建产物（T22）
+# gradle: 9.9.2 (wrapper) / ndk: 29.0.13846066 / sdk: 37
+
+label=x86_64 debug universal
+path=F:\SDU-Ticket-System\.wt\scanner\m3\src-tauri\gen\android\app\build\outputs\apk\universal\debug\app-universal-debug.apk
+bytes=396043413
+sha256=004DF3710E7701787A18103C8550C7BFC2D3CB564F9135F5E67589E5356CD136
+built_at=2026-12-13T04:22:01.7537210+08:00
+
+label=aarch64 release
+path=F:\SDU-Ticket-System\.wt\scanner\m3\src-tauri\gen\android\app\build\outputs\apk\universal\release\app-universal-release-unsigned.apk
+bytes=11690395
+sha256=3AC4CD500277D1A2B2B24C19F4118120C9FAB984C10D69B1C44CEBE36CCF17DF
+built_at=2026-12-13T04:25:01.9570023+08:00
+
