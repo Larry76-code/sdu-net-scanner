@@ -62,12 +62,13 @@ export function renderSettingsStep(props: SettingsStepProps): HTMLElement {
   checkbox.addEventListener("change", () => props.onToggleLogs(checkbox.checked));
   const toggleRow = el("label", { className: "toggle-row" }, [
     checkbox,
-    el("span", { text: "启用匿名日志上报（M2 起生效，不含 PII）" }),
+    el("span", { text: "启用匿名日志上报（本地占位：仅保存开关，不含 PII）" }),
   ]);
 
   const reportsCard = createCard(
     "上报与日志",
     toggleRow,
+    muted("日志开关为本地占位：T20 接入日志上报命令后生效；关闭不影响诊断与上报报告。"),
     actions(
       actionButton("检查新版本", "check-version", props.onCheckVersion, {
         variant: "secondary",
@@ -87,7 +88,7 @@ export function renderSettingsStep(props: SettingsStepProps): HTMLElement {
       reportsCard.append(muted("当前已是最新版本。"));
     }
   }
-  reportsCard.append(muted("版本检查只提示、不自动更新；日志上报可随时关闭。"));
+  reportsCard.append(muted("版本检查只提示、不自动更新；有新版本时建议从下载页重新下载。"));
 
   const aboutCard = createCard("关于");
   if (props.appInfo === null) {

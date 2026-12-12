@@ -107,8 +107,23 @@ export interface CollectSummary {
   readonly cancelled?: boolean;
 }
 
-/** 采集阶段（collect_progress.stage）。 */
-export type CollectStage = "precheck" | "adapters" | "system" | "done";
+/**
+ * 采集阶段（collect_progress.stage，ipc-contract §2A.1/§3）。
+ *
+ * M1 只有 precheck/adapters/system/done；M2 全量采集扩展为 9 个阶段，
+ * 顺序即 UI 进度展示顺序：precheck → adapters → system → wifi → location →
+ * perf → traceroute → speed → done。
+ */
+export type CollectStage =
+  | "precheck"
+  | "adapters"
+  | "system"
+  | "wifi"
+  | "location"
+  | "perf"
+  | "traceroute"
+  | "speed"
+  | "done";
 
 /** `collect_progress` 事件 payload。 */
 export interface CollectProgress {
@@ -167,6 +182,391 @@ export interface VersionCheck {
   readonly min_supported: string;
   readonly download_page: string;
   readonly default_base_url: string | null;
+}
+
+/* ---------------------------------------------------------------------------
+ * M2（Windows 全量）命令类型（ipc-contract §2A）
+ *
+ * 纪律：字段名一律 snake_case；时间 ISO8601；禁止 float——坐标精度用
+ * accuracy_dm（分米）、速率用 link_speed_kbps / down_kbps（千比特每秒）等整数表示。
+ * ------------------------------------------------------------------------- */
+
+/** 采集目标（collect_full 的 targets 参数，ipc-contract §2A.1）。 */
+export interface CollectTarget {
+  readonly key: string;
+  readonly host: string;
+}
+
+/** collect_full 可选参数；timeout_ms 默认 90000。 */
+export interface CollectFullOptions {
+  readonly targets?: readonly CollectTarget[];
+  readonly timeoutMs?: number;
+}
+
+/** 网卡类型。 */
+export type AdapterType = "wifi" | "ethernet" | "virtual" | "vpn";
+
+/** 网卡状态。 */
+export type AdapterStatus = "up" | "down";
+
+/** 网卡驱动信息。 */
+export interface AdapterDriver {
+  readonly name: string;
+  readonly version: string;
+  readonly date: string;
+}
+
+/** M2 网卡信息（§2A.1 network.adapters）。 */
+export interface NetworkAdapter {
+  readonly name: string;
+  readonly type: AdapterType;
+  readonly mac: string;
+  readonly driver?: AdapterDriver | null;
+  readonly status: AdapterStatus;
+  /** 链路协商速率（kbps，整数；禁止 float）。 */
+  readonly link_speed_kbps: number;
+  readonly ipv4: readonly string[];
+  readonly gateway: string | null;
+  readonly dns: readonly string[];
+  readonly mtu: number;
+  readonly is_virtual: boolean;
+}
+
+/** 路由表条目。 */
+export interface RouteEntry {
+  readonly dst: string;
+  readonly gateway: string;
+  readonly iface: string;
+  readonly metric: number;
+}
+
+/** 代理类型。 */
+export type ProxyType = "http" | "socks" | "pac";
+
+/** 系统代理状态（§2A.1 network.proxy）。 */
+export interface ProxyInfo {
+  readonly enabled: boolean;
+  readonly type: ProxyType;
+  readonly host: string;
+  readonly port: number;
+  readonly pac: string;
+  readonly sources: readonly string[];
+  readonly reachable: boolean;
+}
+
+/** 单个 DNS 服务器的可用性探测。 */
+export interface DnsQuery {
+  readonly server: string;
+  readonly ok: boolean;
+  readonly rtt_ms: number;
+}
+
+/** DoH/DoT 检测结果（只提示，不自动修改）。 */
+export interface DohInfo {
+  readonly detected: boolean;
+  readonly evidence: readonly string[];
+}
+
+/** DNS 状态（§2A.1 network.dns）。 */
+export interface DnsInfo {
+  readonly servers: readonly string[];
+  readonly queries: readonly DnsQuery[];
+  readonly doh: DohInfo;
+}
+
+/** 网络分区（§2A.1 network）。 */
+export interface NetworkInfo {
+  readonly adapters: readonly NetworkAdapter[];
+  readonly routes: readonly RouteEntry[];
+  readonly proxy: ProxyInfo;
+  readonly dns: DnsInfo;
+}
+
+/** WiFi 扫描状态：ok / 权限被拒（B4）/ 无无线网卡（B3）。 */
+export type WifiScanStatus = "ok" | "denied" | "no_hardware";
+
+/** WiFi 频段标记。 */
+export type WifiBand = "2.4G" | "5G" | "6G";
+
+/** 当前连接的 AP（§2A.1 wifi.current）。 */
+export interface WifiCurrentAp {
+  readonly ssid: string;
+  readonly bssid: string;
+  readonly rssi_dbm: number;
+  readonly frequency_mhz: number;
+  readonly channel: number;
+  readonly width_mhz: number;
+  readonly standard: string;
+  readonly security: string;
+  /** 协商速率（kbps，整数；禁止 float）。 */
+  readonly link_speed_kbps: number;
+}
+
+/** 周边 AP 扫描条目（§2A.1 wifi.scan[]）。 */
+export interface WifiScanEntry {
+  readonly ssid: string;
+  readonly bssid: string;
+  readonly rssi_dbm: number;
+  readonly frequency_mhz: number;
+  readonly band: WifiBand;
+  readonly channel: number;
+  readonly width_mhz: number;
+  readonly standard: string;
+  readonly security: string;
+  readonly hidden: boolean;
+}
+
+/** WiFi 分区（§2A.1 wifi）。 */
+export interface WifiInfo {
+  readonly scan_status: WifiScanStatus;
+  readonly current: WifiCurrentAp | null;
+  readonly scan: readonly WifiScanEntry[];
+}
+
+/** 定位来源：系统定位 / 基站 / WiFi / IP 归属 / 手动。 */
+export type LocationSource = "system" | "cell" | "wifi" | "ip" | "manual";
+
+/** 单次定位结果（§2A.1 location.primary；坐标为 E6 整数，精度为分米）。 */
+export interface LocationFix {
+  readonly source: LocationSource;
+  readonly lat_e6: number;
+  readonly lng_e6: number;
+  readonly accuracy_dm: number;
+  readonly timestamp: string;
+}
+
+/** 其他定位来源（同一份报告保留全部来源，不做合并覆盖）。 */
+export interface LocationSourceEntry {
+  readonly source: LocationSource;
+  readonly lat_e6?: number;
+  readonly lng_e6?: number;
+  readonly accuracy_dm?: number;
+  readonly timestamp?: string;
+  readonly detail?: string;
+}
+
+/** 手动兜底定位（校区/楼栋/房间）。 */
+export interface LocationManual {
+  readonly campus_code: string;
+  readonly building: string;
+  readonly room: string;
+}
+
+/** 定位分区（§2A.1 location）。 */
+export interface LocationInfo {
+  readonly primary: LocationFix | null;
+  readonly all_sources: readonly LocationSourceEntry[];
+  readonly manual: LocationManual | null;
+  readonly ap_fingerprint: string | null;
+}
+
+/** 设备类型。 */
+export type DeviceType = "laptop" | "desktop" | "phone";
+
+/** 设备信息（不含序列号）。 */
+export interface SystemDevice {
+  readonly manufacturer: string;
+  readonly model: string;
+  readonly type: DeviceType;
+}
+
+/** CPU 信息。 */
+export interface SystemCpu {
+  readonly model: string;
+  readonly arch: string;
+  readonly cores_physical: number;
+  readonly cores_logical: number;
+}
+
+/** 电池信息。 */
+export interface SystemBattery {
+  readonly present: boolean;
+  readonly percent: number;
+  readonly charging: boolean;
+}
+
+/** 操作系统信息。 */
+export interface SystemOs {
+  readonly name: string;
+  readonly version: string;
+  readonly build: string;
+  readonly vm: boolean;
+}
+
+/** 时间/时区信息；skew_sec 为与服务器时间偏差（秒）。 */
+export interface SystemTimeInfo {
+  readonly timezone: string;
+  readonly local: string;
+  readonly utc_offset_min: number;
+  readonly skew_sec: number;
+  readonly uptime_seconds: number;
+}
+
+/** 显示/语言信息。 */
+export interface SystemDisplay {
+  readonly screen: string;
+  readonly language: string;
+}
+
+/** M2 系统信息分区（§2A.1 system）。 */
+export interface SystemInfo {
+  readonly device: SystemDevice;
+  readonly cpu: SystemCpu;
+  readonly memory_total_mb: number;
+  readonly disk_total_gb: number;
+  readonly disk_free_gb: number;
+  readonly gpu: string;
+  readonly battery: SystemBattery;
+  readonly os: SystemOs;
+  readonly time: SystemTimeInfo;
+  readonly display: SystemDisplay;
+}
+
+/** 探测方式：ICMP，或以 TCP 兜底（ICMP 被屏蔽时）。 */
+export type PerfMethod = "icmp" | "tcp";
+
+/** 延迟/抖动/丢包统计（§2A.1 perf.targets[]）。 */
+export interface PerfTarget {
+  readonly key: string;
+  readonly host: string;
+  readonly method: PerfMethod;
+  readonly sent: number;
+  readonly received: number;
+  readonly loss_pct: number;
+  readonly min_ms: number;
+  readonly median_ms: number;
+  readonly p90_ms: number;
+  readonly max_ms: number;
+  readonly jitter_ms: number;
+}
+
+/** 延迟分区（§2A.1 perf）。 */
+export interface PerfInfo {
+  readonly targets: readonly PerfTarget[];
+}
+
+/** Tracert 地址族。 */
+export type TraceFamily = "v4" | "v6";
+
+/** Tracert 探测方式。 */
+export type TraceMethod = "icmp" | "udp";
+
+/** 单跳统计（addrs 为空表示该跳超时，UI 以 * 行展示）。 */
+export interface TraceHop {
+  readonly ttl: number;
+  readonly addrs: readonly string[];
+  readonly sent: number;
+  readonly recv: number;
+  readonly loss_pct: number;
+  readonly min_ms: number;
+  readonly median_ms: number;
+  readonly max_ms: number;
+  readonly jitter_ms: number;
+}
+
+/** 单个目标的 Tracert 结果（§2A.1 traceroute[]）。 */
+export interface TracerouteResult {
+  readonly key: string;
+  readonly target: string;
+  readonly family: TraceFamily;
+  readonly method: TraceMethod;
+  readonly reached: boolean;
+  readonly hops: readonly TraceHop[];
+}
+
+/** 测速状态：ok / 不可达（B6）/ 跳过。 */
+export type SpeedStatus = "ok" | "unreachable" | "skipped";
+
+/** 测速分区（§2A.1 speed；速率为 kbps 整数，禁止 float）。 */
+export interface SpeedResult {
+  readonly status: SpeedStatus;
+  readonly down_kbps: number;
+  readonly up_kbps: number;
+  readonly ping_ms: number;
+  readonly jitter_ms: number;
+  readonly server: string;
+  readonly elapsed_ms: number;
+}
+
+/** collect_full 返回的 M2 全量采集结果（§2A.1）。 */
+export interface CollectFull {
+  readonly run_id: string;
+  readonly started_at: string;
+  readonly finished_at: string;
+  readonly cancelled: boolean;
+  readonly precheck: PrecheckResult;
+  readonly network: NetworkInfo;
+  readonly wifi: WifiInfo;
+  readonly location: LocationInfo;
+  readonly system: SystemInfo;
+  readonly perf: PerfInfo;
+  readonly traceroute: readonly TracerouteResult[];
+  readonly speed: SpeedResult;
+}
+
+/** cancel_collect 返回（§2A.1：已完成的阶段保留，B9）。 */
+export interface CancelCollectResult {
+  readonly cancelled: boolean;
+}
+
+/** 修复项标识（时钟 / 代理 / DNS）。 */
+export type FixKey = "clock" | "proxy" | "dns";
+
+/** fix_detect 的 detected 字段（不同 key 的字段不同，按 key 读取）。 */
+export interface FixDetected {
+  /** clock：与服务器时间偏差（秒）。 */
+  readonly skew_sec?: number;
+  /** proxy：是否启用了代理。 */
+  readonly enabled?: boolean;
+  /** proxy：代理是否可达。 */
+  readonly reachable?: boolean;
+  /** dns：当前系统 DNS 列表。 */
+  readonly servers?: readonly string[];
+  /** dns：所有系统 DNS 是否可用（全部失败为 false）。 */
+  readonly ok?: boolean;
+}
+
+/** 修复选项（§2A.2）。 */
+export interface FixOption {
+  readonly id: string;
+  readonly label: string;
+  /** 需要用户输入时的提示（如 host:port / ip）。 */
+  readonly requires_value?: string;
+  /** 预设可选值（如 DNS 预设服务器列表）。 */
+  readonly values?: readonly string[];
+}
+
+/** fix_detect 返回的单项检测结果（§2A.2）。 */
+export interface FixDetectItem {
+  readonly key: FixKey;
+  readonly abnormal: boolean;
+  readonly detected: FixDetected;
+  readonly needs_privilege: boolean;
+  readonly options: readonly FixOption[];
+}
+
+/** fix_apply 结果枚举（§2A.3）。 */
+export type FixApplyStatus = "fixed" | "changed" | "disabled" | "failed" | "denied" | "skipped";
+
+/** fix_apply 返回（§2A.3；restored=true 表示失败/取消后已回滚原值）。 */
+export interface FixApplyResult {
+  readonly key: FixKey;
+  readonly result: FixApplyStatus;
+  readonly detail: string;
+  readonly original: FixDetected;
+  readonly restored: boolean;
+}
+
+/** fix_apply 入参（§2A.3）。 */
+export interface FixApplyRequest {
+  readonly key: FixKey;
+  readonly optionId: string;
+  readonly value?: string;
+}
+
+/** location_manual_set 返回（§2A.4）。 */
+export interface LocationManualResult {
+  readonly ok: boolean;
 }
 
 /** 事件解绑函数。 */
@@ -265,6 +665,16 @@ export interface IpcClient {
   reportExport(): Promise<ExportResult>;
   /** 版本检查；失败返回 null（§2.9）。 */
   versionCheck(): Promise<VersionCheck | null>;
+  /** 全量采集（§2A.1）；进度由 onCollectProgress 事件驱动。 */
+  collectFull(options?: CollectFullOptions): Promise<CollectFull>;
+  /** 取消采集；已完成的阶段保留（§2A.1，B9）。 */
+  cancelCollect(runId: string): Promise<CancelCollectResult>;
+  /** 检测时钟/代理/DNS（§2A.2）。 */
+  fixDetect(): Promise<readonly FixDetectItem[]>;
+  /** 应用单项修复；失败/取消会回滚并返回 restored=true（§2A.3）。 */
+  fixApply(request: FixApplyRequest): Promise<FixApplyResult>;
+  /** 手动兜底定位（§2A.4）。 */
+  locationManualSet(manual: LocationManual): Promise<LocationManualResult>;
   /** 订阅采集进度事件（§3）。 */
   onCollectProgress(handler: (progress: CollectProgress) => void): Promise<Unlisten>;
   /** 订阅配置待导入事件（§3）。 */
@@ -295,6 +705,38 @@ export function createIpc(dependencies: IpcDependencies = {}): IpcClient {
     reportBuildAndUpload: () => run<UploadResult>("report_build_and_upload"),
     reportExport: () => run<ExportResult>("report_export"),
     versionCheck: () => run<VersionCheck | null>("version_check"),
+    collectFull: (options) => {
+      // 契约参数为可选（targets / timeout_ms）；未传时下发空对象，避免 undefined 序列化问题。
+      const args: Record<string, unknown> = {};
+      if (options?.targets !== undefined) {
+        args["targets"] = options.targets.map((target) => ({
+          key: target.key,
+          host: target.host,
+        }));
+      }
+      if (options?.timeoutMs !== undefined) {
+        args["timeout_ms"] = options.timeoutMs;
+      }
+      return run<CollectFull>("collect_full", args);
+    },
+    cancelCollect: (runId) => run<CancelCollectResult>("cancel_collect", { run_id: runId }),
+    fixDetect: () => run<readonly FixDetectItem[]>("fix_detect"),
+    fixApply: (request) => {
+      const args: Record<string, unknown> = {
+        key: request.key,
+        option_id: request.optionId,
+      };
+      if (request.value !== undefined) {
+        args["value"] = request.value;
+      }
+      return run<FixApplyResult>("fix_apply", args);
+    },
+    locationManualSet: (manual) =>
+      run<LocationManualResult>("location_manual_set", {
+        campus_code: manual.campus_code,
+        building: manual.building,
+        room: manual.room,
+      }),
     onCollectProgress: (handler) => subscribe<CollectProgress>(EVENT_COLLECT_PROGRESS, handler),
     onImportPending: (handler) => subscribe<ImportPendingPayload>(EVENT_IMPORT_PENDING, handler),
   };

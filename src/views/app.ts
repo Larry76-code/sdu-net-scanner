@@ -8,8 +8,9 @@ import { SCREENS } from "../steps";
 import type { ScreenId } from "../steps";
 import { renderCollectStep } from "../steps/collect-step";
 import { renderDetectStep } from "../steps/detect-step";
+import { renderFixStep } from "../steps/fix-step";
 import { renderImportStep } from "../steps/import-step";
-import { renderResultStep } from "../steps/result-step";
+import { renderMinimalResultStep, renderResultStep } from "../steps/result-step";
 import { renderSettingsStep } from "../steps/settings-step";
 import { renderUploadStep } from "../steps/upload-step";
 import { banner, createCard, el, muted } from "./dom";
@@ -68,7 +69,7 @@ export function createAppView(root: HTMLElement, client: IpcClient): AppControll
       chip.textContent = "独立模式";
       chip.dataset["mode"] = "standalone";
     } else {
-      chip.textContent = `工单 ${state.config.ticket_no}`;
+      chip.textContent = "工单 " + state.config.ticket_no;
       chip.dataset["mode"] = "configured";
     }
     const inSettings = state.screen === "settings";
@@ -77,7 +78,7 @@ export function createAppView(root: HTMLElement, client: IpcClient): AppControll
 
     renderBanners(banners, state);
     main.replaceChildren(renderScreen(state, controller, draftImportText));
-    document.title = `${screenTitle(state.screen)} · SDU 网络诊断工具`;
+    document.title = screenTitle(state.screen) + " · SDU 网络诊断工具";
   };
 
   const unsubscribe = store.subscribe(render);
@@ -135,29 +136,106 @@ function renderScreen(
       return renderDetectScreen(state, controller, draftImportText);
     }
     case "collect":
-      return renderCollectStep({ progress: state.progress });
+      return renderCollectStep({
+        progress: state.progress,
+        cancelling: state.cancelling,
+        onCancel: () => {
+          void controller.cancelCollect();
+        },
+      });
     case "result": {
-      if (state.collect === null) {
-        return renderCollectStep({ progress: state.progress });
+      if (state.collect !== null) {
+        return renderResultStep({
+          collect: state.collect,
+          config: state.config,
+          busy: state.busy,
+          traceFamily: state.traceFamily,
+          manualLocation: state.manualLocation,
+          onTraceFamily: (family) => {
+            controller.setTraceFamily(family);
+          },
+          onManualLocationSave: (manual) => {
+            void controller.saveManualLocation(manual);
+          },
+          onOpenFix: () => {
+            void controller.openFix();
+          },
+          onUpload: () => {
+            void controller.uploadReport();
+          },
+          onExport: () => {
+            void controller.exportStandalone();
+          },
+          onRestart: () => {
+            void controller.startDetection();
+          },
+          onOpenSettings: () => {
+            controller.openSettings();
+          },
+        });
       }
-      return renderResultStep({
-        collect: state.collect,
-        config: state.config,
+      if (state.minimalCollect !== null) {
+        return renderMinimalResultStep({
+          collect: state.minimalCollect,
+          config: state.config,
+          busy: state.busy,
+          onUpload: () => {
+            void controller.uploadReport();
+          },
+          onExport: () => {
+            void controller.exportStandalone();
+          },
+          onRestart: () => {
+            void controller.startDetection();
+          },
+          onOpenSettings: () => {
+            controller.openSettings();
+          },
+        });
+      }
+      return renderCollectStep({
+        progress: state.progress,
+        cancelling: state.cancelling,
+        onCancel: () => {
+          void controller.cancelCollect();
+        },
+      });
+    }
+    case "fix":
+      return renderFixStep({
+        fixes: state.fixes,
         busy: state.busy,
-        onUpload: () => {
-          void controller.uploadReport();
+        pending: state.fixPending,
+        results: state.fixResults,
+        guides: state.fixGuides,
+        onRequest: (key, optionId, label, value) => {
+          controller.requestFix(key, optionId, label, value);
         },
-        onExport: () => {
-          void controller.exportStandalone();
+        onConfirm: () => {
+          void controller.confirmFix();
         },
-        onRestart: () => {
-          void controller.startDetection();
+        onCancelPending: () => {
+          controller.cancelFix();
+        },
+        onSkip: (key) => {
+          void controller.skipFix(key);
+        },
+        onGuide: (key) => {
+          controller.guideFix(key);
+        },
+        onRetryDetect: () => {
+          void controller.openFix();
+        },
+        onBack: () => {
+          controller.backFromFix();
+        },
+        onFinish: () => {
+          void controller.finishFix();
         },
         onOpenSettings: () => {
           controller.openSettings();
         },
       });
-    }
     case "upload":
       return renderUploadStep({
         config: state.config,
@@ -199,7 +277,7 @@ function renderScreen(
           controller.toggleLogs(enabled);
         },
         onImport: () => {
-          controller.closeSettings();
+          controller.store.setState({ screen: "detect" });
         },
         onClose: () => {
           controller.closeSettings();
@@ -211,7 +289,7 @@ function renderScreen(
   }
 }
 
-/** 连接检查页（M1 首屏）。 */
+/** 连接检查页（M2 首屏：知情同意 + 开始检测）。 */
 function renderDetectScreen(
   state: AppState,
   controller: AppController,
@@ -220,7 +298,11 @@ function renderDetectScreen(
   return renderDetectStep({
     config: state.config,
     initialImportText: draftImportText,
+    privacyConsented: state.privacyConsented,
     busy: state.busy,
+    onConsentChange: (consented) => {
+      controller.setPrivacyConsent(consented);
+    },
     onImportText: (text) => {
       void controller.importFromText(text);
     },

@@ -500,6 +500,223 @@ body {
   accent-color: var(--md-sys-color-primary);
 }
 
+/* ---------------------------------------------------------------------------
+ * M2 全量 UI 组件（T18）：知情同意 / 数据表格 / WiFi 当前 AP 高亮 /
+ * IPv4-IPv6 切换 / 修复卡片与确认框 / 手动定位表单。
+ * 颜色与间距沿用 tokens.css 的 M3 设计令牌；纯本地、无 CDN。
+ * ------------------------------------------------------------------------- */
+
+.consent-row {
+  display: flex;
+  gap: var(--md-sys-space-2);
+  align-items: flex-start;
+  margin-top: var(--md-sys-space-3);
+  padding: var(--md-sys-space-3);
+  border-radius: var(--md-sys-shape-corner-small);
+  border: 1px solid var(--md-sys-color-outline);
+  font-size: 0.9375rem;
+  cursor: pointer;
+}
+
+.consent-row .toggle {
+  margin-top: 0.2rem;
+  flex: 0 0 auto;
+}
+
+.table-wrap {
+  width: 100%;
+  margin-top: var(--md-sys-space-3);
+  overflow-x: auto;
+  border-radius: var(--md-sys-shape-corner-small);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.data-table caption {
+  text-align: left;
+  padding-bottom: var(--md-sys-space-2);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.data-table th,
+.data-table td {
+  padding: var(--md-sys-space-2) var(--md-sys-space-3);
+  border-bottom: 1px solid color-mix(in srgb, var(--md-sys-color-outline) 35%, transparent);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.data-table th {
+  color: var(--md-sys-color-on-surface-variant);
+  font-weight: 600;
+  background: color-mix(in srgb, var(--md-sys-color-primary) 6%, transparent);
+}
+
+.wifi-row.wifi-current {
+  background: color-mix(in srgb, var(--md-sys-color-primary) 16%, transparent);
+  font-weight: 600;
+}
+
+.hop-row.hop-timeout {
+  color: var(--md-sys-color-on-surface-variant);
+  font-style: italic;
+  background: color-mix(in srgb, var(--md-sys-color-outline) 12%, transparent);
+}
+
+.tabs {
+  display: flex;
+  gap: var(--md-sys-space-1);
+  margin-bottom: var(--md-sys-space-2);
+}
+
+.tab {
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 999px;
+  padding: var(--md-sys-space-1) var(--md-sys-space-4);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.tab-active {
+  background: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.sub-title {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-sys-space-2);
+  align-items: center;
+  margin: var(--md-sys-space-4) 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.ap-current {
+  margin-top: var(--md-sys-space-3);
+  padding: var(--md-sys-space-3);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+}
+
+.ap-title {
+  margin: 0 0 var(--md-sys-space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.fix-issue {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-sys-space-2);
+  align-items: baseline;
+  margin: var(--md-sys-space-3) 0 0;
+}
+
+.fix-issue-detail {
+  flex: 1 1 18rem;
+}
+
+.fix-options {
+  display: flex;
+  flex-direction: column;
+  gap: var(--md-sys-space-2);
+  margin-top: var(--md-sys-space-3);
+}
+
+.fix-option {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-sys-space-2);
+  align-items: center;
+}
+
+.fix-option-label {
+  flex: 0 0 10rem;
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.9375rem;
+}
+
+.fix-result {
+  margin-top: var(--md-sys-space-3);
+  padding: var(--md-sys-space-3);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+}
+
+.fix-result[data-result="failed"],
+.fix-result[data-result="denied"] {
+  background: color-mix(in srgb, var(--md-sys-color-error) 10%, transparent);
+}
+
+.fix-result-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-sys-space-2);
+  align-items: baseline;
+  margin: 0;
+}
+
+.fix-result-text {
+  flex: 1 1 18rem;
+}
+
+.fix-guide {
+  margin: var(--md-sys-space-2) 0 0;
+  padding: var(--md-sys-space-2) var(--md-sys-space-3);
+  border-left: 4px solid var(--md-sys-color-primary);
+  background: color-mix(in srgb, var(--md-sys-color-primary) 8%, transparent);
+  font-size: 0.9375rem;
+}
+
+.fix-confirm-text {
+  margin: var(--md-sys-space-2) 0 0;
+  font-weight: 600;
+}
+
+.manual-location {
+  margin-top: var(--md-sys-space-4);
+  padding: var(--md-sys-space-3);
+  border-radius: var(--md-sys-shape-corner-small);
+  border: 1px dashed var(--md-sys-color-outline);
+}
+
+.manual-location-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-sys-space-2);
+  margin-top: var(--md-sys-space-2);
+}
+
+.input,
+.select {
+  padding: var(--md-sys-space-2) var(--md-sys-space-3);
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface);
+  color: var(--md-sys-color-on-surface);
+  font-family: inherit;
+  font-size: 0.875rem;
+}
+
+.input {
+  flex: 1 1 10rem;
+}
+
+.select {
+  min-width: 9rem;
+}
+
 @media (max-width: 640px) {
   .field-label {
     flex-basis: 100%;
@@ -507,5 +724,9 @@ body {
 
   .app-shell {
     padding: var(--md-sys-space-4) var(--md-sys-space-3);
+  }
+
+  .fix-option-label {
+    flex-basis: 100%;
   }
 }

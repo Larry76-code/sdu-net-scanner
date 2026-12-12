@@ -79,6 +79,11 @@ export const STAGE_TEXT: Readonly<Record<string, string>> = {
   precheck: "正在预检网关、校内 DNS、校内站点与公网…",
   adapters: "正在读取网卡信息…",
   system: "正在读取系统信息…",
+  wifi: "正在扫描周边 WiFi…",
+  location: "正在获取定位信息…",
+  perf: "正在测量延迟、抖动与丢包…",
+  traceroute: "正在探测链路（Tracert）…",
+  speed: "正在测速…",
   done: "采集完成",
 };
 
@@ -179,6 +184,16 @@ export function stageLabel(stage: string): string {
       return "网卡采集";
     case "system":
       return "系统信息";
+    case "wifi":
+      return "WiFi 扫描";
+    case "location":
+      return "定位";
+    case "perf":
+      return "延迟/丢包";
+    case "traceroute":
+      return "链路探测";
+    case "speed":
+      return "测速";
     case "done":
       return "完成";
     default:
@@ -201,6 +216,174 @@ export function formatDateTime(iso: string): string {
     return iso;
   }
   return date.toLocaleString("zh-CN", { hour12: false });
+}
+
+/* ---------------------------------------------------------------------------
+ * M2（Windows 全量）文案（service_logic §6 逐字）
+ * ------------------------------------------------------------------------- */
+
+/** 时钟异常标题（§6 逐字）。 */
+export const CLOCK_ABNORMAL = "【时钟不正确】";
+
+/** 时钟偏差说明（§6：设备时间与服务器相差 N 秒，可能导致认证/证书失败。）。 */
+export function clockAbnormalDetail(skewSec: number): string {
+  const value = Math.round(Math.abs(skewSec));
+  return "设备时间与服务器相差 " + String(value) + " 秒，可能导致认证/证书失败。";
+}
+
+/** 代理不可达标题（§6 逐字）。 */
+export const PROXY_UNREACHABLE = "【代理不可达】";
+
+/** 代理提示（§6 逐字）。 */
+export const PROXY_UNREACHABLE_DETAIL =
+  "代理服务器不可达。建议选择【禁用代理】；除非你知道自己在做什么，否则不要手动填写新代理。";
+
+/** DNS 不可用标题（§6 逐字）。 */
+export const DNS_UNAVAILABLE = "【DNS 不可用】";
+
+/** DNS 提示（§6 逐字）。 */
+export const DNS_UNAVAILABLE_DETAIL =
+  "当前 DNS 全部不可用，请选择预设或自定义 DNS（会先验证可达）。";
+
+/** DoH/DoT 提示（§6 逐字；只提示，不自动改浏览器设置）。 */
+export const DOH_HINT =
+  "检测到你正在使用加密 DNS（DoH/DoT）。校园网内可能导致解析异常，如诊断不完整可临时关闭后再试。";
+
+/** 修复成功（时钟同步，§6 逐字）。 */
+export const CLOCK_FIXED = "已同步系统时间。";
+
+/** 修复项手动步骤（§3.6；修复失败/被拒时展示）。 */
+export const FIX_MANUAL_STEPS: Readonly<Record<string, string>> = {
+  clock: "设置 → 日期和时间 → 打开「自动设置时间」后重新检测",
+  proxy: "设置 → 网络和 Internet → 代理 → 关闭手动代理或修改代理服务器",
+  dns: "设置 → 网络和 Internet → WLAN/以太网 → 硬件属性 → DNS 服务器分配 → 设为自动或使用预设 DNS",
+};
+
+/** 修复失败/未完成文案（§6：修复未完成：<原因>。可手动：<步骤>。）。 */
+export function fixIncomplete(reason: string, key: string): string {
+  const steps = FIX_MANUAL_STEPS[key] ?? "在系统设置中检查相关配置后重试";
+  return "修复未完成：" + reason + "。可手动：" + steps + "。";
+}
+
+/** 已跳过某项修复。 */
+export const FIX_SKIPPED = "已跳过该项修复。";
+
+/** 修复失败后已回滚（§2A.3 restored=true）。 */
+export const FIX_RESTORED = "已自动回滚为原配置。";
+
+/** Android 仅引导（无提权能力，§2A.2）。 */
+export const FIX_GUIDE_ONLY = "当前平台仅支持检测与引导，请在系统设置中手动修改。";
+
+/** 手动定位保存成功。 */
+export const MANUAL_LOCATION_SAVED = "已保存手动定位信息。";
+
+/** 手动定位保存失败。 */
+export const MANUAL_LOCATION_FAILED = "保存手动定位失败，请重试。";
+
+/** 隐私知情同意提示（§6 首屏 + §11.4）。 */
+export const PRIVACY_CONSENT_LABEL =
+  "我已阅读隐私说明，同意开始检测（全程只读采集，不含账号密码）。";
+
+/** 未同意隐私说明时的提示。 */
+export const CONSENT_REQUIRED = "请先阅读隐私说明并勾选同意后再开始检测。";
+
+/** M2 采集失败降级为最小采集的提示（BR-05：单项失败降级不阻断）。 */
+export const COLLECT_DEGRADED =
+  "完整采集未完成，已展示最小采集结果；可重试完整检测，或继续上报现有结果。";
+
+/** 取消采集进行中的提示。 */
+export const CANCELLING = "正在取消采集，已完成的阶段会保留…";
+
+/** 取消采集请求失败（后端可能已结束）。 */
+export const CANCEL_FAILED = "取消失败，采集可能仍在进行；可等待完成后再操作。";
+
+/** 网卡类型中文名。 */
+export const ADAPTER_TYPE_LABEL: Readonly<Record<string, string>> = {
+  wifi: "无线",
+  ethernet: "以太网",
+  virtual: "虚拟",
+  vpn: "VPN",
+};
+
+/** 定位来源中文名。 */
+export const LOCATION_SOURCE_LABEL: Readonly<Record<string, string>> = {
+  system: "系统定位",
+  cell: "基站定位",
+  wifi: "WiFi 定位",
+  ip: "IP 归属",
+  manual: "手动选择",
+};
+
+/** 系统设备类型中文名。 */
+export const DEVICE_TYPE_LABEL: Readonly<Record<string, string>> = {
+  laptop: "笔记本",
+  desktop: "台式机",
+  phone: "手机",
+};
+
+/** kbps 整数速率 → 可读文本（显示层换算，契约数据始终为整数 kbps）。 */
+export function formatKbps(kbps: number): string {
+  if (!Number.isFinite(kbps) || kbps < 0) {
+    return "—";
+  }
+  if (kbps >= 1000) {
+    return (kbps / 1000).toFixed(1) + " Mbps";
+  }
+  return String(kbps) + " kbps";
+}
+
+/** 与服务器时间偏差（秒）→ 可读文本。 */
+export function formatSkew(seconds: number): string {
+  if (!Number.isFinite(seconds)) {
+    return "—";
+  }
+  const value = Math.round(seconds);
+  return (value > 0 ? "+" : "") + String(value) + " 秒";
+}
+
+/** RSSI（dBm）→ 可读文本。 */
+export function formatRssi(dbm: number): string {
+  if (!Number.isFinite(dbm)) {
+    return "—";
+  }
+  return String(Math.round(dbm)) + " dBm";
+}
+
+/** 时长（秒）→ 可读文本。 */
+export function formatUptime(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return "—";
+  }
+  const total = Math.floor(seconds);
+  const days = Math.floor(total / 86400);
+  const hours = Math.floor((total % 86400) / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  if (days > 0) {
+    return String(days) + " 天 " + String(hours) + " 小时";
+  }
+  if (hours > 0) {
+    return String(hours) + " 小时 " + String(minutes) + " 分";
+  }
+  return String(minutes) + " 分";
+}
+
+/** E6 坐标 + 分米精度 → 可读定位描述。 */
+export function formatLocationFix(latE6: number, lngE6: number, accuracyDm: number): string {
+  if (!Number.isFinite(latE6) || !Number.isFinite(lngE6)) {
+    return "—";
+  }
+  const lat = (latE6 / 1000000).toFixed(6);
+  const lng = (lngE6 / 1000000).toFixed(6);
+  const accuracy = Number.isFinite(accuracyDm)
+    ? "精度约 " + String(Math.round(accuracyDm / 10)) + " 米"
+    : "精度未知";
+  return lat + ", " + lng + "（" + accuracy + "）";
+}
+
+/** 手动定位 → 可读文本。 */
+export function formatManualLocation(campusName: string, building: string, room: string): string {
+  const parts = [campusName, building, room].filter((part) => part.length > 0);
+  return parts.length > 0 ? parts.join(" / ") : "未填写";
 }
 
 /** 字节数 → 可读大小。 */

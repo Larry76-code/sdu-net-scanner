@@ -26,13 +26,13 @@ export const WIZARD_STEPS: readonly StepDefinition[] = [
 ];
 
 /**
- * M1 最小 UI 的页面标识（T14）。
+ * 页面标识（T14 最小 UI + T18 全量 UI）。
  *
- * 与 §2.2 的 8 步向导不是一一对应：M1 把「连接检查 + 预检」合并为 detect，
- * 采集进度（collect）、结果摘要（result）、上传/导出结果（upload）分开；
- * import 为导入确认页，settings 为设置/关于页。
+ * 与 §2.2 的 8 步向导不是一一对应：「连接检查 + 预检」合并为 detect，
+ * 采集进度（collect）、结果摘要（result）、快速修复（fix）、上传/导出结果（upload）
+ * 分开；import 为导入确认页，settings 为设置/关于页。
  */
-export type ScreenId = "detect" | "import" | "collect" | "result" | "upload" | "settings";
+export type ScreenId = "detect" | "import" | "collect" | "result" | "fix" | "upload" | "settings";
 
 /** 页面标题（用于文档标题与页头提示）。 */
 export interface ScreenDefinition {
@@ -40,12 +40,13 @@ export interface ScreenDefinition {
   readonly title: string;
 }
 
-/** M1 页面清单。 */
+/** 页面清单（页头标题）。 */
 export const SCREENS: readonly ScreenDefinition[] = [
   { id: "detect", title: "连接检查" },
   { id: "import", title: "导入配置" },
   { id: "collect", title: "信息采集" },
   { id: "result", title: "结果摘要" },
+  { id: "fix", title: "快速修复" },
   { id: "upload", title: "上传结果" },
   { id: "settings", title: "设置与关于" },
 ];
