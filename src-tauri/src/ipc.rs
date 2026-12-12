@@ -10,11 +10,12 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, State};
 use thiserror::Error;
 
-use crate::collect::CollectSnapshot;
+use crate::collect::{self, CollectSnapshot, NetworkTargets};
 use crate::config::import::{self, ImportPreview, PendingImport};
 use crate::config::store::ConfigStore;
 use crate::config::{default_server, CurrentConfigView};
 use crate::platform::{self, PlatformStatus};
+use crate::probe::precheck::SystemProbe;
 use crate::report::{self, BuiltReport};
 use crate::upload::{self, RetryPolicy};
 use crate::version::{self, VersionInfo};
@@ -165,7 +166,6 @@ impl AppState {
     }
 
     /// 更新最近一次采集快照（T13 collect_minimal 使用）。
-    #[allow(dead_code)]
     pub fn set_collect(&self, snapshot: CollectSnapshot) {
         if let Ok(mut slot) = self.last_collect.lock() {
             *slot = Some(snapshot);
@@ -436,6 +436,179 @@ pub fn report_export(state: State<'_, AppState>) -> Result<ReportExportResult, A
     })
 }
 
+/// collect_minimal 返回结构（ipc-contract §2.6）。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CollectSummary {
+    /// 采集 run_id。
+    pub run_id: String,
+    /// 开始时间。
+    pub started_at: String,
+    /// 结束时间。
+    pub finished_at: String,
+    /// 预检摘要。
+    pub precheck: CollectPrecheckSummary,
+    /// 网卡摘要。
+    pub adapters: Vec<CollectAdapterSummary>,
+    /// 系统信息摘要。
+    pub system: CollectSystemSummary,
+    /// 是否取消（M1 恒 false）。
+    pub cancelled: bool,
+}
+
+/// 预检摘要。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CollectPrecheckSummary {
+    /// 分类 A/B/C。
+    pub classification: String,
+    /// 步骤。
+    pub steps: Vec<CollectPrecheckStep>,
+}
+
+/// 预检步骤摘要。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CollectPrecheckStep {
+    /// 步骤 key。
+    pub key: String,
+    /// 是否可达。
+    pub ok: bool,
+    /// RTT 毫秒。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub rtt_ms: Option<u64>,
+}
+
+/// 网卡摘要。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CollectAdapterSummary {
+    /// 名称。
+    pub name: String,
+    /// 类型。
+    #[serde(rename = "type")]
+    pub adapter_type: String,
+    /// MAC。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mac: Option<String>,
+    /// IPv4 地址。
+    pub ipv4: Vec<String>,
+    /// 网关。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gateway: Option<String>,
+    /// DNS。
+    pub dns: Vec<String>,
+}
+
+/// 系统信息摘要。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CollectSystemSummary {
+    /// OS 名称。
+    pub os_name: String,
+    /// OS 版本。
+    pub os_version: String,
+    /// CPU 架构。
+    pub arch: String,
+}
+
+impl CollectSummary {
+    /// 从采集快照投影为 IPC 摘要。
+    pub fn from_snapshot(snapshot: &CollectSnapshot) -> Self {
+        let precheck = snapshot
+            .precheck
+            .as_ref()
+            .map(|precheck| CollectPrecheckSummary {
+                classification: precheck.classification.clone(),
+                steps: precheck
+                    .steps
+                    .iter()
+                    .map(|step| CollectPrecheckStep {
+                        key: step.key.clone(),
+                        ok: step.ok,
+                        rtt_ms: step.rtt_ms,
+                    })
+                    .collect(),
+            })
+            .unwrap_or_else(|| CollectPrecheckSummary {
+                classification: "A".to_string(),
+                steps: Vec::new(),
+            });
+        let adapters = snapshot
+            .adapters
+            .iter()
+            .map(|adapter| CollectAdapterSummary {
+                name: adapter.name.clone(),
+                adapter_type: adapter.adapter_type.clone(),
+                mac: adapter.mac.clone(),
+                ipv4: adapter
+                    .ipv4
+                    .iter()
+                    .map(|config| config.address.clone())
+                    .collect(),
+                gateway: adapter
+                    .ipv4
+                    .iter()
+                    .find_map(|config| config.gateway.clone())
+                    .or_else(|| adapter.gateways.first().cloned()),
+                dns: adapter.dns.clone(),
+            })
+            .collect();
+        let system = snapshot
+            .system
+            .as_ref()
+            .map(|system| CollectSystemSummary {
+                os_name: system.os_name.clone(),
+                os_version: system.os_version.clone(),
+                arch: system.arch.clone(),
+            })
+            .unwrap_or_else(|| CollectSystemSummary {
+                os_name: std::env::consts::OS.to_string(),
+                os_version: String::new(),
+                arch: std::env::consts::ARCH.to_string(),
+            });
+        Self {
+            run_id: snapshot.run_id.clone(),
+            started_at: snapshot.started_at.clone(),
+            finished_at: snapshot.finished_at.clone(),
+            precheck,
+            adapters,
+            system,
+            cancelled: snapshot.cancelled,
+        }
+    }
+}
+
+/// ipc-contract §2.6：最小采集（网卡 + 预检 + 系统信息），并 emit collect_progress。
+#[tauri::command]
+pub async fn collect_minimal(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<CollectSummary, AppError> {
+    let targets = state
+        .store
+        .load()
+        .ok()
+        .flatten()
+        .map(|loaded| NetworkTargets::from_payload(&loaded.payload))
+        .unwrap_or_default();
+    let run_id = collect::new_run_id();
+    let event_run_id = run_id.clone();
+    let handle = app.clone();
+    let progress = move |stage: &str, pct: u8, message: &str| {
+        let payload = serde_json::json!({
+            "run_id": event_run_id,
+            "stage": stage,
+            "pct": pct,
+            "message": message,
+        });
+        if let Err(err) = handle.emit("collect_progress", payload) {
+            tracing::warn!(%err, "emit collect_progress 失败");
+        }
+    };
+    let prober = SystemProbe::new();
+    let snapshot =
+        collect::collect_minimal(platform::current(), &prober, &targets, run_id, &progress).await?;
+    let summary = CollectSummary::from_snapshot(&snapshot);
+    state.set_collect(snapshot);
+    Ok(summary)
+}
+
 /// ipc-contract §2.9：版本检查；失败返回 null（静默降级）。
 #[tauri::command]
 pub async fn version_check(state: State<'_, AppState>) -> Result<Option<VersionInfo>, AppError> {
@@ -544,6 +717,17 @@ mod tests {
             prop_assert_eq!(value["version"].as_str(), Some(info.version.as_str()));
             prop_assert_eq!(value["platform_status"]["kind"].as_str(), Some("supported"));
         }
+    }
+
+    #[test]
+    fn collect_summary_projects_empty_snapshot() {
+        let snapshot = CollectSnapshot::empty();
+        let summary = CollectSummary::from_snapshot(&snapshot);
+        assert_eq!(summary.run_id, "run-empty");
+        assert!(!summary.cancelled);
+        assert!(summary.adapters.is_empty());
+        assert_eq!(summary.precheck.classification, "A");
+        assert_eq!(summary.system.arch, std::env::consts::ARCH);
     }
 
     #[test]

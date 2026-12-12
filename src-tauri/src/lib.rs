@@ -49,6 +49,7 @@ pub fn run() {
             ipc::config_import_preview,
             ipc::config_import_confirm,
             ipc::config_clear,
+            ipc::collect_minimal,
             ipc::report_build_and_upload,
             ipc::report_export,
             ipc::version_check,

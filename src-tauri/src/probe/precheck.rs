@@ -99,6 +99,157 @@ pub fn build_result(
     }
 }
 
+use std::future::Future;
+use std::net::Ipv4Addr;
+use std::pin::Pin;
+use std::time::{Duration, Instant};
+
+use crate::platform;
+
+/// 预检探测异步返回类型。
+pub type ProbeFuture<'a> = Pin<Box<dyn Future<Output = PrecheckStep> + Send + 'a>>;
+
+/// 预检探测器抽象（单元/组件测试可注入三态结果）。
+pub trait PrecheckProbe: Send + Sync {
+    /// 默认网关可达性。
+    fn gateway(&self, gateway: Option<Ipv4Addr>) -> ProbeFuture<'_>;
+    /// 校内 DNS 可用性。
+    fn campus_dns(&self, servers: Vec<Ipv4Addr>) -> ProbeFuture<'_>;
+    /// 校内站点可用性。
+    fn campus_site(&self, sites: Vec<String>) -> ProbeFuture<'_>;
+    /// 公网可用性。
+    fn internet(&self, sites: Vec<String>) -> ProbeFuture<'_>;
+}
+
+/// 真实探测器：ICMP/TCP 网关、自研 DNS、HTTPS。
+pub struct SystemProbe {
+    client: reqwest::Client,
+}
+
+impl SystemProbe {
+    /// 创建探测器（单请求超时 3s）。
+    pub fn new() -> Self {
+        let client = reqwest::Client::builder()
+            .timeout(Duration::from_secs(3))
+            .build()
+            .unwrap_or_default();
+        Self { client }
+    }
+}
+
+impl Default for SystemProbe {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+async fn https_reachable(client: &reqwest::Client, url: &str) -> Option<u64> {
+    let start = Instant::now();
+    let response = client
+        .get(url)
+        .timeout(Duration::from_secs(3))
+        .send()
+        .await
+        .ok()?;
+    let status = response.status().as_u16();
+    if status < 600 {
+        Some(start.elapsed().as_millis() as u64)
+    } else {
+        None
+    }
+}
+
+impl PrecheckProbe for SystemProbe {
+    fn gateway(&self, gateway: Option<Ipv4Addr>) -> ProbeFuture<'_> {
+        Box::pin(async move {
+            let Some(gateway) = gateway else {
+                return PrecheckStep::failed("gateway", "no_default_gateway");
+            };
+            // 1) ICMP（Windows IcmpSendEcho；无权限时回退 TCP）
+            let icmp = tokio::task::spawn_blocking(move || {
+                platform::current().ping_v4(gateway, Duration::from_secs(2))
+            })
+            .await
+            .ok()
+            .flatten();
+            if let Some(rtt) = icmp {
+                return PrecheckStep::ok("gateway", Some(rtt));
+            }
+            // 2) TCP 443/80（不调用系统命令）
+            for port in [443u16, 80u16] {
+                let start = Instant::now();
+                let connect =
+                    tokio::net::TcpStream::connect(std::net::SocketAddr::from((gateway, port)));
+                if let Ok(Ok(_)) = tokio::time::timeout(Duration::from_secs(2), connect).await {
+                    return PrecheckStep::ok("gateway", Some(start.elapsed().as_millis() as u64));
+                }
+            }
+            PrecheckStep::failed("gateway", "timeout")
+        })
+    }
+
+    fn campus_dns(&self, servers: Vec<Ipv4Addr>) -> ProbeFuture<'_> {
+        Box::pin(async move {
+            if servers.is_empty() {
+                return PrecheckStep::failed("campus_dns", "no_dns_configured");
+            }
+            let mut last_error = String::from("timeout");
+            for server in servers {
+                match crate::probe::dns::query_a(server, "www.sdu.edu.cn", Duration::from_secs(3))
+                    .await
+                {
+                    Ok(rtt) => return PrecheckStep::ok("campus_dns", Some(rtt)),
+                    Err(err) => last_error = err.to_string(),
+                }
+            }
+            PrecheckStep::failed("campus_dns", last_error)
+        })
+    }
+
+    fn campus_site(&self, sites: Vec<String>) -> ProbeFuture<'_> {
+        Box::pin(async move {
+            if sites.is_empty() {
+                return PrecheckStep::failed("campus_site", "no_site_configured");
+            }
+            for site in sites {
+                if let Some(rtt) = https_reachable(&self.client, &site).await {
+                    return PrecheckStep::ok("campus_site", Some(rtt));
+                }
+            }
+            PrecheckStep::failed("campus_site", "timeout")
+        })
+    }
+
+    fn internet(&self, sites: Vec<String>) -> ProbeFuture<'_> {
+        Box::pin(async move {
+            if sites.is_empty() {
+                return PrecheckStep::failed("internet", "no_site_configured");
+            }
+            for site in sites {
+                if let Some(rtt) = https_reachable(&self.client, &site).await {
+                    return PrecheckStep::ok("internet", Some(rtt));
+                }
+            }
+            PrecheckStep::failed("internet", "timeout")
+        })
+    }
+}
+
+/// 串行执行四层预检并分类（顺序：网关 -> 校内 DNS -> 校内站点 -> 公网）。
+pub async fn run_precheck<P: PrecheckProbe + ?Sized>(
+    prober: &P,
+    gateway: Option<Ipv4Addr>,
+    campus_dns: Vec<Ipv4Addr>,
+    campus_sites: Vec<String>,
+    internet_sites: Vec<String>,
+) -> PrecheckResult {
+    let gateway_step = prober.gateway(gateway).await;
+    let dns_step = prober.campus_dns(campus_dns).await;
+    let site_step = prober.campus_site(campus_sites).await;
+    let internet_step = prober.internet(internet_sites).await;
+    build_result(gateway_step, dns_step, site_step, internet_step)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
