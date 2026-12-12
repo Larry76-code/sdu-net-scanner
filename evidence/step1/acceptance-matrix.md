@@ -1,0 +1,59 @@
+# 验收矩阵（A01–A32）与证据（acceptance-matrix.md）
+
+| 项目 | 内容 |
+|---|---|
+| 阶段 | Step 1（服务端 + Windows + Android；macOS deferred，D35） |
+| 更新 | 2026-12-13 04:10（M1/M2/M4 完成、M3 进行中） |
+| 状态口径 | PASS=已真实验证并通过；PARTIAL=自动/组件验证通过但实机人工项未做（写明缺口）；GAP=未实现；DEFERRED=移出 Step 1 |
+| 证据根 | evidence/step1/{m1,m2,acceptance,build,android,...} |
+
+## 1. 验收矩阵
+
+| 编号 | 场景 | 状态 | 证据 / 缺口 |
+|---|---|---|---|
+| A01 | 正常主流程（Windows 已导入配置） | **PASS**（自动） | M2 端到端：真实 collect_full → 报告 → 上传 DIAG-B9U4CV/DIAG-YMPTYB → 工单 probe 报告可见（evidence/step1/m2/e2e/、acceptance/A12-ticket-probe.png）；限制：本机经 loopback 直连服务端，“切移动数据/热点”未单独复现（等价于可访问上报端） |
+| A02 | AP 离线 | PARTIAL | 代码路径与降级单测（scan_status/precheck C、BR-03 不采集）已覆盖；实机断网/AP 离线场景需人工（不伪造） |
+| A03 | 非校园网 | PARTIAL | 真机实测 `access=not_campus`（evidence/step1/m2/real-collect-full.json）；UI 引导文案有组件测试；未做“连其他 WiFi → 不采集”的实机确认 |
+| A04 | 预检四态（D44） | PARTIAL | `ok` 真机验证（M2 报告 precheck=ok）；A/B/C 由 mock/单测覆盖（probe::precheck 测试 + 服务端 analyzer 测试） |
+| A05 | 无无线网卡 | PARTIAL | 组件测试覆盖 no_hardware 降级；无台式机实机 |
+| A06 | 权限被拒 | PARTIAL | 组件测试覆盖 denied 降级；定位/WiFi 拒绝的实机弹窗未验证 |
+| A07 | 测速失败 | **PASS**（真机） | 本机 test.sdu.edu.cn 不可达 → `speed.status=unreachable`，服务端显示「测速不可达」（A12 截图）；UI 文案单测 |
+| A08 | 时钟修复 | PARTIAL | detect/apply/回滚/denied 全部单测+组件测试；**真实 UAC 修改未执行（需用户在場）**，步骤见 tasks.md/证据 |
+| A09 | 代理修复 | PARTIAL | 同上（先验证可达、保存原值、回滚单测；真实 UAC 未执行） |
+| A10 | DNS 修复 | PARTIAL | 同上（SetInterfaceDnsSettings 提权路径单测；真实 UAC 未执行） |
+| A11 | 上传失败兜底 | PARTIAL | 客户端单测覆盖失败→导出 saved_path→网页兜底文案；真实断网上传未复现 |
+| A12 | 网页兜底上传 + 工单展示 | **PASS** | 服务端 e2e（test_e2e_net_tool.py）+ A12 截图（probe 报告/研判/工具卡片完整渲染） |
+| A13 | 配置损坏/过期 | **PASS**（单元/组件） | client signature/store 测试（篡改/过期/kid 未知拒绝且不改原配置） |
+| A14 | 令牌过期/工单关闭 | **PASS**（服务端测试） | test_net_tool_upload：400 invalid_token / 409 ticket_closed |
+| A15 | 重复上传 | **PASS**（服务端测试） | 幂等 (jti, report_hash) 唯一 + 并发用例；客户端重试复用报告 |
+| A16 | 报告超 2MB | **PASS**（单元） | report::trims_oversized_report_under_limit；服务端 2MB 精确边界测试 |
+| A17 | Tracert 自研正确性 | **PASS**（对照） | 自研 14 跳 vs 系统 tracert 参考（acceptance/A17-system-tracert.txt）：1/2/3/7/8/14 跳地址一致、9–13 静默一致；4–6 跳自研多收到响应（合理差异，D16） |
+| A18 | 中途退出重开（B10 续传提示） | GAP | 未实现“未上传报告续传/重采提示”；M5 记录为已知缺口（非阻塞主流程） |
+| A19 | macOS | DEFERRED | D35：Step 2（tasks.md §9 MS0–MS6） |
+| A20 | Android 虚拟机/真机 | PARTIAL（M3 进行中） | 构建/安装/启动已在 Android PoC 验证（evidence/step1/android-poc.md + avd-launch.png）；T21/T22 完成后更新 |
+| A21 | 公开下载页 | **PASS** | A21-download-page.png（匿名 /net-tool 渲染）；API 测试 |
+| A22 | 配置链接导入（协议） | PARTIAL | HKCU 注册 + 深链唤起单实例转发自动验证（windows-smoke.txt）；导入确认 UI 视觉需人工 |
+| A23 | 剪贴板导入 | PARTIAL | 逻辑/组件测试覆盖；前端剪贴板插件化待 T19 批次（rev-client 一般项） |
+| A24 | 离线配置导入 | **PASS**（E2E 等价） | M1/M2 E2E：离线信封验签→保存→使用（不依赖联网） |
+| A25 | 配置签名篡改 | **PASS**（单元） | client signature 测试 + 服务端 contract_vectors 篡改拒绝 |
+| A26 | 导入码过期/重复使用 | **PASS**（服务端测试） | test_net_tool_config_api：400 expired/used + 不覆盖 |
+| A27 | 独立模式 | PARTIAL | 组件/单测覆盖（无配置 null→导出引导）；未做完整 UI 实机流程 |
+| A28 | 独立模式网页上传 | **PASS** | A28-web-upload.png（登录后可上传表单）+ 服务端 web upload 测试 |
+| A29 | 单配置覆盖/清除 | **PASS**（单元） | client store 测试（单一配置/清除/覆盖） |
+| A30 | 默认服务地址更新 | **PASS**（单元） | client default_server/version 测试（https 校验/null 序列化） |
+| A31 | Windows 协议注册失败降级 | PARTIAL | 注册失败仅日志降级 + B15 静态文案（组件测试）；实机安全软件拦截未复现 |
+| A32 | Android 自动读剪贴板 | PARTIAL（M3） | 待 T21/T22 完成 |
+
+## 2. 需用户在場的人工验收步骤（A08–A10、A22/A23/A31、A02/A05/A06、Android 权限/真机）
+
+1. **A08 时钟**：设置里把系统时间调快 >120s → 工具 fix_detect 应报【时钟不正确】→ 选“立即同步”→ UAC 允许 → 复测偏差 ≤120s；再试一次取消 UAC 应得 denied 且时间不变；最后手动改回时间。
+2. **A09 代理**：Windows 设置手动代理 127.0.0.1:9（不可达）→ fix_detect 报【代理不可达】→“禁用代理”→ UAC → 验证可上网；恢复原代理。
+3. **A10 DNS**：网卡 DNS 改为不可用地址 → fix_detect 报【DNS 不可用】→ 选 10.2.12.153 → UAC → 验证解析；再构造应用后失败应回滚（restored=true）并恢复原 DNS。
+4. **A22/A23/A31**：工单页复制配置链接 → 点击应唤起工具并弹导入确认；协议未注册时改用“从剪贴板导入”；视觉确认后导入成功显示工单号。
+5. **A02/A05/A06**：关闭 WiFi/拔网线、禁用无线网卡、拒绝定位权限，分别确认中止/降级文案。
+6. **Android（A20/A32）**：T22 完成后按 evidence/step1/m3/android-acceptance.md 在 AVD 验证；真实 WiFi/BSSID/CellInfo 需真机（标 UNVERIFIED）。
+
+## 3. 结论
+
+- 自动可验证部分：A01/A07/A12/A13/A14/A15/A16/A17/A21/A24/A25/A26/A28/A29/A30 = **PASS**；A02–A06/A08–A11/A22/A23/A27/A31/A32 = **PARTIAL（人工/实机缺口明确）**；A18 = **GAP**；A19 = **DEFERRED**。
+- 报告中不得把 PARTIAL/GAP/DEFERRED 计为通过；Step 1 完成度按 services/Windows/Android 三端 + 自动测试矩阵 + 人工项清单如实表述。
