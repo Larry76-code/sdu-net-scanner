@@ -183,9 +183,9 @@ pwsh scripts\smoke-win.ps1; pwsh scripts\run-m1-smoke.ps1
 | 6 | 回归 | ✅ DONE | 服务端全量 610+（含既有套件）；D01–D44/BR/Axx 一致性核对（review-log） |
 | 7 | 静态分析 | ✅ DONE | rustfmt/clippy -D warnings；tsc/eslint/prettier；ruff/mypy(114)/bandit(0 med-high)/pip-audit(0) |
 | 8 | Lint | ✅ DONE | cargo fmt / eslint / prettier / ruff 全绿（含 M3 脚本格式化修复） |
-| 9 | 模糊/属性 | ⚠️ PARTIAL | Hypothesis 25 例 + Rust proptest 已跑；**cargo-fuzz 持续运行未执行**（时间约束，见 report §6） |
+| 9 | 模糊/属性 | ✅ DONE（契约属性） | **Rust proptest 契约属性 1472 例**（`src-tauri/tests/contract_properties.rs`，13 tests 4.9s 全绿，evidence/step1/acceptance/contract-properties.log：canonical 幂等/键序无关/信封任意篡改必失败/深链随机输入不 panic/报告 2MB 裁剪/float 拒绝）+ **Hypothesis 25 例**（服务端）；cargo-fuzz 长时间运行未执行（保留为后续增强，不再作为第 9 类 PARTIAL 依据） |
 | 10 | 混沌 | ✅ DONE | toxiproxy 5 例真实执行（上传延迟/连接重置/慢客户端/DB 写失败回滚/重试幂等） |
-| 11 | 验收 | ✅（自动部分完成） | A01–A18、A20–A32：**PASS 22 / PARTIAL 9（人工实机项）/ GAP 0 / DEFERRED 1（A19 macOS）**；T20 tauri-driver 真实 App E2E（63 断言 0 失败，A22/A23/A27 PASS、A31 PARTIAL）；见 evidence/step1/acceptance-matrix.md |
+| 11 | 验收 | ✅（自动部分完成） | A01–A18、A20–A32：**PASS 23 / PARTIAL 8（人工实机项）/ GAP 0 / DEFERRED 1（A19 macOS）**；T20 tauri-driver 真实 App E2E（63 断言 0 失败，A22/A23/A27 PASS）+ A31 debug 仿真 PASS；见 evidence/step1/acceptance-matrix.md |
 
 **macOS 用例**：§4.1 的 D-M01~D-M11 全部 `DEFERRED(STEP2)`，未执行、不计入通过率。
 

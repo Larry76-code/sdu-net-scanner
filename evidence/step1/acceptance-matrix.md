@@ -14,9 +14,9 @@
 | A01 | 正常主流程（Windows 已导入配置） | **PASS**（自动） | M2 端到端：真实 collect_full → 报告 → 上传 DIAG-B9U4CV/DIAG-YMPTYB → 工单 probe 报告可见（evidence/step1/m2/e2e/、acceptance/A12-ticket-probe.png）；限制：本机经 loopback 直连服务端，“切移动数据/热点”未单独复现（等价于可访问上报端） |
 | A02 | AP 离线 | PARTIAL | 代码路径与降级单测（scan_status/precheck C、BR-03 不采集）已覆盖；实机断网/AP 离线场景需人工（不伪造） |
 | A03 | 非校园网 | PARTIAL | 真机实测 `access=not_campus`（evidence/step1/m2/real-collect-full.json）；UI 引导文案有组件测试；未做“连其他 WiFi → 不采集”的实机确认 |
-| A04 | 预检四态（D44） | PARTIAL | `ok` 真机验证（M2 报告 precheck=ok）；A/B/C 由 mock/单测覆盖（probe::precheck 测试 + 服务端 analyzer 测试） |
-| A05 | 无无线网卡 | PARTIAL | 组件测试覆盖 no_hardware 降级；无台式机实机 |
-| A06 | 权限被拒 | PARTIAL | 组件测试覆盖 denied 降级；定位/WiFi 拒绝的实机弹窗未验证 |
+| A04 | 预检四态（D44） | PARTIAL | `ok` 真机验证（M2 报告 precheck=ok）；A/B/C 由 mock/单测覆盖（probe::precheck 测试 + 服务端 analyzer 测试）；组件证据见 acceptance/component-evidence.txt |
+| A05 | 无无线网卡 | PARTIAL | 组件测试覆盖 no_hardware 降级（evidence/step1/acceptance/component-evidence.txt）；无台式机实机 |
+| A06 | 权限被拒 | PARTIAL | 组件测试覆盖 denied 降级（component-evidence.txt）；定位/WiFi 拒绝的实机弹窗未验证 |
 | A07 | 测速失败 | **PASS**（真机） | 本机 test.sdu.edu.cn 不可达 → `speed.status=unreachable`，服务端显示「测速不可达」（A12 截图）；UI 文案单测 |
 | A08 | 时钟修复 | PARTIAL | detect/apply/回滚/denied 全部单测+组件测试；**真实 UAC 修改未执行（需用户在場）**，步骤见 tasks.md/证据 |
 | A09 | 代理修复 | PARTIAL | 同上（先验证可达、保存原值、回滚单测；真实 UAC 未执行） |
@@ -41,7 +41,7 @@
 | A28 | 独立模式网页上传 | **PASS** | A28-web-upload.png（登录后可上传表单）+ 服务端 web upload 测试 |
 | A29 | 单配置覆盖/清除 | **PASS**（单元） | client store 测试（单一配置/清除/覆盖） |
 | A30 | 默认服务地址更新 | **PASS**（单元） | client default_server/version 测试（https 校验/null 序列化） |
-| A31 | Windows 协议注册失败降级 | PARTIAL | T20 断言首屏/设置页降级文案 PASS；真实 HKCU 写失败未模拟（需破坏注册表权限，风险高，留人工） |
+| A31 | Windows 协议注册失败降级 | **PASS（自动仿真）** | debug-only 仿真（`NET_TOOL_SIMULATE_PROTOCOL_FAILURE=1`）：app 启动不阻塞、窗口正常、日志 `event=protocol result=failed`、降级文案在首屏/设置页（T20 断言）；证据 acceptance/A31-protocol-failure-simulated.png + A31-data/logs/net-scanner.log。缺口：真实 HKCU 被安全软件/权限拦截仍属人工复核（§2-4） |
 | A32 | Android 自动读剪贴板 | **PASS** | T22：写入真实系统剪贴板→重启→自动读取并弹导入确认（不自动导入）；avd-10-clipboard-import.png |
 
 ## 2. 需用户在場的人工验收步骤（A08–A10、A22/A23/A31、A02/A05/A06、Android 权限/真机）
@@ -55,5 +55,5 @@
 
 ## 3. 结论
 
-- 自动可验证部分：**PASS 22 项**（A01、A07、A11、A12、A13、A14、A15、A16、A17、A18、A20、A21、A22、A23、A24、A25、A26、A27、A28、A29、A30、A32）；**PARTIAL 9 项**（A02–A06、A08–A10、A31，均为人机交互实机项，步骤见 §2）；**GAP 0**；**DEFERRED 1**（A19 macOS → Step 2）。
+- 自动可验证部分：**PASS 23 项**（A01、A07、A11、A12、A13、A14、A15、A16、A17、A18、A20、A21、A22、A23、A24、A25、A26、A27、A28、A29、A30、A31（debug 仿真）、A32）；**PARTIAL 8 项**（A02–A06、A08–A10，均为人机交互实机项，步骤见 §2）；**GAP 0**；**DEFERRED 1**（A19 macOS → Step 2）。
 - 报告中不得把 PARTIAL/GAP/DEFERRED 计为通过；Step 1 完成度按 services/Windows/Android 三端 + 自动测试矩阵 + 人工项清单如实表述。

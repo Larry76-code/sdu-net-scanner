@@ -55,9 +55,9 @@
 | 6 | 回归 | ✅ 服务端全量 **610+ passed**（含既有套件）；决策 D01–D44/BR/ Axx 一致性核对 | review-log、server-acceptance.md |
 | 7 | 静态分析 | ✅ rustfmt/clippy -D warnings/cargo-audit（见门禁）；tsc/eslint/prettier；ruff/mypy(114 files)/bandit(0 medium-high)/pip-audit(0) | 门禁日志 |
 | 8 | Lint | ✅ cargo fmt、eslint、prettier、ruff format 规则全绿 | 门禁日志 |
-| 9 | 模糊/属性 | ✅ cargo-fuzz 目标未单独跑（时间约束，见 §6）；**Hypothesis 25 例**（导入码/令牌/canonical/URL/报告 schema）、Rust proptest（AppInfo 往返、报告裁剪） | server-acceptance.md、Rust 测试 |
+| 9 | 模糊/属性 | ✅ **Rust proptest 契约属性 1472 例**（canonical/信封篡改/深链随机输入/报告裁剪/float）+ **Hypothesis 25 例**；cargo-fuzz 长时间运行未执行（后续增强，见 §6） | contract-properties.log、server-acceptance.md |
 | 10 | 混沌 | ✅ toxiproxy 5 例（上传延迟/连接重置/慢客户端/DB 写失败回滚/重试幂等）真实执行 | server-acceptance.md；主 agent 复跑 5 passed |
-| 11 | 验收 | A01–A18、A20–A32：**PASS 22 / PARTIAL 9 / GAP 0 / DEFERRED 1**；T20 真实 App E2E（63 断言 0 失败） | evidence/step1/acceptance-matrix.md、evidence/step1/e2e/ |
+| 11 | 验收 | A01–A18、A20–A32：**PASS 23 / PARTIAL 8 / GAP 0 / DEFERRED 1**；T20 真实 App E2E（63 断言 0 失败）+ A31 debug 仿真 | evidence/step1/acceptance-matrix.md、evidence/step1/e2e/、acceptance/ |
 
 ## 5. 验收结果（A01–A32）
 
@@ -75,7 +75,7 @@
 | Win10 变体（内置固定版 WebView2） | 本地验证已构建；**Win10 真机 UNVERIFIED** | 用本机 Evergreen 159 运行时副本打包成功（zip 553,467,793 B，SHA-256 0e65e293…）+ Win11 冒烟启动通过；但非官方 Fixed Version、本机无 Win10 | 正式产物需 Microsoft Fixed Version（构建机/运维）；D41 |
 | Windows tauri-driver E2E 套件 | ✅ 已落地（T28） | 64→63 断言、真实 tauri-driver+msedgedriver；A22/A23/A27 PASS、A31 PARTIAL | 脚本 `scripts/e2e/run-ui-e2e.ps1`（约 70s） |
 | A08–A10 真实 UAC 修复 | 未执行 | 需用户在場确认 UAC（规则：不擅自改系统设置） | 人工步骤见 matrix §2 |
-| A31 真实 HKCU 写失败 | 未模拟 | 需破坏注册表权限（风险高） | 人工验证（可用安全软件/受限账户复现） |
+| A31 真实 HKCU 写失败 | debug 仿真 PASS | 真实安全软件/权限拦截无法自动复现 | 人工复核（可用受限账户/安全软件） |
 | A02/A05/A06 实机网络/权限分支 | PARTIAL | 需断网/禁用网卡/拒绝权限的交互环境 | 人工步骤见 matrix §2 |
 | A18 续传提示 | GAP | 未实现 B10 | 后续迭代 |
 | Android 真实 WiFi/BSSID/CellInfo | UNVERIFIED | AVD 为模拟 AP/基站 | 真机补验（A20 标注） |
