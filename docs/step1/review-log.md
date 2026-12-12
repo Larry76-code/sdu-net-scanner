@@ -251,6 +251,18 @@
 | 服务端 analyzer 预检（绕过白名单直接分析 dump） | verdict=**warn**；issues: proxy_enabled(info)/packet_loss(warn)/traceroute_incomplete(warn)（后两者因本机不在校园网、campus_dns 不可达，属预期）；**D44 ok 正常判定生效**（summary 无 DNS 误报） |
 | 诊断工具 | scripts/m2/{run-m2-smoke.ps1,diagnose_report.py,diagnose_report2.py,analyze_dump.py} |
 
+## 3.16 M2 端到端通过（03:42）
+
+| 项 | 结果 |
+|---|---|
+| 采集 | collect_full 9 阶段（57.43s）：access=not_campus、precheck=**ok**（D44）、**WiFi 28 BSS**、perf 1、tracert 首跳 192.168.100.1、speed=unreachable（本机不在校园网，预期） |
+| 报告 | 11170 B，canonical 无 float，顶层键 ⊆ 服务端白名单（修复后） |
+| 上传 | ✅ **DIAG-B9U4CV**，ticket ZX-TEST-0001 |
+| 服务端校验 | probe_report_count=1；verdict=**warn**（proxy_enabled/info、packet_loss/warn、traceroute_incomplete/warn——后两者因本机不在校园网，属预期）；uploads status=ok；platform=windows；tool_version=0.1.0；schema_version=1 |
+| 跨仓缺陷闭环 | 首跑 400 invalid_payload（报告顶层 cancelled 漂移）→ 客户端修复 11a1aa3（移除 cancelled + 顶层白名单回归测试 + perf 保留失败目标）→ 重跑通过 |
+| 新增待办 | 服务端 analyzer 仍读旧 `speed.down_mbps/up_mbps`，需改读 `down_kbps/up_kbps`（已派 impl-server-2） |
+| 证据 | evidence/step1/m2/e2e/{m2-smoke.log,m2-e2e.log,verify.json,config-envelope.json,state.json} |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

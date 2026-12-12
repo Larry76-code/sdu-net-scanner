@@ -179,7 +179,9 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T10 | ✅ 已完成（待复核合并） | impl-server | 14 | 8f0a998 | 网页兜底上传/probe 展示/原始 JSON | 待合并门禁 + rev-server 修复 |
 | T16 | ✅ 已完成 | impl-core | 40 | b237a6a（merge 208f512） | 116 Rust tests；真机 7 网卡/43 BSS/定位/precheck=ok | 主 review 通过 |
 | T17 | ✅ 已完成 | impl-core-2 | 32 | 1524667（merge 2b44774） | 186 Rust tests；真机 14 跳 tracert + collect_full 50.6s | 主 review 通过 |
-| T19（Rust 部分） | 🟡 待 T17 后 | 主 + impl-ui | — | — | 深链注册/单实例转发/opener | — |
+| T19-Rust | ✅ 已完成 | impl-core-2 | 8 | 49e047e（merge 95cb2f4） | HKCU 协议注册/单实例转发/import_failed/198 tests | 主 review 通过 |
+| T15/M2-E2E | ✅ 已完成 | 主 + 全 agent | 8 | f162a09 | DIAG-B9U4CV；verdict=warn；probe 入库 | 主 review 通过 |
+| **T21/T22（M3）** | 🟡 待派 | impl-android | — | — | Android 插件/权限/构建/AVD | — |
 | T11–T18 其余、T20–T26 | 见上方各自状态 | — | — | — | — | — |
 
 > 阶段 1 文档已提交：`b9db9cf`（v1.2 + delta + D35–D43）；评审修正 `b8d343e`/`3626254`/`67d69a6`。

@@ -1,5 +1,5 @@
    Compiling sdu-net-scanner v0.1.0 (F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 17.56s
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 15.68s
      Running tests\m2_e2e.rs (target\debug\build\sdu-net-scanner/8ab0df2e7e28eb0e\out\m2_e2e-8ab0df2e7e28eb0e.exe)
 
 running 1 test
@@ -14,19 +14,11 @@ collect_progress stage=perf pct=72 message=正在探测链路质量…
 collect_progress stage=traceroute pct=82 message=正在探测链路（Tracert）…
 collect_progress stage=speed pct=92 message=正在测速…
 collect_progress stage=done pct=100 message=采集完成
-collect_full ok: access=not_campus, precheck=ok, wifi_status=ok, wifi_count=24, perf_targets=1, trace_targets=1, trace_first_hop=192.168.100.1, speed=unreachable
-report ok: bytes=10432, hash=137bcd71997c8bd70a33978e64690adfef99c3e912f6014386988da0bd38c2e9, verdict=ok, issue_count=0
+collect_full ok: access=not_campus, precheck=ok, wifi_status=ok, wifi_count=28, perf_targets=1, trace_targets=1, trace_first_hop=192.168.100.1, speed=unreachable
+report ok: bytes=11170, hash=74869dd4619e2f317236b1c67ec75e4b5f3db4e7ffaa6a07ffcd17a77feaec4f, verdict=ok, issue_count=0
+upload ok: code=DIAG-B9U4CV, ticket_no=ZX-TEST-0001
+{"access":"not_campus","bytes":11170,"code":"DIAG-B9U4CV","ok":true,"perf":1,"precheck":"ok","report_hash":"74869dd4619e2f317236b1c67ec75e4b5f3db4e7ffaa6a07ffcd17a77feaec4f","speed":"unreachable","ticket_no":"ZX-TEST-0001","trace":1,"verdict_level":"warn","wifi":28}
+test m2_full_end_to_end_collect_report_upload ... ok
 
-thread 'm2_full_end_to_end_collect_report_upload' (27436) panicked at tests\m2_e2e.rs:207:27:
-上传失败: invalid_payload (upload_failed)
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-test m2_full_end_to_end_collect_report_upload ... FAILED
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.43s
 
-failures:
-
-failures:
-    m2_full_end_to_end_collect_report_upload
-
-test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 57.30s
-
-error: test failed, to rerun pass `--test m2_e2e`
