@@ -10,6 +10,9 @@
 //!   {"envelope": {...}, "public_key_b64": "...", "base_url": "...", "ticket_no": "..."}
 //! 也接受直接传信封 JSON。
 //!
+//! 可选 M2_REPORT_OUT="<报告 JSON 输出路径>"：上传前把报告原文落盘（便于复验/排查，
+//! 即使上传失败也可检查报告顶层键与内容）。
+//!
 //! 未设置 M1_CONFIG 时打印 SKIP 并直接通过（不阻塞常规门禁）。
 
 use std::path::PathBuf;
@@ -130,6 +133,13 @@ async fn m2_full_end_to_end_collect_report_upload() {
         !full.perf.targets.is_empty(),
         "perf 分区为空（至少应有默认目标）"
     );
+    // speed.status=unreachable 属环境预期（如 test.sdu.edu.cn 不可达），不是缺陷；
+    // 报告 speed 分区在服务端 API-07 顶层白名单内，unreachable 不影响上传校验。
+    assert!(
+        ["ok", "unreachable", "skipped"].contains(&full.speed.status.as_str()),
+        "speed.status 非法: {}",
+        full.speed.status
+    );
 
     let first_hop = full
         .traceroute
@@ -172,6 +182,36 @@ async fn m2_full_end_to_end_collect_report_upload() {
         full.precheck.classification.as_str()
     );
     assert_eq!(report_value["speed"]["status"], full.speed.status.as_str());
+    // 跨仓契约：报告顶层键必须 ⊆ 服务端 API-07 白名单（architecture §10.3）。
+    let top_object = report_value.as_object().expect("报告必须是 JSON 对象");
+    for key in top_object.keys() {
+        assert!(
+            report::ALLOWED_TOP_LEVEL_KEYS.contains(&key.as_str()),
+            "报告顶层键不在服务端白名单: {key}（会触发 400 invalid_payload）"
+        );
+    }
+    assert!(
+        top_object.get("cancelled").is_none(),
+        "报告顶层不得输出 cancelled"
+    );
+    // 便于复验报告原文：设置 M2_REPORT_OUT 时落盘（上传前写出，失败也可检查）。
+    if let Ok(out_path) = std::env::var("M2_REPORT_OUT") {
+        let out_path = PathBuf::from(out_path.trim());
+        if !out_path.as_os_str().is_empty() {
+            if let Some(parent) = out_path.parent() {
+                let _ = std::fs::create_dir_all(parent);
+            }
+            std::fs::write(&out_path, &built.bytes).unwrap_or_else(|err| {
+                panic!("写入 M2_REPORT_OUT 失败（{}）: {err}", out_path.display())
+            });
+            println!(
+                "report dump: path={}, bytes={}, hash={}",
+                out_path.display(),
+                built.bytes.len(),
+                built.hash
+            );
+        }
+    }
     println!(
         "report ok: bytes={}, hash={}, verdict={}, issue_count={}",
         built.bytes.len(),
