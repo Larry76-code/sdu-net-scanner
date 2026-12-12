@@ -30,12 +30,17 @@ def main() -> int:
         page.goto(base + "/net-tool", wait_until="networkidle")
         page.screenshot(path=str(out / "A21-download-page.png"), full_page=True)
         results.append({"case": "A21", "url": page.url, "title": page.title(), "shot": "A21-download-page.png"})
+        # dev-login：/auth/dev-login 是表单式入口，用 context.request POST 建立会话（共享 cookie）
+        resp = ctx.request.post(
+            f"{base}/auth/dev-login",
+            form={"u": args.username, "token": args.token},
+            max_redirects=5,
+        )
+        logged_in = resp.status < 400
         # A28 网页兜底上传入口（dev-login 后）
-        page.goto(f"{base}/auth/dev-login?u={args.username}&token={args.token}", wait_until="load")
-        page.wait_for_timeout(1500)
         page.goto(base + "/net-tool/upload", wait_until="networkidle")
         page.screenshot(path=str(out / "A28-web-upload.png"), full_page=True)
-        results.append({"case": "A28", "url": page.url, "title": page.title(), "shot": "A28-web-upload.png"})
+        results.append({"case": "A28", "logged_in": logged_in, "login_status": resp.status, "url": page.url, "title": page.title(), "shot": "A28-web-upload.png"})
         # A12 工单详情展示 probe 报告（若已有上传的报告）
         page.goto(f"{base}/tickets/{args.ticket_id}", wait_until="networkidle")
         page.wait_for_timeout(1200)
