@@ -3,6 +3,7 @@
 mod location;
 mod net;
 mod privileged;
+mod protocol;
 mod system;
 mod util;
 mod wifi;
@@ -83,5 +84,9 @@ impl Platform for WindowsPlatform {
         pac: Option<&str>,
     ) -> Result<(), PlatformError> {
         privileged::set_wininet_proxy(enabled, server, pac)
+    }
+
+    fn register_url_protocol(&self, scheme: &str, command: &str) -> Result<bool, PlatformError> {
+        protocol::register_url_protocol(scheme, command)
     }
 }

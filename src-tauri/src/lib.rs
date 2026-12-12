@@ -30,9 +30,10 @@ pub fn run() {
     let builder = tauri::Builder::default();
 
     // 单实例插件仅在桌面端注册（移动端由系统任务栈管理）；该插件不暴露 IPC 权限面。
+    // 第二个实例的 argv 可能包含配置链接（含导入码），只提取深链并转发，不记录原文。
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
-    let builder = builder.plugin(tauri_plugin_single_instance::init(|_app, argv, cwd| {
-        tracing::info!(?argv, ?cwd, "检测到第二个实例，参数已转发到主实例");
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+        workflow::deep_link::forward_second_instance(app, &argv);
     }));
 
     builder
@@ -40,6 +41,8 @@ pub fn run() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .manage(ipc::AppState::new())
         .setup(|app| {
+            // T19：首次运行注册自定义 URL 协议（HKCU，免管理员；失败只记日志并降级）。
+            workflow::deep_link::ensure_protocol_registered();
             ipc::setup_deep_link(app.handle());
             Ok(())
         })

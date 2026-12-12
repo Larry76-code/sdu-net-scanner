@@ -261,6 +261,56 @@ pub fn reg_write_string(root: &str, subkey: &str, value: &str, text: &str) -> bo
     }
 }
 
+/// 打开或创建注册表子键（写权限；父键不存在时逐级创建，用户级 HKCU 免管理员）。
+pub fn reg_create(root: &str, subkey: &str) -> Option<HKEY> {
+    use windows::Win32::System::Registry::{RegCreateKeyExW, KEY_WRITE, REG_OPTION_NON_VOLATILE};
+    unsafe {
+        let subkey_wide = wide(subkey);
+        let mut key = HKEY::default();
+        let status = RegCreateKeyExW(
+            hkey_root(root),
+            PCWSTR::from_raw(subkey_wide.as_ptr()),
+            None,
+            PCWSTR::null(),
+            REG_OPTION_NON_VOLATILE,
+            KEY_WRITE,
+            None,
+            &mut key,
+            None,
+        );
+        if status.0 != 0 {
+            None
+        } else {
+            Some(key)
+        }
+    }
+}
+
+/// 创建（如不存在）并写入注册表字符串；value 为空字符串表示默认值。
+pub fn reg_write_string_created(root: &str, subkey: &str, value: &str, text: &str) -> bool {
+    use windows::Win32::System::Registry::{RegSetValueExW, REG_SZ};
+    let Some(key) = reg_create(root, subkey) else {
+        return false;
+    };
+    let value_wide = wide(value);
+    let text_wide = wide(text);
+    let bytes: Vec<u8> = text_wide
+        .iter()
+        .flat_map(|unit| unit.to_le_bytes())
+        .collect();
+    let status = unsafe {
+        RegSetValueExW(
+            key,
+            PCWSTR::from_raw(value_wide.as_ptr()),
+            None,
+            REG_SZ,
+            Some(&bytes),
+        )
+    };
+    let _ = unsafe { RegCloseKey(key) };
+    status.0 == 0
+}
+
 /// 删除注册表值（用户级）。
 #[allow(dead_code)]
 pub fn reg_delete_value(root: &str, subkey: &str, value: &str) -> bool {
