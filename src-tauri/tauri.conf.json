@@ -31,7 +31,12 @@
     "deep-link": {
       "desktop": {
         "schemes": ["sdunetscanner"]
-      }
+      },
+      "mobile": [
+        {
+          "scheme": ["sdunetscanner"]
+        }
+      ]
     }
   },
   "bundle": {

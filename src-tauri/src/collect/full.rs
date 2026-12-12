@@ -59,7 +59,7 @@ pub struct ManualLocation {
 pub struct LocationSection {
     /// 系统定位。
     pub primary: Option<LocationFix>,
-    /// 其它来源（M2 空）。
+    /// 其它来源（Android CellInfo 原始数据写入 {"source":"cell","cells":[...]}；其它平台为空）。
     pub all_sources: Vec<serde_json::Value>,
     /// 手动定位。
     pub manual: Option<ManualLocation>,
@@ -720,6 +720,17 @@ pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
         let handle = tokio::task::spawn_blocking(|| crate::platform::current().system_location());
         if let Ok(Ok(Some(fix))) = tokio::time::timeout(Duration::from_secs(8), handle).await {
             result.location.primary = Some(fix);
+        }
+        // T21：CellInfo 原始数据（Android；其它平台为空）→ location.all_sources。
+        // 只上报原始字段、不做基站三角定位（architecture §6.4 / D09）。
+        let cells = tokio::task::spawn_blocking(|| crate::platform::current().cell_info())
+            .await
+            .unwrap_or_default();
+        if !cells.is_empty() {
+            result.location.all_sources.push(serde_json::json!({
+                "source": "cell",
+                "cells": cells,
+            }));
         }
     }
     result.location.manual = context.manual.clone();

@@ -130,7 +130,7 @@ pub struct SystemProbe {
 impl SystemProbe {
     /// 创建探测器（单请求超时 3s）。
     pub fn new() -> Self {
-        let client = reqwest::Client::builder()
+        let client = crate::http::client_builder()
             .timeout(Duration::from_secs(3))
             .build()
             .unwrap_or_default();

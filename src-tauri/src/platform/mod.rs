@@ -342,6 +342,19 @@ pub trait Platform: Send + Sync {
         None
     }
 
+    /// ICMP/Tracert 探测方式：icmp / udp / unavailable（Android 降级标注用）。
+    ///
+    /// Windows/macOS 固定 icmp；Android 按内核 ping_group_range 与套接字自测结果
+    /// 选择 ICMP datagram 或 UDP + IP_RECVERR，均不可用时为 unavailable。
+    fn icmp_method(&self) -> &'static str {
+        "icmp"
+    }
+
+    /// CellInfo 原始数据（Android 实现：TelephonyManager.getAllCellInfo；其它平台为空）。
+    fn cell_info(&self) -> Vec<serde_json::Value> {
+        Vec::new()
+    }
+
     /// IPv4 ICMP 探测（返回 RTT 毫秒；平台不支持时返回 None，由上层回退 TCP）。
     fn ping_v4(&self, _target: Ipv4Addr, _timeout: Duration) -> Option<u64> {
         None
@@ -423,6 +436,10 @@ static CURRENT: unsupported::UnsupportedPlatform = unsupported::UnsupportedPlatf
 pub fn current() -> &'static dyn Platform {
     &CURRENT
 }
+
+/// Android 修复项引导：Intent API 打开系统设置页（不修改系统设置）。
+#[cfg(target_os = "android")]
+pub(crate) use android::open_settings_for_fix;
 
 #[cfg(test)]
 mod tests {

@@ -35,6 +35,14 @@ pub trait TraceProbe: Send + Sync {
         hop_limit: u8,
         timeout: Duration,
     ) -> TraceFuture<'_, Option<(Ipv6Addr, u32)>>;
+
+    /// 探测方式标注（报告 traceroute[].method）：icmp / udp / unavailable。
+    ///
+    /// Android 无提权能力时可能退到 UDP + IP_RECVERR；两者均不可用返回 unavailable
+    /// （报告如实标注，不构造假跳）。
+    fn method(&self) -> &'static str {
+        "icmp"
+    }
 }
 
 /// Tracert 参数（architecture §6.7 / §13.3）。
@@ -201,6 +209,17 @@ async fn trace_v4<P: TraceProbe + ?Sized>(
     config: &TraceConfig,
     cancel: &AtomicBool,
 ) -> TraceSummary {
+    let method = probe.method();
+    if method == "unavailable" {
+        return TraceSummary {
+            key: key.to_string(),
+            target: host.to_string(),
+            family: "v4".to_string(),
+            method: method.to_string(),
+            reached: false,
+            hops: Vec::new(),
+        };
+    }
     let deadline = Instant::now() + config.per_target_deadline;
     let mut hops = Vec::new();
     let mut reached = false;
@@ -237,7 +256,7 @@ async fn trace_v4<P: TraceProbe + ?Sized>(
         key: key.to_string(),
         target: host.to_string(),
         family: "v4".to_string(),
-        method: "icmp".to_string(),
+        method: method.to_string(),
         reached,
         hops,
     }
@@ -251,6 +270,17 @@ async fn trace_v6<P: TraceProbe + ?Sized>(
     config: &TraceConfig,
     cancel: &AtomicBool,
 ) -> TraceSummary {
+    let v6_method = probe.method();
+    if v6_method == "unavailable" {
+        return TraceSummary {
+            key: key.to_string(),
+            target: host.to_string(),
+            family: "v6".to_string(),
+            method: v6_method.to_string(),
+            reached: false,
+            hops: Vec::new(),
+        };
+    }
     let deadline = Instant::now() + config.per_target_deadline;
     let mut hops = Vec::new();
     let mut reached = false;
@@ -287,7 +317,7 @@ async fn trace_v6<P: TraceProbe + ?Sized>(
         key: key.to_string(),
         target: host.to_string(),
         family: "v6".to_string(),
-        method: "icmp".to_string(),
+        method: v6_method.to_string(),
         reached,
         hops,
     }
@@ -349,6 +379,10 @@ impl TraceProbe for SystemTraceProbe {
             .flatten()?;
             Some((outcome.0, outcome.1 as u32))
         })
+    }
+
+    fn method(&self) -> &'static str {
+        crate::platform::current().icmp_method()
     }
 }
 
