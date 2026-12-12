@@ -271,7 +271,8 @@
 | 门禁（agent 报 + 主 agent 复跑中） | ruff ✅ / mypy 114 files ✅ / 新增 41 passed / 全量 **610 passed, 1 skipped** / CI marker 690 collected / **覆盖率 92%**（net_tool 新增模块）/ bandit 0 medium-high / pip-audit 0 漏洞 |
 | 证据 | evidence/step1/server-acceptance.md（179 行：API-01~12 与 A12/A14/A15/A21/A26/A28 → 测试映射、10 条未覆盖项、复跑命令）+ server-coverage.txt |
 | 未覆盖（接受） | 浏览器 e2e A12/A28 归 T25；403 在 HTTP 层不可构造（tid 来自令牌）；API-02 429 为 HTML；多 worker/HTTPS/Nginx 本机未验；少量覆盖缺口（upload 竞态/admin 分支/signing 异常） |
-| 结论 | 放行（主 agent 复跑门禁通过后生效） |
+| 主 agent 复跑（集成分支 fcb8652） | ruff ✅ / mypy 114 files ✅ / CI marker 收集 **235**（integration+functional 且非 e2e）/ 新增 M5 文件 **39 passed** / **混沌 5 passed**（设 TOXIPROXY_BIN 后真实执行）/ 全量 non-e2e **604 passed, 7 skipped, 79 deselected**（skip：toxiproxy×2 未设 env、前端 node_modules×1 等） |
+| 结论 | **放行**（主 agent 复跑门禁通过） |
 
 ## 4. 后续评审计划
 
