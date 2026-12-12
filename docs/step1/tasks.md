@@ -275,3 +275,51 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 
 > T27 与 T02 同属"共享骨架"，均由主 agent 主导、串行执行；完成并合入集成分支后才允许 M1 任务大规模并行。
 
+## 13. 最终状态与提交清单（2026-12-13 定稿）
+
+### 13.1 任务完成情况
+
+| 里程碑 | 任务 | 状态 | 实际人时（估） |
+|---|---|---|---|
+| M0 | T00/T01/T02/T03/T04/T27 | ✅ | 16 |
+| M1 | T05–T08（服务端）、T11–T15（客户端） | ✅ | 100 |
+| M2 | T16/T17/T18/T19-Rust | ✅ | 128 |
+| M3 | T21/T22 | ✅ | 56 |
+| M4 | T09/T10 | ✅ | 44 |
+| M5 | T23/T24（服务端侧 + 客户端侧单元/组件）、T25（自动部分）、T26（文档） | ✅（人工项 PARTIAL） | 78 |
+| **合计** | — | — | **≈422 人时**（关键路径 ≤160h，4 路并行） |
+
+### 13.2 scanner 仓库（分支 `feat/net-tool-scanner`，未 push）关键 commit
+
+| commit | 说明 |
+|---|---|
+| 6dccef8 | Step 0 基线（tag step1-base） |
+| b9db9cf | architecture/service_logic v1.2 + D35–D43 + architecture-delta |
+| 87465f2 / 74821db | tasks.md / test-plan.md |
+| b8d343e / 3626254 / 67d69a6 | rev-arch 10 项必须修 + 二轮残留 |
+| 4f782d7 / 799abde | review-log / report 骨架 |
+| f015c9b | T03/T04 测试密钥 + 契约向量 + contract.md |
+| 3513dc2 / 3ec69da / e5fc598 | T02 脚手架 / T14 最小 UI / IPC 契约 |
+| 83e3b5e / 208f512 / 2b44774 | M2 IPC 契约 / T16 全量采集 / T17 探测+修复 |
+| f162a09 / 5ee0524 | 报告契约修复（cancelled）/ M3 Android |
+| 8121bad…a95f656 | 验收取证（A12/A21/A28/A17）、Windows 冒烟、acceptance-matrix、report 定稿 |
+
+### 13.3 server 仓库（分支 `feat/net-tool-service`，基于 origin/main c201ee7，未 push）关键 commit
+
+| commit | 说明 |
+|---|---|
+| a0749a1 / 9b99504 | T27 共享骨架 / T05 0014 迁移+模型 |
+| fc564ca / ffdec15 / 2e3f4d8 | T06 签名 / T07 导入码令牌 / T08 上传+analyzer |
+| 4707a7f / 8f0a998 | T09 公开侧+管理 / T10 网页兜底+展示 |
+| e6196d0 / 4598b25 | D44 analyzer / rev-server 10 项修复 |
+| 1abf20d / c3ad040 / ddae624 / af5840f | 运维文档 / 属性+混沌测试 / T23 契约测试 / 速度字段对齐 |
+| b98409e | 测速不可达误判修复（A12 发现） |
+
+### 13.4 清理
+
+- 任务 worktree 已全部合并并移除；任务分支删除；仅保留两个集成分支与 `main`（server 另保留原有 `fix/security_bug_fix`）。
+- 两仓库 `git status --porcelain` 为空；scanner 无 remote；server 未 push。
+
+### 13.5 Deferred 提醒
+
+- **macOS 全部任务（MS0–MS6）未执行**，不计入 Step 1 完成度；详见 §9 与 report.md §7。

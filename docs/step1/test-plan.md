@@ -171,3 +171,25 @@ pwsh scripts\smoke-win.ps1; pwsh scripts\run-m1-smoke.ps1
 | 日期 | 版本 | 变更 |
 |---|---|---|
 | 2026-12-13 | v1.0 | 阶段 2 首版：11 类矩阵、A01–A32（A19 deferred）、API-01~12 契约矩阵、覆盖率阈值、门禁与复跑命令；状态列待执行中更新 |
+## 11. M5 定稿状态（2026-12-13）
+
+| # | 类别 | 状态 | 最终证据/命令 |
+|---|---|---|---|
+| 1 | 单元 | ✅ DONE | Rust `cargo nextest` **202 passed / 3 skipped**；Vitest **75 passed**；pytest net_tool 63+ |
+| 2 | 组件 | ✅ DONE | Rust mock 平台/探测；Flask test_client；Vitest 组件 |
+| 3 | 集成 | ✅ DONE | 跨语言契约实测（evidence/step1/m1/cross-lang-verify.md）；M1/M2 端到端（scripts/m1、m2）；API-05→验签→API-07 闭环（server-acceptance.md） |
+| 4 | 功能 | ✅ DONE（自动部分） | 组件/单测覆盖主流程与 B1–B21；Android AVD 全流程（m3）；实机人工分支见 acceptance-matrix §2 |
+| 5 | 冒烟 | ✅ DONE | 打包 exe 启动 + HKCU 协议注册 + 深链单实例（m2/windows-smoke）；APK 安装启动（m3）；`/net-tool` 200（A21 截图） |
+| 6 | 回归 | ✅ DONE | 服务端全量 610+（含既有套件）；D01–D44/BR/Axx 一致性核对（review-log） |
+| 7 | 静态分析 | ✅ DONE | rustfmt/clippy -D warnings；tsc/eslint/prettier；ruff/mypy(114)/bandit(0 med-high)/pip-audit(0) |
+| 8 | Lint | ✅ DONE | cargo fmt / eslint / prettier / ruff 全绿（含 M3 脚本格式化修复） |
+| 9 | 模糊/属性 | ⚠️ PARTIAL | Hypothesis 25 例 + Rust proptest 已跑；**cargo-fuzz 持续运行未执行**（时间约束，见 report §6） |
+| 10 | 混沌 | ✅ DONE | toxiproxy 5 例真实执行（上传延迟/连接重置/慢客户端/DB 写失败回滚/重试幂等） |
+| 11 | 验收 | ⚠️ PARTIAL | A01–A18、A20–A32：PASS 17 / PARTIAL 13（人工实机项）/ GAP 1（A18）；A19 DEFERRED；见 evidence/step1/acceptance-matrix.md |
+
+**macOS 用例**：§4.1 的 D-M01~D-M11 全部 `DEFERRED(STEP2)`，未执行、不计入通过率。
+
+## 12. 未知/受限说明（不伪造承诺）
+
+- 人工实机项（UAC 修复、断网/禁网卡、权限拒绝、协议/剪贴板 UI 视觉）已把可自动化部分做到极限（打包冒烟/协议注册/深链单实例/AVD 全流程），其余需用户在場，步骤见 acceptance-matrix §2。
+- Windows tauri-driver E2E 套件未落地（时间约束），已由“打包启动 + 协议注册 + 深链转发 + Vitest 组件”组合覆盖关键路径。
