@@ -1,16 +1,16 @@
 {
   "tool": "tauri-driver UI E2E (T20)",
-  "started_at": "2026-12-14T02:48:18.0787339+08:00",
-  "finished_at": "2026-12-14T02:49:26.8498522+08:00",
-  "duration_seconds": 68.8,
-  "repo_root": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration",
-  "app_exe": "F:\\sdu-ticket-system\\.wt\\scanner\\integration\\src-tauri\\target\\debug\\sdu-net-scanner.exe",
-  "app_exe_sha256": "10143AFF53519342C931A56FF5E81CA48EFDB21FC63F5388E4B16476848A71CC",
+  "started_at": "2026-12-14T03:19:16.9286813+08:00",
+  "finished_at": "2026-12-14T03:20:26.4838747+08:00",
+  "duration_seconds": 69.6,
+  "repo_root": "F:\\SDU-Ticket-System\\sdu-net-scanner",
+  "app_exe": "F:\\sdu-ticket-system\\sdu-net-scanner\\src-tauri\\target\\debug\\sdu-net-scanner.exe",
+  "app_exe_sha256": "20320D7F6CB237566D11A6D27BED58D9F42D132DC846A5616F13FE85783898EB",
   "tauri_driver": "C:\\Users\\larry\\.cargo\\bin\\tauri-driver.exe",
   "native_driver": "F:\\tools\\webdriver\\msedgedriver.exe",
   "native_driver_version": "Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)",
   "webview2_version": "159.0.4402.55",
-  "data_dir": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\client-data",
+  "data_dir": "F:\\SDU-Ticket-System\\sdu-net-scanner\\evidence\\step1\\e2e\\client-data",
   "screenshots": [
     "01-first-screen.png",
     "02-standalone.png",
@@ -23,8 +23,8 @@
     "05-deeplink.png",
     "05b-deeplink-imported.png"
   ],
-  "exported_report": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261214-024922.json",
-  "exported_report_bytes": 13750,
+  "exported_report": "F:\\SDU-Ticket-System\\sdu-net-scanner\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261214-032022.json",
+  "exported_report_bytes": 13848,
   "exported_report_adapters": 10,
   "exported_report_wifi_present": true,
   "exported_report_precheck_status": "internet_ok",
@@ -46,7 +46,7 @@
       "id": "PRE-01",
       "desc": "debug 应用 exe 存在",
       "ok": true,
-      "detail": "F:\\sdu-ticket-system\\.wt\\scanner\\integration\\src-tauri\\target\\debug\\sdu-net-scanner.exe sha256=10143AFF53519342C931A56FF5E81CA48EFDB21FC63F5388E4B16476848A71CC",
+      "detail": "F:\\sdu-ticket-system\\sdu-net-scanner\\src-tauri\\target\\debug\\sdu-net-scanner.exe sha256=20320D7F6CB237566D11A6D27BED58D9F42D132DC846A5616F13FE85783898EB",
       "mandatory": true
     },
     {
@@ -88,7 +88,7 @@
       "id": "WD-02",
       "desc": "tauri-driver 创建 App session",
       "ok": true,
-      "detail": "sessionId=44a42e7d1d0418550c8191ead6fa4fb8",
+      "detail": "sessionId=5c0179630419b014dd24bbc26959c17d",
       "mandatory": true
     },
     {
@@ -235,14 +235,14 @@
       "id": "T34-01",
       "desc": "结果页 WiFi 卡片含信道分布图",
       "ok": true,
-      "detail": "{\"bands\":[\"2.4G\",\"5G\"],\"current\":1,\"empty\":false,\"found\":true,\"points\":35,\"svg\":true}",
+      "detail": "{\"bands\":[\"2.4G\",\"5G\"],\"current\":1,\"empty\":false,\"found\":true,\"points\":36,\"svg\":true}",
       "mandatory": true
     },
     {
       "id": "T34-02",
       "desc": "信道图绘制 AP 点或显示占位说明",
       "ok": true,
-      "detail": "points=35 current=1 bands=2.4G,5G",
+      "detail": "points=36 current=1 bands=2.4G,5G",
       "mandatory": false
     },
     {
@@ -263,14 +263,14 @@
       "id": "A27-09",
       "desc": "导出报告文件真实落盘",
       "ok": true,
-      "detail": "path=F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261214-024922.json",
+      "detail": "path=F:\\SDU-Ticket-System\\sdu-net-scanner\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261214-032022.json",
       "mandatory": true
     },
     {
       "id": "A27-10",
       "desc": "导出报告非空 JSON（>100B）",
       "ok": true,
-      "detail": "bytes=13750",
+      "detail": "bytes=13848",
       "mandatory": true
     },
     {
@@ -340,7 +340,7 @@
       "id": "A23-00",
       "desc": "测试前写入非法配置文本到系统剪贴板",
       "ok": true,
-      "detail": "E2E-INVALID-CONFIG-TEXT-20261214024923",
+      "detail": "E2E-INVALID-CONFIG-TEXT-20261214032023",
       "mandatory": true
     },
     {
@@ -382,14 +382,14 @@
       "id": "A22-01",
       "desc": "App 启动后已写入 HKCU 自定义协议注册（指向当前 exe）",
       "ok": true,
-      "detail": "cmd=\"F:\\sdu-ticket-system\\.wt\\scanner\\integration\\src-tauri\\target\\debug\\sdu-net-scanner.exe\" \"%1\"",
+      "detail": "cmd=\"F:\\sdu-ticket-system\\sdu-net-scanner\\src-tauri\\target\\debug\\sdu-net-scanner.exe\" \"%1\"",
       "mandatory": true
     },
     {
       "id": "A22-02",
       "desc": "本地假兑换服务（API-06 替身）就绪",
       "ok": true,
-      "detail": "port=5099 pid=28352",
+      "detail": "port=5099 pid=4376",
       "mandatory": true
     },
     {
@@ -473,7 +473,7 @@
       "id": "END-SHOT-03-clipboard-invalid.png",
       "desc": "证据截图存在且非空: 03-clipboard-invalid.png",
       "ok": true,
-      "detail": "bytes=149018",
+      "detail": "bytes=149024",
       "mandatory": true
     },
     {
@@ -494,7 +494,7 @@
       "id": "END-03",
       "desc": "证据日志 ui-e2e.log 已生成",
       "ok": true,
-      "detail": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\ui-e2e.log",
+      "detail": "F:\\SDU-Ticket-System\\sdu-net-scanner\\evidence\\step1\\e2e\\ui-e2e.log",
       "mandatory": true
     }
   ],

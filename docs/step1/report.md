@@ -47,7 +47,7 @@
 
 | # | 类别 | 结果 | 证据 |
 |---|---|---|---|
-| 1 | 单元 | ✅ Rust nextest **250 passed/5 skipped**；Vitest **143 passed**；pytest net_tool 63+；覆盖率 net_tool **92%** | 各仓门禁 / server-coverage.txt |
+| 1 | 单元 | ✅ Rust nextest **250 passed/5 skipped**；Vitest **147 passed**；pytest net_tool 63+；覆盖率 net_tool **92%** | 各仓门禁 / server-coverage.txt |
 | 2 | 组件 | ✅ Rust mock 平台/探测测试；Flask test_client；Vitest 组件 | 同上 |
 | 3 | 集成 | ✅ 跨语言契约实测（服务端签发→Rust 验签）；M1/M2 端到端；API-05→验签→API-07 上传闭环 | evidence/step1/m1、m2、server-acceptance.md |
 | 4 | 功能 | ✅ 主流程/分支覆盖组件测试；A20 Android 真机级流程 | evidence/step1/m3 |
@@ -122,7 +122,7 @@ pwsh scripts/m3/build-android.ps1   # 或见 evidence/step1/m3/build.log
 
 | 仓库 | 结果 |
 |---|---|
-| scanner | build ✅ / Vitest **143 passed** ✅ / tsc ✅ / eslint ✅ / prettier ✅ / fmt ✅ / clippy ✅ / nextest **250 passed, 5 skipped** ✅ / cargo-audit exit 0（4 条 unmaintained 警告，无漏洞） |
+| scanner | build ✅ / Vitest **147 passed** ✅ / tsc ✅ / eslint ✅ / prettier ✅ / fmt ✅ / clippy ✅ / nextest **250 passed, 5 skipped** ✅ / cargo-audit exit 0（4 条 unmaintained 警告，无漏洞） |
 | server | ruff ✅ / mypy（115 files）✅ / 混沌 **5 passed** ✅ / 全量非 e2e **611 passed, 1 skipped, 79 deselected** ✅ / 浏览器 e2e **2 passed** ✅ |
 
 > 门禁明细见 `evidence/step1/final-gates.txt`；完整提交清单见 `evidence/step1/final-commits.txt`（scanner 104 commits、server 18 commits 于集成分支，均未 push）。
@@ -130,3 +130,4 @@ pwsh scripts/m3/build-android.ps1   # 或见 evidence/step1/m3/build.log
 > 本轮门禁曾暴露 `net_tool_analyzer.py` 406 行 > 400 限制，已拆出 `net_tool_sections.py` 修复（analyzer 349 行）。
 
 > 合并状态（2026-12-14 03:0x）：scanner `main@d793cb5`、server `main@7e3cb40` 均为**本地合并**，两仓均**未 push**；server `main` 合并后全量复跑 **612 passed**（非 e2e）+ e2e 2 + 混沌 5；scanner `main` 合并后复跑构建/单测/静态检查（见 final-gates）。所有任务 worktree/分支已清理。
+
