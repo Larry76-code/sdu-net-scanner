@@ -31,6 +31,8 @@ jobs:
     continue-on-error: true # 依赖 msedgedriver 与 WebView2 运行时版本匹配，失败不阻塞
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # SHA-256 仓库必须拉全量历史，否则按 commit SHA 拉取会报 couldn't find remote ref
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
@@ -85,6 +87,8 @@ jobs:
     continue-on-error: true # 需要下载 Android SDK/NDK，失败不阻塞
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # SHA-256 仓库必须拉全量历史，否则按 commit SHA 拉取会报 couldn't find remote ref
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
