@@ -317,7 +317,7 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 
 ### 13.4 清理
 
-- 任务 worktree 已全部合并并移除；任务分支删除；仅保留两个集成分支与 `main`（server 另保留原有 `fix/security_bug_fix`）。
+- 任务 worktree 已全部合并并移除；任务分支删除。**2026-12-14 已将 scanner `feat/net-tool-scanner` 合并到 sdu-net-scanner `main`（合并提交 1b86b76），server `feat/net-tool-service` 合并到 sdu-ticket-system `main`（合并提交 7e3cb40）**；两仓均未 push。
 - 两仓库 `git status --porcelain` 为空；scanner 无 remote；server 未 push。
 
 ### 13.5 Deferred 提醒
