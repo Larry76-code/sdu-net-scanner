@@ -20,3 +20,7 @@ pushed: no（scanner 无 remote；server 未 push）
 scanner origin(main)=a01fac5dc740071221af6dbf301858c7f3ea80e1e5d129ea0e876edcf66e2c5e
 scanner tag step1-base=8669a0b21605c1bc7ef6bdb7823009c0150b8dd41542f7902d117bd26d50dd4e
 server origin(main)=7e3cb409f3cb4054d2d9e3a2dbd95f23d67274ca
+
+### Push（T36/T37 后，2026-12-14 03:4x）
+scanner origin(main)=1c0749bd554be136ac8b2b340f5eb5001eb8c420ef1329126ef8e714d148eaf4
+server origin(main)=7e3cb409f3cb4054d2d9e3a2dbd95f23d67274ca
