@@ -1,0 +1,28 @@
+2026-12-13 03:01:11,941 INFO alembic.runtime.migration: Context impl SQLiteImpl.
+2026-12-13 03:01:11,942 INFO alembic.runtime.migration: Will assume non-transactional DDL.
+{
+  "ok": true,
+  "ticket_id": 1,
+  "ticket_no": "ZX-TEST-0001",
+  "probe_report_count": 1,
+  "reports": [
+    {
+      "id": 1,
+      "code": "DIAG-S6RX8U",
+      "verdict_level": "bad",
+      "summary": "DNS �����쳣 �� Ԥ�� internet_ok �� �ӳ�δ��� �� ����δ��� �� Hasee Computer QNLYS Series �� Windows 10 Home 10.0.26300",
+      "bytes": 3860,
+      "tool_version": "0.1.0",
+      "schema_version": 1
+    }
+  ],
+  "uploads": [
+    {
+      "id": 1,
+      "status": "ok",
+      "report_id": 1,
+      "bytes": 3639,
+      "platform": "windows"
+    }
+  ]
+}

@@ -1,0 +1,97 @@
+## Step 1 开工前环境自检
+生成时间: 2026-12-13T02:16:14.0487396+08:00
+主机: LARRY76-LAPTOP  用户: larry
+
+### 1. Rust / 工具链
+$ rustc -Vv
+rustc 1.100.1 (20ddd0171 2026-11-25)
+binary: rustc
+commit-hash: 20ddd01716a87c0fcf06ae4752d85a4abc15bcdf
+commit-date: 2026-11-25
+host: x86_64-pc-windows-msvc
+release: 1.100.1
+LLVM version: 23.1.5
+$ cargo -V
+cargo 1.100.1 (3acc79c0c 2026-11-05)
+$ rustup target list --installed
+aarch64-linux-android
+armv7-linux-androideabi
+i686-linux-android
+x86_64-linux-android
+x86_64-pc-windows-msvc
+
+### 2. Tauri / Node
+$ tauri --version
+tauri-cli 2.13.0
+$ node -v
+v26.13.1
+$ npm -v
+11.20.0
+
+### 3. Java / Android
+$ & "$env:JAVA_HOME\bin\java.exe" -version
+openjdk version "25.0.4.1" 2026-08-18
+OpenJDK Runtime Environment (build 25.0.4.1+-16960414-b635.79)
+OpenJDK 64-Bit Server VM (build 25.0.4.1+-16960414-b635.79, mixed mode)
+$ echo JAVA_HOME
+JAVA_HOME=C:\Program Files\Android\Android Studio\jbr
+$ echo ANDROID_HOME
+ANDROID_HOME=F:\Android\Sdk
+$ echo NDK_HOME
+NDK_HOME=F:\Android\Sdk\ndk\29.0.13846066
+$ adb version
+Android Debug Bridge version 1.0.41
+Version 37.0.3-16887417
+Installed as F:\Android\Sdk\platform-tools\adb.exe
+Running on Windows 10.0.26300
+$ emulator -accel-check
+accel:
+0
+WHPX(10.0.26300) is installed and usable.
+accel
+$ emulator -list-avds
+Medium_Phone_API_37.0
+
+### 4. Rust 质量工具
+$ cargo nextest --version
+cargo-nextest 0.9.152 (26ebeda79 2026-11-13)
+release: 0.9.152
+commit-hash: 26ebeda79b9ae1d008cf64ddb01984bcaa6e1239
+commit-date: 2026-11-13
+host: x86_64-pc-windows-msvc
+$ cargo audit --version
+cargo-audit-audit 0.23.0
+$ cargo llvm-cov --version
+cargo-llvm-cov 0.9.4
+$ cargo fuzz --version
+cargo-fuzz 0.13.2
+$ tauri-driver --help  (无 --version，用 --help 验证)
+USAGE: tauri-driver [FLAGS] [OPTIONS]
+
+FLAGS:
+  -h, --help              Prints help information
+
+OPTIONS:
+  --port NUMBER           Sets the tauri-driver intermediary port
+  --native-port NUMBER    Sets the port of the underlying WebDriver
+  --native-host HOST      Sets the host of the underlying WebDriver (Linux only)
+  --native-driver PATH    Sets the path to the native WebDriver binary
+
+
+### 5. 其他
+$ git --version
+git version 2.56.0.windows.4
+$ cmake --version
+cmake version 4.4.4
+
+CMake suite maintained and supported by Kitware (kitware.com/cmake).
+$ msedgedriver --version
+Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)
+$ server venv python -V
+Python 3.13.12
+$ server venv pytest --version
+pytest 9.2.0
+
+### 6. 说明
+- 本文件由主 agent 在阶段 1 之前真实执行并保存，未做任何修改/美化。
+- DSH 会话首次执行时曾误将 User 级环境变量整体覆盖到 Env:，导致 PATH 丢失（tauri/node/git/cmake 报未识别）；本文件为修正后（不刷新环境、直接使用会话 PATH）的真实输出。

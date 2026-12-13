@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "T02 最小能力集：核心 IPC、剪贴板读取（配置导入）、深链（协议唤起）；单实例插件无 IPC 权限面，仅注册插件。",
+  "windows": ["main"],
+  "permissions": [
+    "core:default",
+    "clipboard-manager:allow-read-text",
+    "clipboard-manager:allow-write-text",
+    "deep-link:default",
+    "opener:default",
+    "opener:allow-reveal-item-in-dir"
+  ]
+}

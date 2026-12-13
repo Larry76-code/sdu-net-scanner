@@ -5,11 +5,24 @@ dist/
 build/
 *.log
 
+# 本地临时工作目录（M3 AVD 自动化中间产物；证据另存 evidence/step1/m3）
+.tmp-build/
+
+# Tauri 生成物与本地工具缓存
+src-tauri/target/
+src-tauri/gen/
+.vite/
+coverage/
+*.tsbuildinfo
+artifacts/
+
 # 本地配置/密钥（不提交）
 .env
 .env.*
 *.local
 *.secret
+contract/test-keys.json
+*.private.json
 
 # 工作树/临时目录（Step 1 起的 git worktree 放在仓库外，此处兜底）
 .worktrees/
@@ -18,3 +31,12 @@ build/
 # OS
 .DS_Store
 Thumbs.db
+evidence/step1/m1/client-data/
+!evidence/step1/**/*.log
+# 构建证据：目录入库，大文件不入库
+!evidence/step1/build/
+evidence/step1/build/*.zip
+evidence/step1/build/stage-*/
+evidence/step1/build/webview2-fixed/
+evidence/step1/m2/e2e/client-data/
+evidence/step1/m2/e2e/client-data2/

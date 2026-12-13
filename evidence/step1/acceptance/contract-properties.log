@@ -1,0 +1,33 @@
+# 任务 A：11 类测试第 9 类（模糊/属性）——proptest 契约属性测试证据
+generated_at: 2026-12-13T05:21:16.4324013+08:00
+git_head: 6c2c80c
+rustc: rustc 1.100.1 (20ddd0171 2026-11-25)
+cargo-nextest: cargo-nextest
+
+测试文件: src-tauri/tests/contract_properties.rs
+proptest 用例数: 128 例 x 9 条 = 1152；64 例 x 1 条（超 2MB 裁剪）= 64；128 例 x 2 条（float 拒绝）= 256；合计 1472 例
+覆盖: canonical JSON 确定性/键序无关；配置信封任一篡改验签失败；深链/剪贴板随机输入不 panic；srv 安全边界；报告裁剪 <=2MB 且 canonical；float 拒绝
+
+command: cd src-tauri; cargo nextest run --workspace -E "binary(contract_properties)"
+
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.46s
+────────────
+ Nextest run ID d72a3284-8b9c-4714-8c5f-ba5e4017832a with nextest profile: default
+    Starting 13 tests across 1 binary (6 binaries skipped)
+        PASS [   0.061s] ( 1/13) sdu-net-scanner::contract_properties contract_envelope_verifies_with_builtin_key
+        PASS [   0.113s] ( 2/13) sdu-net-scanner::contract_properties arbitrary_argv_never_panics_in_deep_link_scan
+        PASS [   0.186s] ( 3/13) sdu-net-scanner::contract_properties canonical_rejects_any_float
+        PASS [   0.194s] ( 4/13) sdu-net-scanner::contract_properties canonical_encoding_is_deterministic_and_idempotent
+        PASS [   0.241s] ( 5/13) sdu-net-scanner::contract_properties valid_deep_link_parses_code_and_srv
+        PASS [   0.299s] ( 6/13) sdu-net-scanner::contract_properties unsafe_srv_is_rejected_before_network
+        PASS [   0.333s] ( 7/13) sdu-net-scanner::contract_properties non_https_scheme_is_always_rejected
+        PASS [   0.418s] ( 8/13) sdu-net-scanner::contract_properties report_with_float_is_rejected
+        PASS [   0.421s] ( 9/13) sdu-net-scanner::contract_properties canonical_bytes_ignore_object_key_order
+        PASS [   0.471s] (10/13) sdu-net-scanner::contract_properties arbitrary_server_hint_never_panics
+        PASS [   0.569s] (11/13) sdu-net-scanner::contract_properties arbitrary_text_never_panics_in_detect
+        PASS [   1.195s] (12/13) sdu-net-scanner::contract_properties tampered_envelope_is_always_rejected
+        PASS [   4.896s] (13/13) sdu-net-scanner::contract_properties arbitrary_report_is_trimmed_to_limit_and_canonical
+────────────
+     Summary [   4.897s] 13 tests run: 13 passed, 0 skipped
+
+exit_code: 0

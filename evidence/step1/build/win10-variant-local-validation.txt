@@ -1,0 +1,7 @@
+win10 variant local validation (2026-12-13)
+runtime_source: C:\Program Files (x86)\Microsoft\EdgeWebView\Application\159.0.4402.55 (local Evergreen copy, NOT official Fixed Version package)
+runtime_dir: F:\sdu-ticket-system\.test-tools\webview2-fixed-159
+zip: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\sdu-net-scanner-v0.1.0-win10-x64.zip bytes=553467793
+smoke_app_alive: True
+limitation: this host is Win11; real Win10 not verified; production win10 variant must use Microsoft Fixed Version runtime
+conclusion: Tauri fixedRuntime packaging path works (Win11 smoke), D41 real-Win10 verification remains UNVERIFIED

@@ -1,0 +1,7 @@
+# Step 1 test keys fingerprint (public info only; private material is NOT in repo)
+kid: test-2026-12
+alg: Ed25519 (test only)
+public_key_b64: JuffK7AMaHN832WFxlpGMJx4Zv0SLOF30YgDMr4UMJs=
+public_key_sha256: 6a635281a9b20898ca12ab9c1d6eb6e11c6669b88aa243d24fd862e3753483c5
+secrets_path: F:\sdu-ticket-system\.test-secrets\test-keys.json (outside repo, gitignored by location)
+generated_at: 2026-12-12T18:34:58.438389+00:00

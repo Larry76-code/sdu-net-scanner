@@ -1,0 +1,489 @@
+{
+  "tool": "tauri-driver UI E2E (T20)",
+  "started_at": "2026-12-14T02:30:26.4807410+08:00",
+  "finished_at": "2026-12-14T02:31:34.8101823+08:00",
+  "duration_seconds": 68.3,
+  "repo_root": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration",
+  "app_exe": "F:\\sdu-ticket-system\\.wt\\scanner\\integration\\src-tauri\\target\\debug\\sdu-net-scanner.exe",
+  "app_exe_sha256": "ADD9043F5A22522ADDE9F27045867C28FD34D97138D3D02D38A6A9D351CCE662",
+  "tauri_driver": "C:\\Users\\larry\\.cargo\\bin\\tauri-driver.exe",
+  "native_driver": "F:\\tools\\webdriver\\msedgedriver.exe",
+  "native_driver_version": "Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)",
+  "webview2_version": "159.0.4402.55",
+  "data_dir": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\client-data",
+  "screenshots": [
+    "01-first-screen.png",
+    "02-standalone.png",
+    "02b-standalone-result.png",
+    "02c-standalone-export.png",
+    "04-settings.png",
+    "03-clipboard-invalid.png",
+    "03c-clipboard-manual-paste.png",
+    "05-deeplink.png",
+    "05b-deeplink-imported.png"
+  ],
+  "exported_report": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261214-023130.json",
+  "exported_report_bytes": 14121,
+  "exported_report_adapters": 10,
+  "exported_report_wifi_present": true,
+  "exported_report_precheck_status": "internet_ok",
+  "clipboard_mode": "ideal",
+  "verdicts": {
+    "A27": "PASS",
+    "A23": "PASS",
+    "A22": "PASS",
+    "A31": "PARTIAL"
+  },
+  "verdict_reasons": {
+    "A22": "真实 HKCU 协议注册 + ShellExecute 深链唤起 + 单实例转发 + 导入确认框 + 确认导入全链路实测；兑换服务为本地替身（scripts/e2e/fake-redeem-server.mjs 返回契约测试信封 kid=test-2026-12），未接真实服务端 API-06。",
+    "A23": "剪贴板导入实测（T27 已改用 @tauri-apps/plugin-clipboard-manager）：真实系统剪贴板写入非法配置 → 点击「从剪贴板导入」→ 读取成功并拒绝非法内容（A23-01/02/03 PASS）；手动粘贴「解析配置」对照路径同样拒绝非法（A23-04 PASS）。真实配置→导入确认→保存的可视路径由 A22 深链路径等价覆盖（同一导入确认组件），系统剪贴板成功读取真实配置的实机路径仍建议人工复核。",
+    "A27": "无配置独立模式 → 勾选同意 → 采集（全量）→ 结果页 → 导出 JSON 并校验文件真实落盘且含真实分区。此前发现导出空壳（827B，adapters=0/wifi=null）已修复：report_export 抽出可测核心并优先 full 快照（report::build_from_full），无 full 时回退 minimal（回归单测锁定）；本次复跑导出报告含 network.adapters 与 precheck 采集数据，A27 PASS。",
+    "A31": "协议失败降级文案（PROTOCOL_NOT_REGISTERED，提示改用剪贴板导入）已在首屏/设置页断言；真实 HKCU 写失败分支未模拟（需破坏注册表权限，风险高），保留人工验证项。"
+  },
+  "assertions": [
+    {
+      "id": "PRE-01",
+      "desc": "debug 应用 exe 存在",
+      "ok": true,
+      "detail": "F:\\sdu-ticket-system\\.wt\\scanner\\integration\\src-tauri\\target\\debug\\sdu-net-scanner.exe sha256=ADD9043F5A22522ADDE9F27045867C28FD34D97138D3D02D38A6A9D351CCE662",
+      "mandatory": true
+    },
+    {
+      "id": "PRE-02",
+      "desc": "tauri-driver 在 PATH 中",
+      "ok": true,
+      "detail": "C:\\Users\\larry\\.cargo\\bin\\tauri-driver.exe",
+      "mandatory": true
+    },
+    {
+      "id": "PRE-03",
+      "desc": "msedgedriver 存在且可执行",
+      "ok": true,
+      "detail": "F:\\tools\\webdriver\\msedgedriver.exe Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)",
+      "mandatory": true
+    },
+    {
+      "id": "PRE-04",
+      "desc": "WebView2 运行时版本与 msedgedriver 主版本一致",
+      "ok": true,
+      "detail": "WebView2=159.0.4402.55 driver=Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)",
+      "mandatory": true
+    },
+    {
+      "id": "PRE-05",
+      "desc": "node 可用（深链假兑换服务）",
+      "ok": true,
+      "detail": "C:\\Program Files\\nodejs\\node.exe",
+      "mandatory": true
+    },
+    {
+      "id": "WD-01",
+      "desc": "tauri-driver 监听 WebDriver 端口",
+      "ok": true,
+      "detail": "port=4444",
+      "mandatory": true
+    },
+    {
+      "id": "WD-02",
+      "desc": "tauri-driver 创建 App session",
+      "ok": true,
+      "detail": "sessionId=67b9ab08cfd7d34aa2145e34ef1edf2a",
+      "mandatory": true
+    },
+    {
+      "id": "UI-01",
+      "desc": "首屏渲染完成（data-action=start-detect 存在）",
+      "ok": true,
+      "detail": "title=连接检查 · SDU 网络诊断工具",
+      "mandatory": true
+    },
+    {
+      "id": "UI-02",
+      "desc": "窗口标题包含「SDU 网络诊断工具」",
+      "ok": true,
+      "detail": "连接检查 · SDU 网络诊断工具",
+      "mandatory": true
+    },
+    {
+      "id": "UI-03",
+      "desc": "隐私说明文案存在",
+      "ok": true,
+      "detail": "含隐私说明正文",
+      "mandatory": true
+    },
+    {
+      "id": "UI-04",
+      "desc": "知情同意复选框存在",
+      "ok": true,
+      "detail": "checked=False",
+      "mandatory": true
+    },
+    {
+      "id": "UI-05",
+      "desc": "未勾选同意时开始检测按钮禁用（§11.4）",
+      "ok": true,
+      "detail": "disabled=True",
+      "mandatory": true
+    },
+    {
+      "id": "UI-06",
+      "desc": "页脚隐私说明（仅上传到你导入的工单）",
+      "ok": true,
+      "detail": "页脚文案",
+      "mandatory": true
+    },
+    {
+      "id": "UI-07",
+      "desc": "无配置=独立模式说明（A27 前置）",
+      "ok": true,
+      "detail": "NO_CONFIG_NOTICE",
+      "mandatory": true
+    },
+    {
+      "id": "UI-08",
+      "desc": "独立模式标识 chip",
+      "ok": true,
+      "detail": "chip=独立模式",
+      "mandatory": true
+    },
+    {
+      "id": "UI-09",
+      "desc": "协议失败降级文案（A31 视觉项）",
+      "ok": true,
+      "detail": "PROTOCOL_NOT_REGISTERED",
+      "mandatory": true
+    },
+    {
+      "id": "UI-10",
+      "desc": "「从剪贴板导入」入口存在（A23 前置）",
+      "ok": true,
+      "detail": "text=从剪贴板导入",
+      "mandatory": true
+    },
+    {
+      "id": "UI-11",
+      "desc": "点击后复选框变为已勾选",
+      "ok": true,
+      "detail": "checked=True",
+      "mandatory": true
+    },
+    {
+      "id": "UI-12",
+      "desc": "勾选后开始检测按钮解除禁用",
+      "ok": true,
+      "detail": "enabled=True",
+      "mandatory": true
+    },
+    {
+      "id": "UI-13",
+      "desc": "提示文案切换为「已同意隐私说明」",
+      "ok": true,
+      "detail": "同意后提示",
+      "mandatory": true
+    },
+    {
+      "id": "A27-01",
+      "desc": "点击「立即检测（不上报）」",
+      "ok": true,
+      "detail": "data-action=start-detect",
+      "mandatory": true
+    },
+    {
+      "id": "A27-02",
+      "desc": "进入采集进度页（取消采集入口出现）",
+      "ok": true,
+      "detail": "信息采集 / 正在预检并采集网络、WiFi、定位、链路与测速信息，请稍候。 / 采集进度",
+      "mandatory": true
+    },
+    {
+      "id": "A27-03",
+      "desc": "进度页含阶段文案（预检/采集百分比）",
+      "ok": true,
+      "detail": "阶段文案",
+      "mandatory": true
+    },
+    {
+      "id": "A27-04",
+      "desc": "采集期间保持独立模式标识",
+      "ok": true,
+      "detail": "chip=独立模式",
+      "mandatory": true
+    },
+    {
+      "id": "A27-05",
+      "desc": "采集结束进入结果页",
+      "ok": true,
+      "detail": "degraded=False",
+      "mandatory": true
+    },
+    {
+      "id": "A27-06",
+      "desc": "独立模式结果页有「导出 JSON」入口",
+      "ok": true,
+      "detail": "exportLabel=导出 JSON",
+      "mandatory": true
+    },
+    {
+      "id": "A27-07x",
+      "desc": "结果页展示采集分区（结果摘要 / 网卡 / WiFi 等）",
+      "ok": true,
+      "detail": "sections=True",
+      "mandatory": false
+    },
+    {
+      "id": "A27-07",
+      "desc": "点击「导出 JSON」",
+      "ok": true,
+      "detail": "data-action=export-report",
+      "mandatory": true
+    },
+    {
+      "id": "A27-08",
+      "desc": "出现「独立模式：手动上传」导出结果卡片",
+      "ok": true,
+      "detail": "导出成功卡片",
+      "mandatory": true
+    },
+    {
+      "id": "A27-09",
+      "desc": "导出报告文件真实落盘",
+      "ok": true,
+      "detail": "path=F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\client-data\\exports\\sdu-net-scanner-standalone-20261214-023130.json",
+      "mandatory": true
+    },
+    {
+      "id": "A27-10",
+      "desc": "导出报告非空 JSON（>100B）",
+      "ok": true,
+      "detail": "bytes=14121",
+      "mandatory": true
+    },
+    {
+      "id": "A27-11",
+      "desc": "导出报告包含采集数据（network.adapters 非空 或 wifi 非空）",
+      "ok": true,
+      "detail": "adapters=10 wifi=True",
+      "mandatory": false
+    },
+    {
+      "id": "A27-12",
+      "desc": "导出报告 precheck.status 已采集（非空且非 not_collected）",
+      "ok": true,
+      "detail": "precheck.status=internet_ok",
+      "mandatory": false
+    },
+    {
+      "id": "A31-01",
+      "desc": "进入「设置与关于」页",
+      "ok": true,
+      "detail": "page heading",
+      "mandatory": true
+    },
+    {
+      "id": "A31-02",
+      "desc": "设置页含协议失败降级提示（提示改用剪贴板导入）",
+      "ok": true,
+      "detail": "PROTOCOL_NOT_REGISTERED（静态降级文案）",
+      "mandatory": true
+    },
+    {
+      "id": "UI-14",
+      "desc": "设置页「当前配置」卡片（无配置说明）",
+      "ok": true,
+      "detail": "config card",
+      "mandatory": true
+    },
+    {
+      "id": "UI-15",
+      "desc": "无配置时「清除配置」按钮禁用",
+      "ok": true,
+      "detail": "clearDisabled=True",
+      "mandatory": true
+    },
+    {
+      "id": "UI-16",
+      "desc": "设置页含「导入配置」「检查新版本」「关于」入口",
+      "ok": true,
+      "detail": "settings sections",
+      "mandatory": true
+    },
+    {
+      "id": "UI-17",
+      "desc": "设置页展示应用信息（含版本，无启动错误横幅）",
+      "ok": true,
+      "detail": "about card",
+      "mandatory": true
+    },
+    {
+      "id": "UI-18",
+      "desc": "设置页「导入配置」可返回连接检查页",
+      "ok": true,
+      "detail": "detect screen",
+      "mandatory": true
+    },
+    {
+      "id": "A23-00",
+      "desc": "测试前写入非法配置文本到系统剪贴板",
+      "ok": true,
+      "detail": "E2E-INVALID-CONFIG-TEXT-20261214023131",
+      "mandatory": true
+    },
+    {
+      "id": "A23-05",
+      "desc": "WebView2 剪贴板能力诊断（navigator.clipboard / clipboard-read 权限状态）",
+      "ok": true,
+      "detail": "perm=prompt caps={\"clipboardType\":\"object\",\"hasFocus\":true,\"isSecureContext\":true,\"readTextType\":\"function\",\"url\":\"http://tauri.localhost/\"}",
+      "mandatory": false
+    },
+    {
+      "id": "A23-01",
+      "desc": "真实点击「从剪贴板导入」后 25s 内出现可解释的 UI 反馈（拒绝文案或降级提示）",
+      "ok": true,
+      "detail": "配置无效或已被篡改，已拒绝导入（原配置未改变）。 / 确认当前工单配置与网络接入方式，然后开始检测。 / 当前配置 / 当前未导入工单配置：可正常检测与导出报告，但不会自动上报。如需自动上报，请到工单页复制配置后导入。 / 导入工单配置 / 通过工单页的配置链接、导入码或离线配置文本导入；导入前会显示确认页，不会自动保存。 / 解析配置 / 从剪贴板导入 / 无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』。 / 已同意隐私说明；未导入配置时进入独立模式，只能导出报告。",
+      "mandatory": false
+    },
+    {
+      "id": "A23-02",
+      "desc": "点击「从剪贴板导入」后出现可解释反馈（理想：拒绝非法内容 / 降级：无法读取剪贴板）",
+      "ok": true,
+      "detail": "mode=ideal body=配置无效或已被篡改，已拒绝导入（原配置未改变）。 / 确认当前工单配置与网络接入方式，然后开始检测。 / 当前配置 / 当前未导入工单配置：可正常检测与导出报告，但不会自动上报。如需自动上报，请到工单页复制配置后导入。 / 导入工单配置 / 通过工单页的配置链接、导入码或离线配置文本导入；导入前会显示确认页，不会自动保存。 / 解析配置 / 从剪贴板导入 / 无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』。 / 已同意隐私说明；未导入配置时进入独立模式，只能导出报告。",
+      "mandatory": false
+    },
+    {
+      "id": "A23-03",
+      "desc": "剪贴板读取成功并拒绝非法内容（配置无效/剪贴板内容不是有效配置）",
+      "ok": true,
+      "detail": "理想路径命中",
+      "mandatory": false
+    },
+    {
+      "id": "A23-04",
+      "desc": "手动粘贴非法配置 →「解析配置」被拒绝（对照路径，证明导入拒绝链路正常）",
+      "ok": true,
+      "detail": "config_invalid 文案",
+      "mandatory": true
+    },
+    {
+      "id": "A22-01",
+      "desc": "App 启动后已写入 HKCU 自定义协议注册（指向当前 exe）",
+      "ok": true,
+      "detail": "cmd=\"F:\\sdu-ticket-system\\.wt\\scanner\\integration\\src-tauri\\target\\debug\\sdu-net-scanner.exe\" \"%1\"",
+      "mandatory": true
+    },
+    {
+      "id": "A22-02",
+      "desc": "本地假兑换服务（API-06 替身）就绪",
+      "ok": true,
+      "detail": "port=5099 pid=24788",
+      "mandatory": true
+    },
+    {
+      "id": "A22-03",
+      "desc": "Windows Shell 接受 sdunetscanner:// 深链唤起",
+      "ok": true,
+      "detail": "sdunetscanner://import?code=TESTCODE&srv=aHR0cDovLzEyNy4wLjAuMTo1MDk5",
+      "mandatory": true
+    },
+    {
+      "id": "A22-04",
+      "desc": "深链 → 单实例转发 → 导入确认页（A22 核心）",
+      "ok": true,
+      "detail": "SDU 网络诊断工具 /  / 校园网络问题诊断与上报",
+      "mandatory": true
+    },
+    {
+      "id": "A22-05",
+      "desc": "确认页展示工单号/校区/上报域名（导入前确认）",
+      "ok": true,
+      "detail": "ticket/campus/server",
+      "mandatory": true
+    },
+    {
+      "id": "A22-06",
+      "desc": "深链确实到达兑换步骤（假服务收到 POST /api/net-tool/import code=TESTCODE）",
+      "ok": true,
+      "detail": "见 redeem-requests.log",
+      "mandatory": true
+    },
+    {
+      "id": "A22-07",
+      "desc": "确认导入（写配置，不落盘预览在前）",
+      "ok": true,
+      "detail": "data-action=confirm-import",
+      "mandatory": true
+    },
+    {
+      "id": "A22-08",
+      "desc": "确认后进入已配置模式（chip=工单 ZX-20260308-0001）",
+      "ok": true,
+      "detail": "chip=工单 ZX-20260308-0001",
+      "mandatory": true
+    },
+    {
+      "id": "A22-09",
+      "desc": "导入成功提示文案（配置已导入）",
+      "ok": true,
+      "detail": "notice banner",
+      "mandatory": true
+    },
+    {
+      "id": "END-01",
+      "desc": "WebDriver session 正常 quit",
+      "ok": true,
+      "detail": "DELETE /session",
+      "mandatory": true
+    },
+    {
+      "id": "END-02",
+      "desc": "App 进程退出（session quit 后）",
+      "ok": true,
+      "detail": "gone=True",
+      "mandatory": true
+    },
+    {
+      "id": "END-SHOT-01-first-screen.png",
+      "desc": "证据截图存在且非空: 01-first-screen.png",
+      "ok": true,
+      "detail": "bytes=153727",
+      "mandatory": true
+    },
+    {
+      "id": "END-SHOT-02-standalone.png",
+      "desc": "证据截图存在且非空: 02-standalone.png",
+      "ok": true,
+      "detail": "bytes=98692",
+      "mandatory": true
+    },
+    {
+      "id": "END-SHOT-03-clipboard-invalid.png",
+      "desc": "证据截图存在且非空: 03-clipboard-invalid.png",
+      "ok": true,
+      "detail": "bytes=149018",
+      "mandatory": true
+    },
+    {
+      "id": "END-SHOT-04-settings.png",
+      "desc": "证据截图存在且非空: 04-settings.png",
+      "ok": true,
+      "detail": "bytes=142563",
+      "mandatory": true
+    },
+    {
+      "id": "END-SHOT-05-deeplink.png",
+      "desc": "证据截图存在且非空: 05-deeplink.png",
+      "ok": true,
+      "detail": "bytes=123392",
+      "mandatory": true
+    },
+    {
+      "id": "END-03",
+      "desc": "证据日志 ui-e2e.log 已生成",
+      "ok": true,
+      "detail": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\e2e\\ui-e2e.log",
+      "mandatory": true
+    }
+  ],
+  "mandatory_failures": [],
+  "non_mandatory_failures": [],
+  "pass": true
+}

@@ -1,0 +1,13 @@
+2026-12-13 04:18:06,247 INFO alembic.runtime.migration: Context impl SQLiteImpl.
+2026-12-13 04:18:06,248 INFO alembic.runtime.migration: Will assume non-transactional DDL.
+[m1-server] listening on http://127.0.0.1:5099 db=sqlite:///F:\sdu-ticket-system\.wt\server\integration\.test-artifacts\tmp\ticket_test_vo8a3rhw\test.db
+ * Serving Flask app 'ticket'
+ * Debug mode: off
+2026-12-13 04:18:06,264 INFO werkzeug: WARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.
+ * Running on http://127.0.0.1:5099
+2026-12-13 04:18:06,264 INFO werkzeug: Press CTRL+C to quit
+2026-12-13 04:18:11,397 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:18:11] "GET /readyz HTTP/1.1" 200 -
+2026-12-13 04:18:16,097 INFO audit: {"time": "2026-12-13 04:18:16", "actor": "����", "event": "�ϴ�������ϱ���", "ip": "127.0.0.1", "detail": "���� ZX-TEST-0001 ƽ̨ android �汾 0.1.0 ��С 3541B"}
+2026-12-13 04:18:16,102 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:18:16] "POST /api/net-tool/report HTTP/1.1" 200 -
+2026-12-13 04:26:56,257 INFO audit: {"time": "2026-12-13 04:26:56", "actor": "����", "event": "�ϴ�������ϱ���", "ip": "127.0.0.1", "detail": "���� ZX-TEST-0001 ƽ̨ android �汾 0.1.0 ��С 3479B"}
+2026-12-13 04:26:56,259 INFO werkzeug: 127.0.0.1 - - [13/Dec/2026 04:26:56] "POST /api/net-tool/report HTTP/1.1" 200 -

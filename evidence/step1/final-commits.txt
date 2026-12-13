@@ -1,0 +1,143 @@
+## Step 1 最终提交清单（2026-12-13 第三轮后最终版）
+
+### scanner
+main: 6dccef8 chore(step0): 初始化干净仓库并整理 Step 0 交付物
+tag step1-base -> 6dccef8
+integration feat/net-tool-scanner commits: 110
+f277257 docs(step1): T29 主 review 记录（232 tests/1472 proptest/A31 仿真 PASS）+ 清理 worktree
+acd8d65 docs(step1): T29 后更新（第9类 DONE/proptest 1472；A31 PASS(仿真) → PASS 23/PARTIAL 8）
+38ae2ac merge(scanner): T29 proptest 契约属性 1472 例 + PARTIAL 组件证据 + A31 debug 注册失败仿真
+ddfa0f2 test(step1): proptest 契约属性 1472 例 + 9 项 PARTIAL 组件证据 + A31 debug 注册失败仿真
+1219f8b docs(step1): 第三轮任务 T29（proptest 契约属性 + 证据补强 + A31 仿真）
+6c2c80c docs(step1): 最终门禁 v2（scanner 108 Vitest/218 nextest、T20 UI E2E 63 断言 0 失败）+ 最终提交清单
+cb63a41 docs(step1): T20 最终复跑（63 断言 0 失败）+ test-plan/report 验收计数更新；清理第二轮 worktree
+90e27ef docs(step1): T20 复跑结论（A22/A23/A27 PASS、A31 PARTIAL）+ 验收矩阵/报告更新（PASS 22/PARTIAL 9/GAP 0/DEFERRED 1）
+e574bff merge(scanner): A27 导出 full 快照修复 + 回归单测（report_export 核心抽取）
+8005965 fix(client): A27 独立模式导出优先 full 快照（report_export 抽核心实现 + full/minimal 回归测试）
+994c709 docs(step1): T20 tauri-driver UI E2E 主 review（A22 PASS；A27/A23 缺陷发现并派修）
+8f5b27f merge(scanner): T28 T20 tauri-driver UI E2E（A22 PASS/A27 缺陷/A23 缺陷诊断，64 断言、11 截图）
+bf11376 style(step1): T20 E2E 新增文件通过 prettier 门禁
+ed25251 test(step1): T20 Windows tauri-driver UI E2E（真实 App+WebDriver，A22 PASS / A23/A27/A31 PARTIAL）
+af4a6d5 docs(step1): A11/A18 验收状态更新为 PASS（自动）+ T27 完成记录
+69d71b1 merge(scanner): T27 A18 续传 + A11 兜底自动化 + T19 前端收口（剪贴板插件/opener/import_failed）
+59d9e52 feat(client): A18 未上传报告续传（pending-report）+ A11 自动化兜底 + T19 剪贴板/opener/import_failed 收口
+b842494 test(step1): 打包日志更新（win10 变体构建）
+8f930a7 test(step1): Win10 变体本地验证构建（Evergreen 运行时副本，Win11 冒烟通过；Win10 真机仍 UNVERIFIED）+ 报告更新
+8a1b7b5 docs(step1): 第二轮补齐任务 T27（A18/A11/T19 前端）与 T28（tauri-driver UI E2E）
+d209017 docs(step1): 最终门禁复跑证据（scanner 202 tests / server 611+2 e2e）+ report §11 + 提交清单
+483ec3d docs(step1): review-log 最终评审结论（分段放行/遗留问题/不实声明检查）
+034c1cf docs(step1): test-plan 11 类定稿状态 + tasks 最终状态/提交清单/清理说明
+a95f656 docs(step1): report.md 定稿（三端状态/11 类测试/A01-A32/macOS 未完成声明/复跑命令）
+dc27835 style(step1): 格式化 scripts/m3/cdp.mjs（合并后 prettier 门禁）
+fdd7e92 docs(step1): M3 Android 主 review（A20 PASS/DIAG-4QA4KX/A32 PASS）+ 验收矩阵更新
+5ee0524 merge(scanner): M3 Android（T21 移动插件/Kotlin 采集/libc 探测/深链/剪贴板 + T22 构建与 AVD 验收 + collect_full 契约嵌套修复）
+89165d4 test(step1): T22 Android 构建与 AVD 验收证据（x86_64 debug + aarch64 release、权限/深链/剪贴板/上传 E2E DIAG-4QA4KX）
+c981cad feat(step1): T21 Android 平台实现（Tauri 移动插件 + Kotlin 采集 + libc 探测降级 + 深链/剪贴板/引导修复）
+8ddc84b docs(step1): A01-A32 验收矩阵（自动 PASS / 人工 PARTIAL / A18 GAP / A19 DEFERRED）
+657cc51 test(step1): A12 截图复验（测速不可达修复生效）+ 编排端口清理修复记录
+dbf045b fix(step1): 验收截图编排启动前清理端口占用（避免命中遗留服务端旧库）
+06a58d8 docs(step1): 记录 A12 发现的 analyzer 测速误判修复（服务端 b98409e）
+5c6be75 test(step1): A12/A21/A28 验收自动取证（Playwright 截图 + 工单 probe 报告渲染确认）
+397b1b9 fix(step1): 验收截图改为伪造 Flask 会话 cookie（测试 profile），不依赖 dev-login
+4aac663 fix(step1): 验收截图 dev-login 改用 POST 表单建立会话
+f8f8c77 feat(step1): M5 验收截图编排（A12 工单 probe 展示/A21 下载页/A28 网页兜底）
+13c42b2 test(step1): A17 系统 tracert 参考输出（仅测试对照）+ 打包日志更新
+d6629b7 test(step1): T20 Windows 冒烟（打包+D40 构建期放行+HKCU 协议注册+深链单实例转发）+ package 脚本 D40 修复
+573e5ee docs(step1): 服务端 M5 门禁主 agent 复跑记录（混沌 5 passed/604 passed）
+47dba91 test(step1): 服务端 M5 验收证据映射 + 覆盖率 92% + T23 契约测试（合并 fcb8652）
+f9bfe81 test(step1): M2 端到端通过（DIAG-B9U4CV，verdict=warn，probe 报告入库）+ review 记录
+f162a09 merge(scanner): 报告顶层移除 cancelled（对齐服务端白名单）+ 白名单回归测试 + perf 保留失败目标
+11a1aa3 fix(scanner): 报告顶层移除 cancelled（对齐服务端 ALLOWED_TOP_LEVEL）+ 顶层键白名单回归测试 + m2_e2e 报告 dump/perf 证据测试
+708cb7e test(step1): M2 E2E 环境产物（签发配置/状态/服务端日志）入证据，client-data 忽略
+57d5059 test(step1): M2 端到端首跑证据（采集成功/上传 400 因报告顶层 cancelled 漂移）+ 诊断脚本
+d96fd70 fix(step1): 冒烟编排设 TESTING profile（允许 loopback http base_url，D40）
+24367ba feat(step1): M2 端到端冒烟编排脚本（collect_full+全量报告+上传+入库校验）
+95cb2f4 merge(scanner): T19-Rust 深链/单实例协议接线 + M2 全量端到端测试 m2_e2e
+1759f3c docs(step1): M2 真机证据记录（collect_full/tracert/门禁）
+5e0fa3c test(step1): M2 真机证据（collect_full 50.6s：7 网卡/40 BSS/precheck=ok/perf 2/tracert；14 跳 ping/trace 原始 JSON）+ 门禁 186 tests
+49e047e feat(scanner): T19-Rust 深链/单实例协议接线（HKCU 注册 + argv 转发 + import_failed）+ M2 全量端到端 m2_e2e
+0299bd3 docs(step1): T17 主 review（186 tests + 真机 14 跳 tracert/collect_full）
+2b44774 merge(scanner): T17 探测引擎（延迟/自研 tracert/LibreSpeed）+ 快速修复（时钟/代理/DNS/提权助手）+ 16 IPC 命令
+1524667 feat(scanner): T17 探测引擎（延迟/自研 Tracert/LibreSpeed）+ 快速修复（时钟/代理/DNS/提权助手）+ IPC 16 命令
+b65ad4e docs(step1): 服务端 M4 主 review（T09/T10/D44/rev-server 修复，合并 0b04ca9）
+bef8ed8 docs(step1): T16 主 review（116 tests + 真机采集证据）+ T17/T19 状态
+208f512 merge(scanner): T16 Windows 全量采集 + rev-client Rust 修复 + D44 ok
+b237a6a feat(scanner): T16 Windows 全量采集（网卡/驱动/路由/系统/代理/DNS/WiFi/定位 + collect_full/cancel_collect）
+f11c962 docs(step1): T19-FE 主 review（75 测试全绿）+ T09/T10 状态
+de9ac85 merge(scanner): T19-FE 前端评审修复批次（主 review 待门禁）
+e0ab5ae docs(step1): rev-server 评审记录（有条件放行/2 严重+8 一般已派修）
+5f6b86b fix(scanner): T19-FE 前端修复批次（上传成功校验/config_ticket_closed/B15/D44 ok/platform_status/页脚/工单链接）
+ebfe636 test(step1): T19 构建证据入库（win11 zip SHA-256/exe 启动冒烟；win10 变体未构建原因）
+42b55d6 test(step1): T19 win11 打包 + exe 启动冒烟证据；win10 变体未构建原因（D41 如实标注）
+18aaff0 docs(step1): rev-client 评审记录（有条件放行/2 严重已派修/一般项处置）
+0706277 docs(step1): architecture §10.3 报告示例改整数（D38 禁 float：kbps/e6/dm），rev-client 一般项
+bd59c15 fix(step1): package-win.ps1 启动脚本引号修正（PowerShell 解析）
+bdd61d2 feat(step1): T19 Windows 打包脚本（win11/win10 变体、免安装 zip、SHA-256、D41 未构建变体如实标注）
+ba44490 docs(step1): D44 预检第 4 态 ok（architecture/service_logic/test-plan 对齐，M1 冒烟发现 G16）
+e2a2ce9 docs(step1): T15 冒烟结果 + G16/D44 预检语义缺口 + 状态更新
+161b2e8 test(step1): T15 冒烟日志入库（gitignore 放开 evidence 日志）
+72cb790 test(step1): T15 M1 端到端冒烟证据（服务端签发→客户端验签/采集/上传 DIAG-S6RX8U→工单 probe 报告可见）
+2ac4ab4 merge(scanner): M1 客户端（T11 配置验签/T12 报告上传/T13 最小采集+预检 + m1_e2e + rename_all 修复）
+3687164 fix(scanner): T11-T13 命令参数统一 snake_case + T15 M1 端到端集成测试
+c05c1a7 feat(step1): T15 冒烟编排脚本（本地服务端进程 + 端到端编排 run-m1-smoke.ps1）
+f041c2d docs(step1): T18 主 review 记录 + T11-T13 状态（T15 阻塞于 rename_all 修复）
+ef0ec23 merge(scanner): T18 M2 Windows 全量 UI（主 review 通过：build/48 tests/tsc/eslint/prettier 全绿）
+ba1d6e2 feat(scanner): T13 最小采集与预检（GetAdaptersAddresses + 系统信息 + 自研 DNS/HTTPS/TCP 预检）
+5c044ac feat(scanner): T18 M2 Windows 全量 UI（结果分区/快速修复/9 阶段采集/知情同意/设置 + Vitest）
+a9c3cd8 docs(step1): lead-state 更新（服务端 M1 合并/客户端 T11-T12/Android 预验证/跨语言实测）
+8aa83e9 feat(step1): T15 冒烟脚本 scripts/m1（服务端准备+签发 / 入库校验）
+87f65ae test(step1): M1 跨语言契约实测通过（服务端签发→客户端 Rust 验签）+ 冒烟脚本与状态文件
+cca9022 feat(scanner): T12 报告组装/上传/版本/日志（M1 最小分区 + 2MB 裁剪 + 失败兜底导出）
+b299a73 docs(step1): 服务端 M1（T06/T07/T08）主 review 记录 + 状态（合并 270b152）
+04e0d3b docs(step1): 状态更新（T27/T05-T07 完成待合并、T08/T11-T13/T18 进行中、M3 Android PoC 预验证通过）
+6adb6ad feat(scanner): T11 配置导入与 Ed25519 验签（store/import/default-server + ipc 命令）
+180a3ff test(step1): Android AVD 运行验证通过（安装/启动/中文首屏截图，API37 x86_64）
+c92829a test(step1): Android 构建链路 PoC 通过（Gradle 9.9.2/NDK 29/x86_64 APK + mobile_entry_point 修复 + npm.bat shim）
+83e3b5e docs(step1): IPC 契约扩展 M2（collect_full/fix_detect/fix_apply/location_manual_set/cancel_collect + 事件 stage）
+ebb1625 docs(step1): T14 主 review 记录与状态（合并 3ec69da；集成分支门禁全绿）
+3ec69da merge(scanner): T14 最小 UI（主 review 通过：build/test16/tsc/eslint 全绿；文案逐字对齐 service_logic §6）
+b5027e6 chore(step1): prettierignore 排除 contract/evidence 生成物 + IPC 契约补充（platform_status/config_current null/config_ticket_closed/ticket_url）
+43f5b40 feat(scanner): T14 M1 最小 UI（IPC 契约封装/导入确认/采集进度/结果摘要/上传兜底/设置）+ Vitest
+8754ef5 docs(step1): lead-state 更新（M1 并行任务/服务端有条件放行/Android PoC）
+983a927 docs(step1): 令牌密钥编码统一(base64/hex) + 测试密钥注入优先级 + T27/T05 主 review 记录
+640fabd docs(step1): lead-state 状态快照（崩溃恢复）
+e5fc598 docs(step1): T02 主 review 记录 + IPC 契约（M1 共享边界）
+3513dc2 merge(scanner): T02 Tauri2 脚手架与共享骨架（主 review 通过：fmt/check/clippy/nextest/npm build/test/tsc 全绿）
+680f0ba docs(step1): tasks 状态更新（T03/T04 完成、阶段1 放行记录）
+f015c9b feat(contract): T03+T04 测试密钥与跨语言契约向量（canonical JSON/envelope/token）
+41ada7f feat(scanner): T02 Tauri 2 脚手架与共享骨架
+67d69a6 docs(step1): service_logic B11 令牌过期错误码统一为 400 invalid_token（rev-arch-2 第3项收尾）
+3626254 docs(step1): rev-arch-2 三项必须修 + 一般项（错误码统一/白名单口径/验收断言/T27 计入队列）
+799abde docs(step1): report.md 骨架（macOS 明确标注未完成/deferred，M5 定稿）
+4f782d7 docs(step1): review-log v1.0（rev-arch 阶段1 评审 + 主 review + T01 结论与遗留决策）
+b8d343e docs(step1): 处理 rev-arch 10 项必须修 + T01 勘察结论并入队列
+74821db docs(step1): test-plan.md（11 类矩阵/A01-A32/API-01~12）+ 任务分支命名修正（git ref 前缀限制）
+87465f2 docs(step1): tasks.md 任务队列（M0-M5、26 任务卡、关键路径 150h、写范围矩阵、Deferred to Step 2 macOS）
+b9db9cf docs(step1): architecture/service_logic v1.2 + D35-D43 + macOS deferred + architecture-delta
+
+### server
+baseline origin/main: c201ee7
+branch feat/net-tool-service commits: 18
+2fb42e3 refactor(net-tool): 拆出 net_tool_sections（helpers+perf 分区），analyzer 349 行满足 test_code_limits≤400
+b98409e fix(net-tool): 测速不可达时不再误判速率偏低（A12 截图发现）；新增 speed_unreachable info 与单测
+fcb8652 merge(server): M5 服务端（运维文档/验收证据/11 类补齐/契约测试/速度字段对齐）
+af5840f fix(net-tool): analyzer 按 D38/§10.3 读取整数 kbps 速度字段，兼容旧 Mbps 报告
+ddae624 test(net-tool): T23 服务端契约向量逐字节校验 + 签发验签上传闭环 + §5 错误码矩阵
+c3ad040 test(net-tool): T24 补齐 Hypothesis 属性测试与 toxiproxy 混沌测试，base_url/DB 写失败返回加固
+1abf20d docs(net-tool): 部署与运维补充密钥/产物/限流/审计保留期，README 与 .env.example 同步
+0b04ca9 merge(server): T09/T10 公开侧+管理侧+网页兜底 + D44 analyzer + rev-server 10 项修复
+4598b25 fix(net-tool): rev-server 评审修复（CI 标记/API-06 限长/密钥 503/base_url/analyzer/深度/限流/详情 CPU）
+e6196d0 fix(net-tool): D44 预检分类 ok 与旧值 internet_ok 兼容（analyzer 预检拆分）
+8f0a998 feat(net-tool): T10 网页兜底上传 + 工单详情 probe 展示/原始 JSON
+4707a7f feat(net-tool): T09 公开下载页/下载/版本/日志 + 管理配置与报告列表
+270b152 merge(server): M1 服务端（T27/T05/T06/T07/T08：骨架/迁移/签名/导入码令牌/上传分析器）
+2e3f4d8 feat(net-tool): T08 API-07 上传 + net_tool_analyzer + 工单绑定
+ffdec15 feat(net-tool): T07 导入码 + HMAC 令牌 + API-04/05/06
+fc564ca feat(net-tool): T06 Ed25519 配置签名与 payload 组装（D38 契约向量）
+9b99504 feat(net-tool): T05 0014 迁移与 net_tool 模型/配置（7 表 + diagnostic_reports 探针列）
+a0749a1 feat(net-tool): T27 服务端共享骨架（蓝图/卡片/导航/CSRF/测试密钥）
+
+### 状态
+scanner clean: False
+server clean: True
+scanner remote: none ; pushed: no

@@ -1,0 +1,18 @@
+{
+  "built_at": "2026-12-14T02:30:26.0267767+08:00",
+  "variant": "win11",
+  "exe_bytes": 11641856,
+  "version": "0.1.0",
+  "artifacts": [
+    {
+      "variant": "win11",
+      "zip": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\build\\sdu-net-scanner-v0.1.0-win11-x64.zip",
+      "bytes": 4316902,
+      "sha256": "4724646cfba795c00ac0bf6ddee3644bcd86725862de6d9f82cecdf259694682",
+      "webview2": false
+    }
+  ],
+  "note": "win10 变体需内置 WebView2 固定版运行时；本仓库不提交运行时二进制（体积大），打包机按需下载。",
+  "base_url_injected": null,
+  "allow_no_base_url": "1"
+}

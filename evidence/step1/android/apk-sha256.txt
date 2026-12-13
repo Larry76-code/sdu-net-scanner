@@ -1,0 +1,7 @@
+path: F:\sdu-ticket-system\.wt\scanner\android-poc\src-tauri\gen\android\app\build\outputs\apk\universal\debug\app-universal-debug.apk
+bytes: 139982377
+sha256: 5498A6EE617FAF4F26F0F10BC3AB3A6C37AF98BD03CFF97DABB0291918C3ED02
+built_at: 2026-12-13T02:48:32.7673074+08:00
+gradle: 9.9.2 (wrapper)
+ndk: 29.0.13846066
+target: x86_64-linux-android debug universal

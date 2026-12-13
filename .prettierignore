@@ -1,0 +1,17 @@
+node_modules/
+dist/
+build/
+coverage/
+artifacts/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/
+package-lock.json
+docs/
+evidence/
+qa/
+.dsh-project-memory/
+# 契约向量/证据为脚本生成的数据文件，不做 prettier 格式化
+contract/
+evidence/
+

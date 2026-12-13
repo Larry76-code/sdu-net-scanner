@@ -1,0 +1,12 @@
+{
+  "instance_dir": "F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_cddloi2r",
+  "database_url": "sqlite:///F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_cddloi2r\\test.db",
+  "upload_dir": "F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_cddloi2r\\uploads",
+  "audit_log": "F:\\sdu-ticket-system\\.wt\\server\\integration\\.test-artifacts\\tmp\\ticket_test_cddloi2r\\audit.log",
+  "secret_key": "test-only-secret",
+  "base_url": "http://127.0.0.1:5099",
+  "ticket_id": 1,
+  "ticket_no": "ZX-TEST-0001",
+  "config_path": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\m1\\config-envelope.json",
+  "net_tool_signing_kid": "test-2026-12"
+}

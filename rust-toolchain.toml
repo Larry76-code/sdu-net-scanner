@@ -1,0 +1,6 @@
+[toolchain]
+# Step 1 平台基线（architecture §16.3，冻结，禁止升级/降级）：
+# rustc/cargo 1.100.1 + rustfmt + clippy。
+channel = "1.100.1"
+profile = "minimal"
+components = ["rustfmt", "clippy"]
