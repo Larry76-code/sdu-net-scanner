@@ -38,6 +38,17 @@ impl PlatformError {
     }
 }
 
+/// 链路速率合理性过滤（A05）。
+///
+/// Windows `TransmitLinkSpeed` 在网卡 down/未知时可能是 0 或 `u64::MAX`；
+/// 后者换算成 kbps 会得到 `18446744073709551`（异常巨大值）。统一把 0 与
+/// 超过 1 Tbps 的值视为未知（None），避免写入报告/UI。
+pub fn sanitize_link_speed_kbps(value: Option<u64>) -> Option<u64> {
+    // 1 Tbps = 10^12 kbps；超过即视为异常值。
+    const MAX_REASONABLE_KBPS: u64 = 1_000_000_000_000;
+    value.filter(|kbps| *kbps > 0 && *kbps <= MAX_REASONABLE_KBPS)
+}
+
 /// 单个 IPv4 地址配置。
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Ipv4Config {
@@ -480,5 +491,25 @@ mod tests {
     fn wifi_snapshot_degradation_states() {
         assert_eq!(WifiSnapshot::no_hardware().scan_status, "no_hardware");
         assert_eq!(WifiSnapshot::denied().scan_status, "denied");
+    }
+
+    #[test]
+    fn sanitizes_abnormal_link_speed() {
+        // 正常速率保留。
+        assert_eq!(sanitize_link_speed_kbps(Some(866_700)), Some(866_700));
+        assert_eq!(
+            sanitize_link_speed_kbps(Some(1_000_000_000_000)),
+            Some(1_000_000_000_000)
+        );
+        // 0 / u64::MAX 派生值 / 超 1 Tbps 视为未知。
+        assert_eq!(sanitize_link_speed_kbps(Some(0)), None);
+        assert_eq!(sanitize_link_speed_kbps(None), None);
+        assert_eq!(
+            sanitize_link_speed_kbps(Some(18_446_744_073_709_551)),
+            None,
+            "u64::MAX/1000 的异常巨大值必须过滤"
+        );
+        assert_eq!(sanitize_link_speed_kbps(Some(u64::MAX)), None);
+        assert_eq!(sanitize_link_speed_kbps(Some(1_000_000_000_001)), None);
     }
 }

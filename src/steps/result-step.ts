@@ -1,13 +1,17 @@
 import {
+  ACCESS_FIELD_LABEL,
   ADAPTER_TYPE_LABEL,
   CANCELLED_KEEP,
   DEVICE_TYPE_LABEL,
   DOH_HINT,
   LOCATION_SOURCE_LABEL,
+  NOT_CAMPUS,
   NO_WIFI_ADAPTER,
   PERMISSION_DENIED,
   SPEED_UNAVAILABLE,
   STANDALONE_UPLOAD_HINT,
+  SYSTEM_COLLECT_FAILED,
+  accessLabel,
   formatDateTime,
   formatKbps,
   formatLocationFix,
@@ -163,17 +167,24 @@ function precheckList(precheck: PrecheckResult): HTMLElement {
   return list;
 }
 
-/** 结论摘要卡片（预检分类 + 学生说明 + 取消/降级提示）。 */
+/** 结论摘要卡片（预检分类 + 接入方式 + 学生说明 + 取消/降级提示）。 */
 function renderSummaryCard(collect: CollectFull): HTMLElement {
   const classification = collect.precheck.classification;
+  const access = collect.network.access;
   const card = createCard(
     "结论摘要",
     el("p", { className: "summary-line" }, [
       badge("预检分类 " + classification, classificationTone(classification)),
       el("span", { className: "summary-text", text: precheckCopy(classification) }),
     ]),
+    // A03：报告与 UI 均展示接入方式（枚举以 classify_access 实际返回值为准）。
+    field(ACCESS_FIELD_LABEL, accessLabel(access)),
     precheckList(collect.precheck),
   );
+  // B2：非校园网只提示切换，不阻断采集（保持既有行为）。
+  if (access === "not_campus") {
+    card.append(muted(NOT_CAMPUS));
+  }
   if (collect.cancelled) {
     card.append(muted(CANCELLED_KEEP));
   }
@@ -467,8 +478,29 @@ function renderProxyDnsCard(network: NetworkInfo): HTMLElement {
   return partition(card, "proxy-dns");
 }
 
+/** CPU 描述（A06：物理核未知时只显示线程数，不显示「0 核」）。 */
+function cpuDescription(system: SystemInfo): string {
+  const physical = system.cpu.cores_physical;
+  const logical = system.cpu.cores_logical;
+  const cores =
+    typeof physical === "number" && physical > 0
+      ? String(physical) + " 核 / " + String(logical) + " 线程"
+      : String(logical) + " 线程";
+  return system.cpu.model + "（" + system.cpu.arch + "，" + cores + "）";
+}
+
 /** 系统信息摘要卡片。 */
 function renderSystemCard(system: SystemInfo): HTMLElement {
+  // A06：系统信息采集失败时只显示失败提示，绝不把默认 0 核/0MB/0GB 当真实值渲染。
+  const collectError = system.collect_error ?? "";
+  if (collectError.length > 0) {
+    const card = createCard(
+      "系统信息",
+      badge(SYSTEM_COLLECT_FAILED, "warn"),
+      muted(SYSTEM_COLLECT_FAILED + "。请点击「重新检测」重试；本次报告会如实标注系统信息未采集。"),
+    );
+    return partition(card, "system");
+  }
   const battery = system.battery.present
     ? String(system.battery.percent) +
       "%" +
@@ -485,17 +517,7 @@ function renderSystemCard(system: SystemInfo): HTMLElement {
         (DEVICE_TYPE_LABEL[system.device.type] ?? system.device.type) +
         "）",
     ),
-    field(
-      "CPU",
-      system.cpu.model +
-        "（" +
-        system.cpu.arch +
-        "，" +
-        String(system.cpu.cores_physical) +
-        " 核 / " +
-        String(system.cpu.cores_logical) +
-        " 线程）",
-    ),
+    field("CPU", cpuDescription(system)),
     field("内存", String(system.memory_total_mb) + " MB"),
     field(
       "磁盘",

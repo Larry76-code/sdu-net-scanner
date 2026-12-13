@@ -144,6 +144,10 @@ pub struct PrecheckStepReport {
 /// 网络分区。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NetworkSection {
+    /// 接入分类：campus_wifi / campus_wired / not_campus / ap_offline / no_network
+    /// （A03：导出报告必须携带，与 collect::full::classify_access 返回值一致）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub access: Option<String>,
     /// 网卡列表。
     pub adapters: Vec<ReportAdapter>,
     /// 路由表（T16 填充）。
@@ -231,6 +235,9 @@ pub struct WifiSection {
 /// 系统分区。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SystemSection {
+    /// 系统信息采集失败原因（A06；成功时为 None，UI 据此不渲染 0 值）。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub collect_error: Option<String>,
     /// 设备信息。
     pub device: DeviceSection,
     /// CPU 信息。
@@ -373,6 +380,7 @@ impl Report {
                 steps: Vec::new(),
             },
             network: NetworkSection {
+                access: None,
                 adapters: Vec::new(),
                 routes: Vec::new(),
                 proxy: None,
@@ -384,6 +392,7 @@ impl Report {
             wifi: None,
             location: None,
             system: SystemSection {
+                collect_error: None,
                 device: DeviceSection {
                     manufacturer: String::new(),
                     model: String::new(),
@@ -457,7 +466,7 @@ pub fn build_report(input: ReportInput<'_>) -> Report {
     }
     report.network = network_section(snapshot);
     if let Some(system) = &snapshot.system {
-        report.system = system_section(system);
+        report.system = system_section(system, None);
     }
     report
 }
@@ -500,6 +509,8 @@ fn network_section(snapshot: &CollectSnapshot) -> NetworkSection {
         })
         .collect();
     NetworkSection {
+        // 最小采集快照没有接入分类（collect_full 才有），保持缺省。
+        access: None,
         adapters,
         routes: Vec::new(),
         proxy: None,
@@ -517,7 +528,9 @@ fn adapter_report(adapter: &AdapterSnapshot) -> ReportAdapter {
         mac: adapter.mac.clone(),
         driver: None,
         status: adapter.status.clone(),
-        link_speed_kbps: adapter.link_speed_kbps,
+        // A05：下状态/未知网卡的 TransmitLinkSpeed 可能是 0 或 u64::MAX 派生值，
+        // 写报告前统一做合理性过滤（异常值不输出）。
+        link_speed_kbps: crate::platform::sanitize_link_speed_kbps(adapter.link_speed_kbps),
         ipv4: adapter
             .ipv4
             .iter()
@@ -534,8 +547,9 @@ fn adapter_report(adapter: &AdapterSnapshot) -> ReportAdapter {
     }
 }
 
-fn system_section(system: &SystemSnapshot) -> SystemSection {
+fn system_section(system: &SystemSnapshot, collect_error: Option<String>) -> SystemSection {
     SystemSection {
+        collect_error,
         device: DeviceSection {
             manufacturer: system.device_manufacturer.clone(),
             model: system.device_model.clone(),
@@ -712,6 +726,8 @@ pub fn build_from_full(
     }
     report.precheck = precheck_section(&full.precheck);
     report.network = NetworkSection {
+        // A03：接入分类必须随导出报告落盘（此前 NetworkSection 无该字段，报告缺失）。
+        access: Some(full.network.access.clone()),
         adapters: full
             .network
             .adapters
@@ -725,7 +741,8 @@ pub fn build_from_full(
                     .as_ref()
                     .and_then(|driver| serde_json::to_value(driver).ok()),
                 status: adapter.status.clone(),
-                link_speed_kbps: adapter.link_speed_kbps,
+                // A05：异常链路速率（0 / u64::MAX 派生）不写报告。
+                link_speed_kbps: crate::platform::sanitize_link_speed_kbps(adapter.link_speed_kbps),
                 ipv4: adapter
                     .ipv4
                     .iter()
@@ -782,7 +799,8 @@ pub fn build_from_full(
             .collect(),
     });
     report.location = serde_json::to_value(&full.location).ok();
-    report.system = system_section(&full.system);
+    // A06：系统快照采集失败时报告带 collect_error，UI 据此不渲染 0 核/0MB/0GB。
+    report.system = system_section(&full.system, full.system_collect_error.clone());
     report.perf.targets = full
         .perf
         .targets
@@ -1056,6 +1074,136 @@ mod tests {
             crate::canonical::canonical_bytes(&value).is_ok(),
             "报告禁止 float"
         );
+    }
+
+    #[test]
+    fn build_from_full_carries_network_access() {
+        // A03 回归：人类导出的 report.json 缺失 network.access；build_from_full 必须写入。
+        let full = crate::collect::full::CollectFull {
+            network: crate::collect::full::NetworkSection {
+                access: "not_campus".to_string(),
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let report = build_from_full(Some("ZX-20260308-0001"), &full);
+        assert_eq!(report.network.access.as_deref(), Some("not_campus"));
+
+        let built = finalize(report, MAX_REPORT_BYTES).expect("组装应成功");
+        let value: Value = serde_json::from_slice(&built.bytes).expect("报告 JSON");
+        assert_eq!(value["network"]["access"], "not_campus");
+        assert_eq!(
+            value["network"]["adapters"].as_array().map(Vec::len),
+            Some(0)
+        );
+
+        // 所有 classify_access 返回值都能原样落盘（枚举以实际返回值为准）。
+        for access in [
+            "campus_wifi",
+            "campus_wired",
+            "not_campus",
+            "ap_offline",
+            "no_network",
+        ] {
+            let full = crate::collect::full::CollectFull {
+                network: crate::collect::full::NetworkSection {
+                    access: access.to_string(),
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let value = report_value(&build_from_full(None, &full)).expect("序列化应成功");
+            assert_eq!(
+                value["network"]["access"], access,
+                "access 枚举必须原样写入报告"
+            );
+        }
+
+        // minimal 路径没有采集接入分类，不输出该键（skip_serializing_if）。
+        let minimal = finalize(Report::minimal(None), MAX_REPORT_BYTES).expect("minimal 应成功");
+        let value: Value = serde_json::from_slice(&minimal.bytes).expect("报告 JSON");
+        assert!(value["network"].get("access").is_none());
+    }
+
+    #[test]
+    fn build_from_full_filters_abnormal_link_speed() {
+        use crate::collect::full::{CollectFull, FullAdapter, NetworkSection};
+        fn full_adapter(name: &str, status: &str, link_speed_kbps: Option<u64>) -> FullAdapter {
+            FullAdapter {
+                name: name.to_string(),
+                adapter_type: "ethernet".to_string(),
+                mac: None,
+                driver: None,
+                status: status.to_string(),
+                link_speed_kbps,
+                ipv4: Vec::new(),
+                gateway: None,
+                dns: Vec::new(),
+                mtu: 1500,
+                is_virtual: false,
+            }
+        }
+        let full = CollectFull {
+            network: NetworkSection {
+                access: "campus_wired".to_string(),
+                adapters: vec![
+                    // A05 现场报告里的异常值：u64::MAX / 1000。
+                    full_adapter("Down-Unknown", "down", Some(18_446_744_073_709_551)),
+                    full_adapter("Zero", "down", Some(0)),
+                    full_adapter("WLAN", "up", Some(866_700)),
+                ],
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let report = build_from_full(None, &full);
+        assert_eq!(report.network.adapters[0].link_speed_kbps, None);
+        assert_eq!(report.network.adapters[1].link_speed_kbps, None);
+        assert_eq!(report.network.adapters[2].link_speed_kbps, Some(866_700));
+
+        let built = finalize(report, MAX_REPORT_BYTES).expect("组装应成功");
+        let value: Value = serde_json::from_slice(&built.bytes).expect("报告 JSON");
+        let adapters = value["network"]["adapters"].as_array().expect("网卡数组");
+        assert!(
+            adapters[0].get("link_speed_kbps").is_none(),
+            "异常速率不得写入报告: {}",
+            adapters[0]
+        );
+        assert!(
+            adapters[1].get("link_speed_kbps").is_none(),
+            "0 速率不得写入报告: {}",
+            adapters[1]
+        );
+        assert_eq!(adapters[2]["link_speed_kbps"], 866_700, "正常速率保留");
+    }
+
+    #[test]
+    fn build_from_full_carries_system_collect_error() {
+        // A06 回归：系统快照采集失败时必须落盘 collect_error（UI 展示失败而非 0 值）。
+        let full = crate::collect::full::CollectFull {
+            system_collect_error: Some("系统信息采集失败: 平台调用失败".to_string()),
+            ..Default::default()
+        };
+        let report = build_from_full(None, &full);
+        assert_eq!(
+            report.system.collect_error.as_deref(),
+            Some("系统信息采集失败: 平台调用失败")
+        );
+        let built = finalize(report, MAX_REPORT_BYTES).expect("组装应成功");
+        let value: Value = serde_json::from_slice(&built.bytes).expect("报告 JSON");
+        assert_eq!(
+            value["system"]["collect_error"],
+            "系统信息采集失败: 平台调用失败"
+        );
+
+        // 正常采集不输出 collect_error 键。
+        let normal = finalize(
+            build_from_full(None, &crate::collect::full::CollectFull::default()),
+            MAX_REPORT_BYTES,
+        )
+        .expect("组装应成功");
+        let value: Value = serde_json::from_slice(&normal.bytes).expect("报告 JSON");
+        assert!(value["system"].get("collect_error").is_none());
     }
 
     fn assert_top_level_within_whitelist(value: &Value, label: &str) {

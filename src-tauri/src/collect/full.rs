@@ -104,7 +104,8 @@ impl FullAdapter {
             mac: adapter.mac.clone(),
             driver: adapter.driver.clone(),
             status: adapter.status.clone(),
-            link_speed_kbps: adapter.link_speed_kbps,
+            // A05：down/未知网卡的异常链路速率不进入上层数据。
+            link_speed_kbps: crate::platform::sanitize_link_speed_kbps(adapter.link_speed_kbps),
             ipv4: adapter
                 .ipv4
                 .iter()
@@ -354,6 +355,9 @@ pub struct CollectFull {
     pub location: LocationSection,
     /// 系统。
     pub system: SystemSnapshot,
+    /// 系统信息采集失败原因（A06：重试 1 次仍失败时记录；成功为 None）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub system_collect_error: Option<String>,
     /// 性能。
     pub perf: PerfSection,
     /// Tracert。
@@ -591,6 +595,21 @@ impl<'a> Progress<'a> {
     }
 }
 
+/// 读取系统快照：失败立即重试 1 次；两次都失败返回最后一次错误信息（A06）。
+fn system_with_retry<P: Platform + ?Sized>(platform: &P) -> Result<SystemSnapshot, String> {
+    let mut last_error = String::new();
+    for attempt in 1..=2 {
+        match platform.system_snapshot() {
+            Ok(snapshot) => return Ok(snapshot),
+            Err(err) => {
+                tracing::warn!(%err, attempt, "系统信息采集失败");
+                last_error = err.to_string();
+            }
+        }
+    }
+    Err(last_error)
+}
+
 /// 全量采集（T16：网卡/路由/系统/WiFi/定位/预检/DNS；T17 补齐 perf/traceroute/speed）。
 pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
     platform: &P,
@@ -623,6 +642,7 @@ pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
         wifi: WifiSnapshot::no_hardware(),
         location: LocationSection::default(),
         system: SystemSnapshot::default(),
+        system_collect_error: None,
         perf: PerfSection::default(),
         traceroute: Vec::new(),
         speed: SpeedResult::skipped("test.sdu.edu.cn"),
@@ -699,9 +719,13 @@ pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
     if progress.stage("system", 40, "正在读取系统信息…") {
         return finish_cancelled(result);
     }
-    match platform.system_snapshot() {
+    // A06：系统快照失败重试 1 次；仍失败则记录 collect_error（不把默认空结构当真实值）。
+    match system_with_retry(platform) {
         Ok(system) => result.system = system,
-        Err(err) => tracing::warn!(%err, "系统信息采集失败"),
+        Err(error) => {
+            result.system = SystemSnapshot::default();
+            result.system_collect_error = Some(error);
+        }
     }
 
     // 3) WiFi（已采集，仅推进进度）
@@ -950,6 +974,7 @@ mod tests {
     use crate::probe::precheck::{PrecheckProbe, ProbeFuture};
     use crate::probe::speed::{SpeedConfig, SpeedFuture, SpeedProbe, SpeedSummary};
     use crate::probe::traceroute::{TraceFuture, TraceProbe};
+    use std::sync::atomic::AtomicU32;
     use std::sync::Mutex;
 
     fn adapter(name: &str, kind: &str, virtual_adapter: bool, gateway: &str) -> AdapterSnapshot {
@@ -1026,6 +1051,30 @@ mod tests {
     struct MockPlatform {
         adapters: Vec<AdapterSnapshot>,
         wifi: WifiSnapshot,
+        /// 系统快照前 N 次失败（A06 回归用；0 表示始终成功）。
+        system_failures: AtomicU32,
+        /// system_snapshot 调用次数（断言「失败后重试 1 次」）。
+        system_calls: AtomicU32,
+    }
+
+    impl MockPlatform {
+        fn new(adapters: Vec<AdapterSnapshot>, wifi: WifiSnapshot) -> Self {
+            Self {
+                adapters,
+                wifi,
+                system_failures: AtomicU32::new(0),
+                system_calls: AtomicU32::new(0),
+            }
+        }
+
+        fn with_system_failures(mut self, failures: u32) -> Self {
+            self.system_failures = AtomicU32::new(failures);
+            self
+        }
+
+        fn system_call_count(&self) -> u32 {
+            self.system_calls.load(Ordering::Relaxed)
+        }
     }
 
     impl Platform for MockPlatform {
@@ -1047,6 +1096,16 @@ mod tests {
         }
 
         fn system_snapshot(&self) -> Result<SystemSnapshot, PlatformError> {
+            self.system_calls.fetch_add(1, Ordering::Relaxed);
+            if self
+                .system_failures
+                .try_update(Ordering::Relaxed, Ordering::Relaxed, |remaining| {
+                    remaining.checked_sub(1)
+                })
+                .is_ok()
+            {
+                return Err(PlatformError::failed("系统信息采集失败（mock）"));
+            }
             Ok(system())
         }
 
@@ -1245,10 +1304,10 @@ mod tests {
 
     #[tokio::test]
     async fn collect_full_emits_nine_stages_and_contract_shape() {
-        let platform = MockPlatform {
-            adapters: vec![adapter("WLAN", "wifi", false, "10.1.2.1")],
-            wifi: wifi_connected(),
-        };
+        let platform = MockPlatform::new(
+            vec![adapter("WLAN", "wifi", false, "10.1.2.1")],
+            wifi_connected(),
+        );
         let probe = MockProbe {
             all_ok: true,
             calls: Mutex::new(Vec::new()),
@@ -1338,13 +1397,95 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn system_snapshot_failure_is_retried_once_then_used() {
+        // A06：系统快照首次失败 -> 重试 1 次成功 -> 仍是真实值、无 collect_error。
+        let platform = MockPlatform::new(
+            vec![adapter("WLAN", "wifi", false, "10.1.2.1")],
+            wifi_connected(),
+        )
+        .with_system_failures(1);
+        let probe = MockProbe {
+            all_ok: true,
+            calls: Mutex::new(Vec::new()),
+        };
+        let probes = MockEngines;
+        let engines = CollectEngines {
+            latency: &probes,
+            trace: &probes,
+            speed: &probes,
+        };
+        let full = collect_full(
+            &platform,
+            &probe,
+            &engines,
+            &context(),
+            "run-system-retry".to_string(),
+            Arc::new(AtomicBool::new(false)),
+            &|_, _, _| {},
+        )
+        .await;
+        assert_eq!(platform.system_call_count(), 2, "失败后必须重试 1 次");
+        assert!(full.system_collect_error.is_none());
+        assert_eq!(full.system.os_name, "Windows 11 Pro");
+        assert_eq!(full.system.memory_total_mb, 16384);
+    }
+
+    #[tokio::test]
+    async fn system_snapshot_failure_sets_collect_error_instead_of_default_values() {
+        // A06：两次都失败 -> 记录 collect_error，UI/报告不再把默认 0 值当真实值。
+        let platform = MockPlatform::new(Vec::new(), WifiSnapshot::no_hardware())
+            .with_system_failures(u32::MAX);
+        let probe = MockProbe {
+            all_ok: false,
+            calls: Mutex::new(Vec::new()),
+        };
+        let probes = MockEngines;
+        let engines = CollectEngines {
+            latency: &probes,
+            trace: &probes,
+            speed: &probes,
+        };
+        let full = collect_full(
+            &platform,
+            &probe,
+            &engines,
+            &context(),
+            "run-system-failed".to_string(),
+            Arc::new(AtomicBool::new(false)),
+            &|_, _, _| {},
+        )
+        .await;
+        assert_eq!(platform.system_call_count(), 2, "只重试 1 次，不得无限重试");
+        let error = full
+            .system_collect_error
+            .clone()
+            .expect("两次失败必须记录 system_collect_error");
+        assert!(
+            error.contains("系统信息采集失败"),
+            "错误信息应可审计: {error}"
+        );
+        let report = crate::report::build_from_full(Some("ZX-20260308-0001"), &full);
+        assert_eq!(
+            report.system.collect_error.as_deref(),
+            Some(error.as_str()),
+            "报告 system.collect_error 必须带出采集失败原因"
+        );
+    }
+
+    #[test]
+    fn system_with_retry_reports_last_error_after_two_attempts() {
+        let platform =
+            MockPlatform::new(Vec::new(), WifiSnapshot::no_hardware()).with_system_failures(5);
+        let error = system_with_retry(&platform).expect_err("两次失败必须返回错误");
+        assert!(error.contains("系统信息采集失败"));
+        assert_eq!(platform.system_call_count(), 2);
+    }
+
+    #[tokio::test]
     async fn perf_keeps_unreachable_targets_as_evidence() {
         // §2A perf.targets 保留全部已解析目标（不按可达性过滤）：全失败时仍输出
         // sent=10/loss=100 的目标行，供服务端 analyzer 判定。
-        let platform = MockPlatform {
-            adapters: Vec::new(),
-            wifi: WifiSnapshot::no_hardware(),
-        };
+        let platform = MockPlatform::new(Vec::new(), WifiSnapshot::no_hardware());
         let probe = MockProbe {
             all_ok: false,
             calls: Mutex::new(Vec::new()),
@@ -1387,10 +1528,10 @@ mod tests {
 
     #[tokio::test]
     async fn collect_full_cancel_returns_partial_success() {
-        let platform = MockPlatform {
-            adapters: vec![adapter("WLAN", "wifi", false, "10.1.2.1")],
-            wifi: wifi_connected(),
-        };
+        let platform = MockPlatform::new(
+            vec![adapter("WLAN", "wifi", false, "10.1.2.1")],
+            wifi_connected(),
+        );
         let probe = MockProbe {
             all_ok: false,
             calls: Mutex::new(Vec::new()),
@@ -1419,10 +1560,7 @@ mod tests {
     async fn ap_offline_aborts_with_classification_c() {
         let mut wifi = WifiSnapshot::no_hardware();
         wifi.scan_status = "denied".to_string();
-        let platform = MockPlatform {
-            adapters: Vec::new(),
-            wifi,
-        };
+        let platform = MockPlatform::new(Vec::new(), wifi);
         let probe = MockProbe {
             all_ok: false,
             calls: Mutex::new(Vec::new()),
@@ -1532,6 +1670,9 @@ mod tests {
                 "wifi_scan_count": full.wifi.scan.len(),
                 "wifi_current": full.wifi.current.as_ref().map(|current| current.ssid.clone()),
                 "system_os": full.system.os_name,
+                "system_collect_error": full.system_collect_error,
+                "cpu_cores_physical": full.system.cpu_cores_physical,
+                "cpu_cores_logical": full.system.cpu_cores_logical,
                 "gpu": full.system.gpu,
                 "display": full.system.display_screen,
                 "location": full.location.primary.is_some(),

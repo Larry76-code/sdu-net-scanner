@@ -89,6 +89,8 @@ export interface AppController {
   copyText(text: string): Promise<boolean>;
   /** 打开工单链接（opener 插件化；仅 https/白名单域，失败提示复制链接）。 */
   openTicket(url: string): Promise<void>;
+  /** 打开导出结果所在文件夹并选中文件；失败返回 false（UI 提示具体路径）。 */
+  revealItemInDir(path: string): Promise<boolean>;
   /** A18：继续上传最近一次未上传报告（复用同一 bytes/hash）。 */
   continuePendingReport(): Promise<void>;
   /** A18：重新采集（保留原报告文件，新报告生成后替换 pending）。 */
@@ -702,6 +704,20 @@ export function createController(
     }
   };
 
+  /** 打开结果所在文件夹并选中文件（独立模式导出卡片；失败返回 false）。 */
+  const revealItemInDir = async (path: string): Promise<boolean> => {
+    const target = path.trim();
+    if (target.length === 0) {
+      return false;
+    }
+    try {
+      await opener.revealItemInDir(target);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   /** A18：继续上传最近一次未上传报告（复用 Rust 保存的同一 bytes/hash）。 */
   const continuePendingReport = async (): Promise<void> => {
     if (store.getState().busy) {
@@ -835,6 +851,7 @@ export function createController(
     retryReport,
     copyText,
     openTicket,
+    revealItemInDir,
     continuePendingReport,
     restartAfterPending,
     discardPendingReport,

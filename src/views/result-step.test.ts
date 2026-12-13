@@ -1,5 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { NO_WIFI_ADAPTER, PERMISSION_DENIED, PRECHECK_COPY, SPEED_UNAVAILABLE } from "../copy";
+import {
+  ACCESS_FIELD_LABEL,
+  NOT_CAMPUS,
+  NO_WIFI_ADAPTER,
+  PERMISSION_DENIED,
+  PRECHECK_COPY,
+  SPEED_UNAVAILABLE,
+  SYSTEM_COLLECT_FAILED,
+  accessLabel,
+} from "../copy";
 import type { CollectFull, LocationManual } from "../ipc";
 import {
   COLLECT_FULL,
@@ -198,6 +207,94 @@ describe("结果页：链路与延迟分区", () => {
     expect(text).toContain("1500");
     expect(text).toContain("虚拟");
     expect(text).toContain("TAP-Windows Adapter V9");
+  });
+});
+
+describe("结果页：接入方式（A03）", () => {
+  it("not_campus → 结论摘要展示「接入方式 + 非校园网」并给出 B2 文案", () => {
+    const root = render();
+    const summary = must(root, '[data-partition="summary"]');
+    expect(summary.textContent).toContain(ACCESS_FIELD_LABEL);
+    expect(summary.textContent).toContain(accessLabel("not_campus"));
+    expect(summary.textContent).toContain(NOT_CAMPUS);
+  });
+
+  it("campus_wifi → 显示「校园 WiFi」，不展示 B2 提示", () => {
+    const campus: CollectFull = {
+      ...COLLECT_FULL,
+      network: { ...COLLECT_FULL.network, access: "campus_wifi" },
+    };
+    const root = render({ collect: campus });
+    const summary = must(root, '[data-partition="summary"]');
+    expect(summary.textContent).toContain(ACCESS_FIELD_LABEL);
+    expect(summary.textContent).toContain("校园 WiFi");
+    expect(summary.textContent).not.toContain(NOT_CAMPUS);
+  });
+
+  it.each([
+    ["campus_wired", "校园有线"],
+    ["ap_offline", "AP 离线"],
+    ["no_network", "无可用网络"],
+    ["not_campus", "非校园网（not_campus）"],
+  ])("%s → 中文接入方式「%s」", (access, label) => {
+    const collect: CollectFull = {
+      ...COLLECT_FULL,
+      network: { ...COLLECT_FULL.network, access },
+    };
+    const root = render({ collect });
+    expect(must(root, '[data-partition="summary"]').textContent).toContain(label);
+  });
+
+  it("未知 access 原样显示（不丢失诊断信息）", () => {
+    const collect: CollectFull = {
+      ...COLLECT_FULL,
+      network: { ...COLLECT_FULL.network, access: "vendor_specific" },
+    };
+    const root = render({ collect });
+    expect(must(root, '[data-partition="summary"]').textContent).toContain("vendor_specific");
+  });
+});
+
+describe("结果页：系统信息（A06）", () => {
+  const FAILED_SYSTEM = {
+    ...COLLECT_FULL.system,
+    collect_error: "系统信息采集失败: 平台调用失败",
+    memory_total_mb: 0,
+    disk_total_gb: 0,
+    disk_free_gb: 0,
+    cpu: { ...COLLECT_FULL.system.cpu, cores_physical: 0, cores_logical: 0 },
+  } as const;
+
+  it("collect_error → 显示「系统信息采集失败（可重试）」，不渲染 0 核/0MB/0GB", () => {
+    const collect: CollectFull = { ...COLLECT_FULL, system: FAILED_SYSTEM };
+    const root = render({ collect });
+    const systemCard = must(root, '[data-partition="system"]');
+    expect(systemCard.textContent).toContain(SYSTEM_COLLECT_FAILED);
+    expect(systemCard.textContent).not.toContain("0 核");
+    expect(systemCard.textContent).not.toContain("0 线程");
+    expect(systemCard.textContent).not.toContain("0 MB");
+    expect(systemCard.textContent).not.toContain("0 GB");
+  });
+
+  it("物理核未知（0）→ 只显示线程数，不显示「0 核」", () => {
+    const collect: CollectFull = {
+      ...COLLECT_FULL,
+      system: {
+        ...COLLECT_FULL.system,
+        cpu: { ...COLLECT_FULL.system.cpu, cores_physical: 0 },
+      },
+    };
+    const root = render({ collect });
+    const text = must(root, '[data-partition="system"]').textContent ?? "";
+    expect(text).toContain("16 线程");
+    expect(text).not.toContain("0 核");
+    expect(text).not.toContain("8 核");
+  });
+
+  it("物理核已知 → 显示「N 核 / M 线程」", () => {
+    const root = render();
+    const text = must(root, '[data-partition="system"]').textContent ?? "";
+    expect(text).toContain("8 核 / 16 线程");
   });
 });
 

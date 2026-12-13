@@ -362,6 +362,44 @@ export const DEVICE_TYPE_LABEL: Readonly<Record<string, string>> = {
   phone: "手机",
 };
 
+/** 接入方式字段名（A03：结果页「结论摘要」展示）。 */
+export const ACCESS_FIELD_LABEL = "接入方式";
+
+/**
+ * 接入方式中文标签（A03）。
+ *
+ * 取值以 Rust `collect::full::classify_access` 实际返回值为准：
+ * campus_wifi / campus_wired / not_campus / ap_offline / no_network；
+ * 未知值原样显示，避免丢失诊断信息。
+ */
+export function accessLabel(access: string): string {
+  switch (access) {
+    case "campus_wifi":
+      return "校园 WiFi";
+    case "campus_wired":
+      return "校园有线";
+    case "not_campus":
+      return "非校园网（not_campus）";
+    case "ap_offline":
+      return "AP 离线";
+    case "no_network":
+      return "无可用网络";
+    default:
+      return access;
+  }
+}
+
+/** 系统信息采集失败提示（A06；不渲染 0 核/0MB/0GB）。 */
+export const SYSTEM_COLLECT_FAILED = "系统信息采集失败（可重试）";
+
+/** 打开结果所在文件夹按钮文案（独立模式导出卡片）。 */
+export const REVEAL_FOLDER_LABEL = "打开结果所在文件夹";
+
+/** 打开结果所在文件夹失败提示（功能请求 4）。 */
+export function revealFailed(path: string): string {
+  return "无法打开文件夹，路径：" + path;
+}
+
 /** kbps 整数速率 → 可读文本（显示层换算，契约数据始终为整数 kbps）。 */
 export function formatKbps(kbps: number): string {
   if (!Number.isFinite(kbps) || kbps < 0) {

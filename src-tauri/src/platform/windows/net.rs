@@ -20,8 +20,15 @@ use windows::Win32::Networking::WinSock::{
     AF_INET, AF_INET6, AF_UNSPEC, IN6_ADDR, IN6_ADDR_0, SOCKADDR_IN, SOCKADDR_IN6, SOCKET_ADDRESS,
 };
 
-use super::super::{AdapterSnapshot, DriverInfo, Ipv4Config, PlatformError, RouteSnapshot};
+use super::super::{
+    sanitize_link_speed_kbps, AdapterSnapshot, DriverInfo, Ipv4Config, PlatformError, RouteSnapshot,
+};
 use super::util::{failed, pstr_to_string, pwstr_to_string, reg_enum_subkeys, reg_string_hklm};
+
+/// NDIS TransmitLinkSpeed（bit/s）-> 合理 kbps；0 / u64::MAX 等未知值返回 None（A05）。
+fn link_speed_kbps_from_bps(bits_per_second: u64) -> Option<u64> {
+    sanitize_link_speed_kbps(Some(bits_per_second / 1_000))
+}
 
 fn format_mac(bytes: &[u8]) -> Option<String> {
     if bytes.is_empty() {
@@ -231,11 +238,7 @@ pub fn collect_adapters() -> Result<Vec<AdapterSnapshot>, PlatformError> {
             let mac_length = (adapter.PhysicalAddressLength as usize).min(8);
             let mac = format_mac(&adapter.PhysicalAddress[..mac_length]);
             let operate_up = adapter.OperStatus.0 == IfOperStatusUp.0;
-            let link_speed_kbps = if adapter.TransmitLinkSpeed > 0 {
-                Some(adapter.TransmitLinkSpeed / 1_000)
-            } else {
-                None
-            };
+            let link_speed_kbps = link_speed_kbps_from_bps(adapter.TransmitLinkSpeed);
             let driver = driver_for(&description);
 
             adapters.push(AdapterSnapshot {
@@ -520,6 +523,17 @@ mod tests {
             Some("24:EB:16:4C:96:9F".to_string())
         );
         assert_eq!(format_mac(&[]), None);
+    }
+
+    #[test]
+    fn filters_abnormal_transmit_link_speed() {
+        // 正常协商速率：866.7 Mbps = 866_700 kbps。
+        assert_eq!(link_speed_kbps_from_bps(866_700_000), Some(866_700));
+        // down/未知网卡：NDIS 返回 0 或 u64::MAX（换算后会得到 18446744073709551）。
+        assert_eq!(link_speed_kbps_from_bps(0), None);
+        assert_eq!(link_speed_kbps_from_bps(u64::MAX), None);
+        // 已知异常中间值（原 A05 报告里的值）也必须过滤。
+        assert_eq!(sanitize_link_speed_kbps(Some(18_446_744_073_709_551)), None);
     }
 
     #[test]

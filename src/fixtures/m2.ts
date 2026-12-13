@@ -21,6 +21,7 @@ export const COLLECT_FULL: CollectFull = {
     ],
   },
   network: {
+    access: "not_campus",
     adapters: [
       {
         name: "WLAN",
@@ -141,6 +142,7 @@ export const COLLECT_FULL: CollectFull = {
     ap_fingerprint: null,
   },
   system: {
+    collect_error: null,
     device: { manufacturer: "LENOVO", model: "ThinkPad X1", type: "laptop" },
     cpu: { model: "Intel Core Ultra 7", arch: "x86_64", cores_physical: 8, cores_logical: 16 },
     memory_total_mb: 16384,

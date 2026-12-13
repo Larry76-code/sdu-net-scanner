@@ -6,10 +6,14 @@ vi.mock("@tauri-apps/api/core", () => ({
 }));
 vi.mock("@tauri-apps/plugin-opener", () => ({
   openUrl: vi.fn(),
+  revealItemInDir: vi.fn(),
 }));
 
 import { isTauri } from "@tauri-apps/api/core";
-import { openUrl as pluginOpenUrl } from "@tauri-apps/plugin-opener";
+import {
+  openUrl as pluginOpenUrl,
+  revealItemInDir as pluginRevealItemInDir,
+} from "@tauri-apps/plugin-opener";
 import {
   isLoopbackHost,
   isSafeTicketUrl,
@@ -20,10 +24,12 @@ import {
 
 const isTauriMock = vi.mocked(isTauri);
 const openUrlMock = vi.mocked(pluginOpenUrl);
+const revealItemInDirMock = vi.mocked(pluginRevealItemInDir);
 
 beforeEach(() => {
   isTauriMock.mockReset();
   openUrlMock.mockReset();
+  revealItemInDirMock.mockReset();
 });
 
 describe("T19：工单链接安全校验（https / 白名单域 / loopback）", () => {
@@ -83,5 +89,21 @@ describe("T19：opener 插件封装", () => {
     isTauriMock.mockReturnValue(false);
     await expect(systemOpener.open("https://x")).rejects.toThrow(/opener unavailable/);
     expect(openUrlMock).not.toHaveBeenCalled();
+  });
+
+  it("revealItemInDir 调用插件并透传导出路径（打开结果所在文件夹）", async () => {
+    isTauriMock.mockReturnValue(true);
+    revealItemInDirMock.mockResolvedValue();
+    const path = "C:\\Users\\student\\AppData\\Local\\sdu-net-scanner\\report-standalone.json";
+    await systemOpener.revealItemInDir(path);
+    expect(revealItemInDirMock).toHaveBeenCalledWith(path);
+  });
+
+  it("revealItemInDir 在非 Tauri 环境抛错（UI 提示具体路径）", async () => {
+    isTauriMock.mockReturnValue(false);
+    await expect(systemOpener.revealItemInDir("C:\\tmp\\report.json")).rejects.toThrow(
+      /opener unavailable/,
+    );
+    expect(revealItemInDirMock).not.toHaveBeenCalled();
   });
 });

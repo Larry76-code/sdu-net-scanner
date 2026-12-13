@@ -264,6 +264,7 @@ function renderScreen(
         onOpenTicket: (url) => {
           void controller.openTicket(url);
         },
+        onRevealPath: (path) => controller.revealItemInDir(path),
       });
     case "settings":
       return renderSettingsStep({

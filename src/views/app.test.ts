@@ -17,8 +17,10 @@ import {
   TICKET_LINK_HINT,
   TICKET_OPEN_BLOCKED,
   TICKET_OPEN_FAILED,
+  REVEAL_FOLDER_LABEL,
   UPLOAD_FAILED_NO_PATH,
   importConfirm,
+  revealFailed,
   standaloneExport,
 } from "../copy";
 import type { ControllerDependencies } from "../controller";
@@ -33,6 +35,7 @@ import {
   MINIMAL_COLLECT,
 } from "../fixtures/m2";
 import { IpcError } from "../ipc";
+import type { OpenerPort } from "../opener";
 import type {
   AppInfo,
   CollectFull,
@@ -250,6 +253,14 @@ function createFakeIpc(overrides: Partial<IpcClient> = {}): FakeIpc {
       }
     },
   };
+}
+
+/** 构造 opener 替身（T19 工单链接 + 功能请求 4 打开结果文件夹）。 */
+function openerWith(
+  open: OpenerPort["open"],
+  revealItemInDir: OpenerPort["revealItemInDir"] = async () => {},
+): OpenerPort {
+  return { open, revealItemInDir };
 }
 
 function setup(
@@ -1020,7 +1031,7 @@ describe("T19：剪贴板插件化与 opener 打开工单", () => {
         ticket_url: "/tickets/123",
       })),
     });
-    const { root, controller } = await runDetection(fake, { opener: { open } });
+    const { root, controller } = await runDetection(fake, { opener: openerWith(open) });
     await controller.uploadReport();
     expect(controller.store.getState().screen).toBe("upload");
 
@@ -1042,7 +1053,7 @@ describe("T19：剪贴板插件化与 opener 打开工单", () => {
         ticket_url: "https://net-tool.test.invalid/tickets/123",
       })),
     });
-    const { root, controller } = await runDetection(fake, { opener: { open } });
+    const { root, controller } = await runDetection(fake, { opener: openerWith(open) });
     await controller.uploadReport();
 
     root.querySelector<HTMLButtonElement>('[data-action="open-ticket-url"]')?.click();
@@ -1056,11 +1067,55 @@ describe("T19：剪贴板插件化与 opener 打开工单", () => {
   it("不安全 ticket_url → 阻止打开并提示复制（不调用 opener）", async () => {
     const open = vi.fn(async () => {});
     const fake = createFakeIpc({ configCurrent: vi.fn(async () => CONFIG) });
-    const { controller } = await runDetection(fake, { opener: { open } });
+    const { controller } = await runDetection(fake, { opener: openerWith(open) });
 
     await controller.openTicket("http://evil.example.com/tickets/1");
 
     expect(open).not.toHaveBeenCalled();
     expect(controller.store.getState().notice).toBe(TICKET_OPEN_BLOCKED);
+  });
+
+  it("独立模式导出成功 → 「打开结果所在文件夹」调用 opener.revealItemInDir(导出路径)", async () => {
+    const revealItemInDir = vi.fn(async () => {});
+    const fake = createFakeIpc({ configCurrent: vi.fn(async () => null) });
+    const { root, controller } = await runDetection(fake, {
+      opener: openerWith(
+        vi.fn(async () => {}),
+        revealItemInDir,
+      ),
+    });
+
+    await controller.exportStandalone();
+    expect(controller.store.getState().exported).toEqual(EXPORT);
+
+    const button = root.querySelector<HTMLButtonElement>('[data-action="reveal-result"]');
+    expect(button).not.toBeNull();
+    expect(button?.textContent).toBe(REVEAL_FOLDER_LABEL);
+    button?.click();
+
+    await vi.waitFor(() => {
+      expect(revealItemInDir).toHaveBeenCalledWith(EXPORT.path);
+    });
+  });
+
+  it("打开结果文件夹失败 → 页面提示「无法打开文件夹，路径：<path>」", async () => {
+    const revealItemInDir = vi.fn(async () => {
+      throw new Error("no file manager");
+    });
+    const fake = createFakeIpc({ configCurrent: vi.fn(async () => null) });
+    const { root, controller } = await runDetection(fake, {
+      opener: openerWith(
+        vi.fn(async () => {}),
+        revealItemInDir,
+      ),
+    });
+    await controller.exportStandalone();
+
+    root.querySelector<HTMLButtonElement>('[data-action="reveal-result"]')?.click();
+
+    await vi.waitFor(() => {
+      expect(root.textContent).toContain(revealFailed(EXPORT.path));
+    });
+    await expect(controller.revealItemInDir("")).resolves.toBe(false);
   });
 });
