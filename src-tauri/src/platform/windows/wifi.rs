@@ -1,18 +1,27 @@
 //! Windows WiFi 采集：WLAN API（WlanOpenHandle/EnumInterfaces/GetAvailableNetworkList/
 //! GetNetworkBssList/QueryInterface）+ BSS IE 解析（HT/VHT/HE/EHT -> 带宽/标准）。
 
+use std::collections::HashSet;
 use std::ffi::c_void;
+use std::time::Duration;
 
 use windows::Win32::Foundation::HANDLE;
 use windows::Win32::NetworkManagement::WiFi::{
     dot11_BSS_type_any, wlan_intf_opcode_current_connection, WlanCloseHandle, WlanEnumInterfaces,
-    WlanFreeMemory, WlanGetNetworkBssList, WlanOpenHandle, WlanQueryInterface, WLAN_BSS_ENTRY,
-    WLAN_BSS_LIST, WLAN_CONNECTION_ATTRIBUTES, WLAN_INTERFACE_INFO_LIST,
+    WlanFreeMemory, WlanGetNetworkBssList, WlanOpenHandle, WlanQueryInterface, WlanScan,
+    WLAN_BSS_ENTRY, WLAN_BSS_LIST, WLAN_CONNECTION_ATTRIBUTES, WLAN_INTERFACE_INFO_LIST,
 };
 
 use super::super::{WifiBss, WifiCurrent, WifiSnapshot};
 
 const ERROR_ACCESS_DENIED: u32 = 5;
+
+/// WlanScan 触发后等待缓存刷新的时间（T33：新增扫描需给驱动/系统留出时间）。
+const SCAN_SETTLE_DELAY: Duration = Duration::from_millis(2_500);
+/// 首轮合并后 BSS 条目少于此值时重试一次扫描（最多新增约 5s）。
+const MIN_SCAN_ENTRIES: usize = 3;
+/// 扫描列表上限（报告侧仍按 BR-16 裁剪到 50 条）。
+const MAX_SCAN_ENTRIES: usize = 64;
 
 struct WlanHandle(HANDLE);
 
@@ -277,7 +286,111 @@ unsafe fn current_connection(
     Some(attributes)
 }
 
-/// 采集 WiFi（扫描 + 当前 AP）。
+/// 合并多接口扫描结果（T33 纯函数）：
+///
+/// - 按 BSSID 去重（大小写不敏感，保留先出现的条目）；
+/// - 当前连接 AP 不在列表时补入（与列表同形）；
+/// - 按 RSSI 降序排序；
+/// - 最多保留 MAX_SCAN_ENTRIES 条。
+pub fn merge_scan_results(
+    mut entries: Vec<WifiBss>,
+    current: Option<&WifiCurrent>,
+) -> Vec<WifiBss> {
+    let mut seen: HashSet<String> = HashSet::new();
+    entries.retain(|entry| seen.insert(entry.bssid.to_ascii_uppercase()));
+    if let Some(current) = current {
+        let bssid = current.bssid.trim();
+        if !bssid.is_empty()
+            && !entries
+                .iter()
+                .any(|entry| entry.bssid.eq_ignore_ascii_case(bssid))
+        {
+            entries.push(WifiBss {
+                ssid: current.ssid.clone(),
+                bssid: bssid.to_string(),
+                rssi_dbm: current.rssi_dbm,
+                frequency_mhz: current.frequency_mhz,
+                band: if current.frequency_mhz == 0 {
+                    String::new()
+                } else {
+                    frequency_to_band(current.frequency_mhz)
+                },
+                channel: current.channel,
+                width_mhz: current.width_mhz,
+                standard: current.standard.clone(),
+                security: current.security.clone(),
+                hidden: current.ssid.is_empty(),
+                link_speed_kbps: current.link_speed_kbps,
+            });
+        }
+    }
+    entries.sort_by_key(|entry| std::cmp::Reverse(entry.rssi_dbm));
+    entries.truncate(MAX_SCAN_ENTRIES);
+    entries
+}
+
+/// 触发所有接口的扫描；返回（是否有权限拒绝, 是否全部接口均被拒）。
+unsafe fn trigger_scans(handle: &WlanHandle, guids: &[windows::core::GUID]) -> (bool, bool) {
+    let mut denied = false;
+    let mut denied_count = 0usize;
+    for guid in guids {
+        let result = unsafe { WlanScan(handle.0, guid, None, None, None) };
+        if result == ERROR_ACCESS_DENIED {
+            denied = true;
+            denied_count += 1;
+        }
+    }
+    (denied, denied_count == guids.len() && !guids.is_empty())
+}
+
+/// 查询所有接口的 BSS 缓存（同时尽力读取当前连接 AP；ACCESS_DENIED 保留 denied 降级）。
+unsafe fn query_bss_lists(
+    handle: &WlanHandle,
+    guids: &[windows::core::GUID],
+    current: &mut Option<WifiCurrent>,
+) -> (Vec<WifiBss>, bool) {
+    let mut denied = false;
+    let mut entries: Vec<WifiBss> = Vec::new();
+    for guid in guids {
+        let mut bss_list: *mut WLAN_BSS_LIST = std::ptr::null_mut();
+        let bss_result = unsafe {
+            WlanGetNetworkBssList(
+                handle.0,
+                guid,
+                None,
+                dot11_BSS_type_any,
+                false,
+                None,
+                &mut bss_list,
+            )
+        };
+        if bss_result == ERROR_ACCESS_DENIED {
+            denied = true;
+            if current.is_none() {
+                *current = unsafe { current_from(handle, guid, &[]) };
+            }
+            continue;
+        }
+        if bss_result != 0 || bss_list.is_null() {
+            continue;
+        }
+        let wifi_entries: Vec<WifiBss> = unsafe { bss_entries(bss_list) }
+            .iter()
+            .map(bss_to_wifi)
+            .collect();
+        if current.is_none() {
+            *current = unsafe { current_from(handle, guid, &wifi_entries) };
+        }
+        entries.extend(wifi_entries);
+        unsafe { WlanFreeMemory(bss_list as *const c_void) };
+    }
+    (entries, denied)
+}
+
+/// 采集 WiFi（主动扫描 + 当前 AP）。
+///
+/// T33：先对所有接口 WlanScan 触发新扫描，等待 ~2.5s 再读 BSS 缓存；
+/// 若合并条目 <3 且未被拒权限，再重试一次（新增耗时 ≤ ~5s）。
 pub fn wifi_snapshot() -> WifiSnapshot {
     unsafe { wifi_snapshot_inner() }
 }
@@ -300,44 +413,30 @@ unsafe fn wifi_snapshot_inner() -> WifiSnapshot {
     }
 
     let mut current: Option<WifiCurrent> = None;
-    let mut scan_status = "ok";
-    let mut scan: Vec<WifiBss> = Vec::new();
+    let (mut denied, all_denied) = unsafe { trigger_scans(&handle, &guids) };
+    // 定位权限被拒时扫描不会产生新数据：跳过等待，保持 A06 的快速降级路径。
+    if !all_denied {
+        std::thread::sleep(SCAN_SETTLE_DELAY);
+    }
+    let (mut entries, query_denied) = unsafe { query_bss_lists(&handle, &guids, &mut current) };
+    denied |= query_denied;
 
-    for guid in &guids {
-        let mut bss_list: *mut WLAN_BSS_LIST = std::ptr::null_mut();
-        let bss_result = unsafe {
-            WlanGetNetworkBssList(
-                handle.0,
-                guid,
-                None,
-                dot11_BSS_type_any,
-                false,
-                None,
-                &mut bss_list,
-            )
-        };
-        if bss_result == ERROR_ACCESS_DENIED {
-            scan_status = "denied";
-            if current.is_none() {
-                current = unsafe { current_from(&handle, guid, &[]) };
-            }
-            continue;
+    if entries.len() < MIN_SCAN_ENTRIES && !denied {
+        // 缓存可能仍只有当前 AP：再触发一轮扫描并等待后重查。
+        let (retry_denied, retry_all_denied) = unsafe { trigger_scans(&handle, &guids) };
+        denied |= retry_denied;
+        if !retry_all_denied {
+            std::thread::sleep(SCAN_SETTLE_DELAY);
         }
-        if bss_result != 0 || bss_list.is_null() {
-            continue;
-        }
-        let entries = unsafe { bss_entries(bss_list) };
-        let wifi_entries: Vec<WifiBss> = entries.iter().map(bss_to_wifi).collect();
-        if current.is_none() {
-            current = unsafe { current_from(&handle, guid, &wifi_entries) };
-        }
-        scan.extend(wifi_entries);
-        unsafe { WlanFreeMemory(bss_list as *const c_void) };
+        let (mut retried, retry_query_denied) =
+            unsafe { query_bss_lists(&handle, &guids, &mut current) };
+        denied |= retry_query_denied;
+        entries.append(&mut retried);
     }
 
-    scan.sort_by_key(|entry| std::cmp::Reverse(entry.rssi_dbm));
+    let scan = merge_scan_results(entries, current.as_ref());
     WifiSnapshot {
-        scan_status: scan_status.to_string(),
+        scan_status: if denied { "denied" } else { "ok" }.to_string(),
         current,
         scan,
     }
@@ -433,5 +532,128 @@ mod tests {
         if let Some(current) = &snapshot.current {
             assert!(!current.bssid.is_empty());
         }
+    }
+
+    fn test_bss(bssid: &str, rssi: i32) -> WifiBss {
+        WifiBss {
+            ssid: "sdu_net".to_string(),
+            bssid: bssid.to_string(),
+            rssi_dbm: rssi,
+            frequency_mhz: 5745,
+            band: "5G".to_string(),
+            channel: 149,
+            width_mhz: 80,
+            standard: "11ax".to_string(),
+            security: "WPA2-Enterprise".to_string(),
+            hidden: false,
+            link_speed_kbps: None,
+        }
+    }
+
+    fn test_current(bssid: &str, rssi: i32) -> WifiCurrent {
+        WifiCurrent {
+            ssid: "sdu_net".to_string(),
+            bssid: bssid.to_string(),
+            rssi_dbm: rssi,
+            frequency_mhz: 5745,
+            channel: 149,
+            width_mhz: 80,
+            standard: "11ax".to_string(),
+            security: "WPA2-Enterprise".to_string(),
+            link_speed_kbps: Some(866_700),
+        }
+    }
+
+    #[test]
+    fn merge_scan_dedupes_bssid_case_insensitively() {
+        // T33：多接口合并时同一 BSSID 只保留一条（大小写不敏感）。
+        let entries = vec![
+            test_bss("AA:BB:CC:DD:EE:01", -50),
+            test_bss("aa:bb:cc:dd:ee:01", -60),
+            test_bss("AA:BB:CC:DD:EE:02", -70),
+        ];
+        let merged = merge_scan_results(entries, None);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].bssid, "AA:BB:CC:DD:EE:01");
+        assert_eq!(merged[0].rssi_dbm, -50, "保留先出现的条目");
+        assert_eq!(merged[1].bssid, "AA:BB:CC:DD:EE:02");
+    }
+
+    #[test]
+    fn merge_scan_adds_current_ap_when_missing() {
+        // T33：缓存里只有周边 AP 时，当前连接 AP 必须补进列表。
+        let entries = vec![test_bss("AA:BB:CC:DD:EE:01", -70)];
+        let current = test_current("11:22:33:44:55:66", -40);
+        let merged = merge_scan_results(entries, Some(&current));
+        assert_eq!(merged.len(), 2);
+        assert_eq!(merged[0].bssid, "11:22:33:44:55:66", "按 RSSI 降序应在最前");
+        assert_eq!(merged[0].ssid, "sdu_net");
+        assert_eq!(merged[0].rssi_dbm, -40);
+        assert_eq!(merged[0].band, "5G");
+    }
+
+    #[test]
+    fn merge_scan_does_not_duplicate_current_ap() {
+        let entries = vec![test_bss("11:22:33:44:55:66", -40)];
+        let current = test_current("11:22:33:44:55:66", -40);
+        let merged = merge_scan_results(entries, Some(&current));
+        assert_eq!(merged.len(), 1);
+    }
+
+    #[test]
+    fn merge_scan_sorts_by_rssi_descending() {
+        let entries = vec![
+            test_bss("AA:BB:CC:DD:EE:01", -80),
+            test_bss("AA:BB:CC:DD:EE:02", -45),
+            test_bss("AA:BB:CC:DD:EE:03", -60),
+        ];
+        let merged = merge_scan_results(entries, None);
+        let rssi: Vec<i32> = merged.iter().map(|entry| entry.rssi_dbm).collect();
+        assert_eq!(rssi, vec![-45, -60, -80]);
+    }
+
+    #[test]
+    fn merge_scan_empty_is_safe() {
+        assert!(merge_scan_results(Vec::new(), None).is_empty());
+        let current = test_current("11:22:33:44:55:66", -40);
+        assert_eq!(merge_scan_results(Vec::new(), Some(&current)).len(), 1);
+    }
+
+    #[test]
+    fn merge_scan_caps_entries_at_64() {
+        let entries: Vec<WifiBss> = (0..100)
+            .map(|index| {
+                test_bss(
+                    &format!("AA:BB:CC:DD:{:02X}:{:02X}", index / 256, index % 256),
+                    -index,
+                )
+            })
+            .collect();
+        let merged = merge_scan_results(entries, None);
+        assert_eq!(merged.len(), MAX_SCAN_ENTRIES);
+    }
+
+    #[test]
+    #[ignore = "真机 WiFi 扫描证据（T33 手工执行）"]
+    fn collects_real_wifi_scan() {
+        let started = std::time::Instant::now();
+        let snapshot = wifi_snapshot();
+        let elapsed_ms = started.elapsed().as_millis();
+        println!(
+            "{}",
+            serde_json::json!({
+                "scan_status": snapshot.scan_status,
+                "scan_len": snapshot.scan.len(),
+                "elapsed_ms": elapsed_ms,
+                "current": snapshot.current.as_ref().map(|current| current.bssid.clone()),
+                "ssids": snapshot.scan.iter().map(|entry| entry.ssid.clone()).collect::<Vec<_>>(),
+            })
+        );
+        // 环境无 AP 时允许 <2（记录状态即可）；ok 状态至少 2 个 BSS，防止缓存单条回归。
+        assert!(
+            snapshot.scan_status != "ok" || snapshot.scan.len() >= 2,
+            "WiFi 扫描结果为 ok 但只有 {} 个 BSS（T33 回归）",
+            snapshot.scan.len()
+        );
     }
 }
