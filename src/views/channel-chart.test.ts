@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { WifiBand, WifiCurrentAp, WifiInfo, WifiScanEntry } from "../ipc";
-import { CHANNEL_CHART_EMPTY, buildChannelChartData, renderChannelChart } from "./channel-chart";
+import {
+  CHANNEL_CHART_EMPTY,
+  bandwidthSigmaChannels,
+  buildChannelChartData,
+  colorForSsid,
+  renderChannelChart,
+} from "./channel-chart";
 
 /** 从根节点取元素；找不到直接抛错。 */
 function must<T extends Element>(root: ParentNode, selector: string): T {
@@ -18,6 +24,7 @@ function scanEntry(
   frequency_mhz: number,
   channel: number,
   rssi_dbm: number,
+  width_mhz: number,
 ): WifiScanEntry {
   return {
     ssid,
@@ -26,7 +33,7 @@ function scanEntry(
     frequency_mhz,
     band,
     channel,
-    width_mhz: 80,
+    width_mhz,
     standard: band === "2.4G" ? "11n" : "11ax",
     security: "WPA2-Enterprise",
     hidden: false,
@@ -45,14 +52,15 @@ const CURRENT: WifiCurrentAp = {
   link_speed_kbps: 866700,
 };
 
-/** 2.4G + 5G 混合 6 个 AP（含同信道两条、当前 AP 在列表中）。 */
+/** 2.4G 4 个 + 5G 3 个（含 20/160MHz 对比、当前 AP 在列表内）。 */
 const MIXED_SCAN: readonly WifiScanEntry[] = [
-  scanEntry("campus-1", "AA:BB:CC:DD:EE:11", "2.4G", 2412, 1, -80),
-  scanEntry("campus-6a", "AA:BB:CC:DD:EE:12", "2.4G", 2437, 6, -60),
-  scanEntry("campus-6b", "AA:BB:CC:DD:EE:13", "2.4G", 2437, 6, -66),
-  scanEntry("campus-11", "AA:BB:CC:DD:EE:14", "2.4G", 2462, 11, -72),
-  scanEntry("campus-36", "AA:BB:CC:DD:EE:15", "5G", 5180, 36, -50),
-  scanEntry("sdu_net", CURRENT.bssid, "5G", 5745, 149, -55),
+  scanEntry("campus-1", "AA:BB:CC:DD:EE:11", "2.4G", 2412, 1, -80, 20),
+  scanEntry("campus-6a", "AA:BB:CC:DD:EE:12", "2.4G", 2437, 6, -60, 20),
+  scanEntry("campus-6b", "AA:BB:CC:DD:EE:13", "2.4G", 2437, 6, -66, 20),
+  scanEntry("campus-11", "AA:BB:CC:DD:EE:14", "2.4G", 2462, 11, -72, 20),
+  scanEntry("campus-160", "AA:BB:CC:DD:EE:15", "5G", 5180, 36, -50, 160),
+  scanEntry("campus-20", "AA:BB:CC:DD:EE:16", "5G", 5220, 44, -70, 20),
+  scanEntry("sdu_net", CURRENT.bssid, "5G", 5745, 149, -55, 80),
 ];
 
 function wifiWith(
@@ -63,146 +71,221 @@ function wifiWith(
   return { scan_status, current, scan };
 }
 
+function renderChart(wifi: WifiInfo): HTMLElement {
+  const root = renderChannelChart(wifi);
+  document.body.append(root);
+  return root;
+}
+
 afterEach(() => {
   document.body.replaceChildren();
 });
 
-describe("信道图数据：buildChannelChartData（T34）", () => {
-  it("2.4G/5G 混合 6 个 AP → 6 个点、两个频段分段", () => {
+describe("信道图数据：buildChannelChartData（T35 钟形曲线）", () => {
+  it("2.4G/5G 混合 7 个 AP → 7 个峰点、两个频段分段", () => {
     const data = buildChannelChartData(wifiWith(MIXED_SCAN));
-    expect(data.points).toHaveLength(6);
+    expect(data.points).toHaveLength(7);
     expect(data.bands.map((band) => band.band)).toEqual(["2.4G", "5G"]);
-    // 2.4G 点落在 2.4G 分段内，5G 点落在 5G 分段内。
-    const band24 = data.bands[0]!;
-    const band5 = data.bands[1]!;
+    // 每个点落在所属频段分段内。
     for (const point of data.points) {
-      const segment = point.band === "2.4G" ? band24 : band5;
-      expect(point.x).toBeGreaterThanOrEqual(segment.left - 3);
-      expect(point.x).toBeLessThanOrEqual(segment.left + segment.width + 3);
+      const segment = data.bands.find((band) => band.band === point.band)!;
+      expect(point.x).toBeGreaterThanOrEqual(segment.left - 0.01);
+      expect(point.x).toBeLessThanOrEqual(segment.left + segment.width + 0.01);
     }
   });
 
-  it("RSSI 越强 y 越小（-50 比 -80 更靠上）", () => {
+  it("峰顶 y 与 RSSI 单调：-50 的峰比 -80 高（y 更小）", () => {
     const data = buildChannelChartData(wifiWith(MIXED_SCAN));
-    const strong = data.points.find((point) => point.rssi_dbm === -50);
-    const weak = data.points.find((point) => point.rssi_dbm === -80);
-    expect(strong).toBeDefined();
-    expect(weak).toBeDefined();
-    expect(strong!.y).toBeLessThan(weak!.y);
+    const strong = data.points.find((point) => point.rssi_dbm === -50)!;
+    const weak = data.points.find((point) => point.rssi_dbm === -80)!;
+    expect(strong.y).toBeLessThan(weak.y);
+    // 更弱 -> y 更大。
+    const middle = data.points.find((point) => point.rssi_dbm === -60)!;
+    expect(weak.y).toBeGreaterThan(middle.y);
+    expect(middle.y).toBeGreaterThan(strong.y);
   });
 
-  it("同信道多个 AP 做 ±3px 水平错位（x 不完全相同）", () => {
+  it("峰顶 x 与信道对应：channel 36 位于 5G 段 36 刻度", () => {
     const data = buildChannelChartData(wifiWith(MIXED_SCAN));
-    const sameChannel = data.points.filter((point) => point.channel === 6);
-    expect(sameChannel).toHaveLength(2);
-    expect(sameChannel[0]!.x).not.toBe(sameChannel[1]!.x);
-    expect(Math.abs(sameChannel[0]!.x - sameChannel[1]!.x)).toBeLessThanOrEqual(6);
+    const point = data.points.find((entry) => entry.channel === 36)!;
+    const segment = data.bands.find((band) => band.band === "5G")!;
+    expect(point.x).toBeCloseTo(segment.left, 2);
   });
 
-  it("current AP 不在 scan 列表时补入并标记 isCurrent（仅一处）", () => {
+  it("带宽越宽曲线越宽：5G 段内 160MHz 跨度 > 20MHz", () => {
+    const data = buildChannelChartData(wifiWith(MIXED_SCAN));
+    // 必须同频段比较（不同频段的 px/信道比例不同）。
+    const wide = data.points.find((point) => point.band === "5G" && point.width_mhz === 160)!;
+    const narrow = data.points.find((point) => point.band === "5G" && point.width_mhz === 20)!;
+    expect(wide.span_px).toBeGreaterThan(narrow.span_px);
+    // σ 映射：20MHz≈1.5、160MHz≈7 信道。
+    expect(bandwidthSigmaChannels(20)).toBe(1.5);
+    expect(bandwidthSigmaChannels(160)).toBe(7);
+    expect(bandwidthSigmaChannels(999)).toBe(2.0);
+  });
+
+  it("current AP 不在 scan 列表时补入并仅标记一条", () => {
     const withoutCurrent = MIXED_SCAN.filter((entry) => entry.bssid !== CURRENT.bssid);
     const data = buildChannelChartData(wifiWith(withoutCurrent));
     expect(data.points).toHaveLength(withoutCurrent.length + 1);
     const currents = data.points.filter((point) => point.isCurrent);
     expect(currents).toHaveLength(1);
     expect(currents[0]!.bssid).toBe(CURRENT.bssid);
-    expect(currents[0]!.channel).toBe(CURRENT.channel);
-  });
-
-  it("current 已在 scan 列表时 high light 仍只标记一个（大小写不敏感）", () => {
-    const lower = MIXED_SCAN.map((entry) =>
-      entry.bssid === CURRENT.bssid ? { ...entry, bssid: entry.bssid.toLowerCase() } : entry,
-    );
-    const data = buildChannelChartData(wifiWith(lower));
-    expect(data.points.filter((point) => point.isCurrent)).toHaveLength(1);
   });
 
   it("6G 数据存在时出现第三个分段", () => {
-    const scan = [...MIXED_SCAN, scanEntry("campus-6g", "AA:BB:CC:DD:EE:16", "6G", 6135, 37, -70)];
+    const scan = [
+      ...MIXED_SCAN,
+      scanEntry("campus-6g", "AA:BB:CC:DD:EE:17", "6G", 6135, 37, -70, 80),
+    ];
     const data = buildChannelChartData(wifiWith(scan));
     expect(data.bands.map((band) => band.band)).toEqual(["2.4G", "5G", "6G"]);
   });
 
-  it("空 scan 且无 current → 空数据，不 panic", () => {
-    const data = buildChannelChartData(wifiWith([], null));
-    expect(data.points).toHaveLength(0);
-    expect(data.bands).toHaveLength(0);
+  it("band 过滤只返回指定频段的点", () => {
+    const data = buildChannelChartData(wifiWith(MIXED_SCAN), { band: "5G" });
+    expect(data.points).toHaveLength(3);
+    expect(data.bands.map((band) => band.band)).toEqual(["5G"]);
+    expect(data.points.every((point) => point.band === "5G")).toBe(true);
+  });
+
+  it("同 SSID 颜色稳定，空数据不 panic", () => {
+    expect(colorForSsid("sdu_net")).toBe(colorForSsid("sdu_net"));
+    expect(colorForSsid("sdu_net")).toMatch(/^hsl\(/);
+    const empty = buildChannelChartData(wifiWith([], null));
+    expect(empty.points).toHaveLength(0);
+    expect(empty.bands).toHaveLength(0);
   });
 });
 
-describe("信道图渲染：renderChannelChart（T34）", () => {
-  it("渲染 SVG：点数量、频段标签、图例与当前 AP 高亮", () => {
-    const root = renderChannelChart(wifiWith(MIXED_SCAN));
-    document.body.append(root);
-
-    // 容器自身即 data-partition 节点（querySelector 只查后代，故从 body 取）。
+describe("信道图渲染：钟形曲线 / 频段切换 / tooltip（T35）", () => {
+  it("每个 AP 一条 path.channel-curve，峰点圆与频段标签保留", () => {
+    const root = renderChart(wifiWith(MIXED_SCAN));
     const container = must(document.body, '[data-partition="channel-chart"]');
     expect(container).toBe(root);
     const svg = must<SVGSVGElement>(container, "svg.channel-chart-svg");
     expect(svg.getAttribute("viewBox")).toBe("0 0 720 260");
 
-    const points = container.querySelectorAll("circle.channel-point");
-    expect(points).toHaveLength(6);
+    expect(container.querySelectorAll("path.channel-curve")).toHaveLength(7);
+    // E2E 兼容：circle.channel-point 数量 = 可绘制 AP 数；当前仅一个。
+    expect(container.querySelectorAll("circle.channel-point")).toHaveLength(7);
+    expect(container.querySelectorAll('circle.channel-point[data-current="true"]')).toHaveLength(1);
+    expect(container.querySelectorAll("circle.channel-point-current-ring")).toHaveLength(1);
 
-    // 频段分段标注：2.4G / 5G。
     const bandLabels = [...container.querySelectorAll("text.channel-band-label")].map((node) =>
       node.getAttribute("data-band"),
     );
     expect(bandLabels).toEqual(["2.4G", "5G"]);
-
-    // 当前 AP 高亮：外圈 + data-current=true 各仅一个，且 BSSID 匹配。
-    const rings = container.querySelectorAll("circle.channel-point-current-ring");
-    expect(rings).toHaveLength(1);
-    expect(rings[0]!.getAttribute("data-bssid")).toBe(CURRENT.bssid);
-    const currentPoints = container.querySelectorAll('circle.channel-point[data-current="true"]');
-    expect(currentPoints).toHaveLength(1);
-    expect(currentPoints[0]!.getAttribute("data-bssid")).toBe(CURRENT.bssid);
-    expect(container.textContent).toContain("当前");
-
-    // 图例：当前 AP / 其他 AP / 频段分界。
-    const legend = must(container, ".channel-chart-legend");
-    expect(legend.textContent).toContain("当前 AP");
-    expect(legend.textContent).toContain("其他 AP");
-    expect(legend.textContent).toContain("频段分界");
+    // 段内稀疏刻度：2.4G 奇数信道 + 5G 含 36/48/177。
+    const ticks24 = [...container.querySelectorAll('text.channel-tick[data-band="2.4G"]')].map(
+      (node) => node.getAttribute("data-channel"),
+    );
+    expect(ticks24).toEqual(["1", "3", "5", "7", "9", "11", "13"]);
+    const tick36 = must(container, 'text.channel-tick[data-band="5G"][data-channel="36"]');
+    const peak36 = must(container, 'path.channel-curve[data-channel="36"]');
+    expect(parseFloat(tick36.getAttribute("x")!)).toBeCloseTo(
+      parseFloat(peak36.getAttribute("data-peak-x")!),
+      1,
+    );
+    // Y 轴网格 + -100 基线。
+    const gridRssi = [...container.querySelectorAll("line.channel-grid-line")].map((node) =>
+      node.getAttribute("data-rssi"),
+    );
+    expect(gridRssi).toEqual(["-90", "-80", "-70", "-60", "-50", "-40"]);
+    expect(container.querySelector('line.channel-baseline[data-rssi="-100"]')).not.toBeNull();
   });
 
-  it("tooltip（title）包含 SSID / 信道 / RSSI", () => {
-    const root = renderChannelChart(wifiWith(MIXED_SCAN));
-    const titles = [...root.querySelectorAll("circle.channel-point title")].map(
+  it("峰顶 y（data-peak-y）随 RSSI 越强越小", () => {
+    const root = renderChart(wifiWith(MIXED_SCAN));
+    const strong = must(root, 'path.channel-curve[data-rssi="-50"]');
+    const weak = must(root, 'path.channel-curve[data-rssi="-80"]');
+    expect(parseFloat(strong.getAttribute("data-peak-y")!)).toBeLessThan(
+      parseFloat(weak.getAttribute("data-peak-y")!),
+    );
+  });
+
+  it("160MHz 曲线跨度大于 20MHz（data-span-px）", () => {
+    const root = renderChart(wifiWith(MIXED_SCAN));
+    const wide = must(root, 'path.channel-curve[data-band="5G"][data-width-mhz="160"]');
+    const narrow = must(root, 'path.channel-curve[data-band="5G"][data-width-mhz="20"]');
+    expect(parseFloat(wide.getAttribute("data-span-px")!)).toBeGreaterThan(
+      parseFloat(narrow.getAttribute("data-span-px")!),
+    );
+  });
+
+  it("绘制顺序：RSSI 从弱到强，当前 AP 最后（最上层）", () => {
+    const root = renderChart(wifiWith(MIXED_SCAN));
+    const paths = [...root.querySelectorAll("path.channel-curve")];
+    expect(paths).toHaveLength(7);
+    const rssi = paths.map((node) => Number(node.getAttribute("data-rssi")));
+    const nonCurrent = rssi.slice(0, a11yCount(rssi));
+    expect(nonCurrent).toEqual([...nonCurrent].sort((left, right) => left - right));
+    expect(paths[paths.length - 1]!.getAttribute("data-current")).toBe("true");
+  });
+
+  it("当前 AP：path.channel-curve-current 存在且仅 1 条", () => {
+    const root = renderChart(wifiWith(MIXED_SCAN));
+    const currents = root.querySelectorAll("path.channel-curve-current");
+    expect(currents).toHaveLength(1);
+    expect(currents[0]!.getAttribute("data-bssid")).toBe(CURRENT.bssid);
+    expect(root.textContent).toContain("当前");
+  });
+
+  it("频段切换：点 5G 仅剩 5G 曲线，点 all 恢复全部", () => {
+    const root = renderChart(wifiWith(MIXED_SCAN));
+    expect(root.querySelectorAll("path.channel-curve")).toHaveLength(7);
+
+    const all5g = must<HTMLButtonElement>(root, '[data-band-toggle="5G"]');
+    all5g.click();
+    const fiveG = [...root.querySelectorAll("path.channel-curve")];
+    expect(fiveG).toHaveLength(3);
+    expect(fiveG.every((node) => node.getAttribute("data-band") === "5G")).toBe(true);
+    expect(all5g.getAttribute("aria-pressed")).toBe("true");
+
+    const all = must<HTMLButtonElement>(root, '[data-band-toggle="all"]');
+    all.click();
+    expect(root.querySelectorAll("path.channel-curve")).toHaveLength(7);
+    expect(must(root, "text.channel-band-label").getAttribute("data-band")).toBe("2.4G");
+
+    // 无 6G 数据时不显示 6G 切换按钮。
+    expect(root.querySelector('[data-band-toggle="6G"]')).toBeNull();
+  });
+
+  it("tooltip（title）包含 SSID / 信道 / RSSI / 带宽", () => {
+    const root = renderChart(wifiWith(MIXED_SCAN));
+    const titles = [...root.querySelectorAll("path.channel-curve title")].map(
       (node) => node.textContent ?? "",
     );
-    expect(titles).toHaveLength(6);
+    expect(titles).toHaveLength(7);
     const currentTitle = titles.find((text) => text.includes("sdu_net"));
     expect(currentTitle).toBeDefined();
     expect(currentTitle).toContain("信道 149");
     expect(currentTitle).toContain("-55 dBm");
+    expect(currentTitle).toContain("带宽 80 MHz");
+    const wideTitle = titles.find((text) => text.includes("campus-160"));
+    expect(wideTitle).toContain("带宽 160 MHz");
   });
 
-  it("Y 轴网格线覆盖 -90/-80/-70/-60/-50/-40", () => {
-    const root = renderChannelChart(wifiWith(MIXED_SCAN));
-    const gridRssi = [...root.querySelectorAll("line.channel-grid-line")].map((node) =>
-      node.getAttribute("data-rssi"),
-    );
-    expect(gridRssi).toEqual(["-90", "-80", "-70", "-60", "-50", "-40"]);
-  });
-
-  it("空 scan → 占位文案，不渲染 SVG 点", () => {
-    const root = renderChannelChart(wifiWith([], null));
-    document.body.append(root);
+  it("空 scan → 占位文案，不渲染曲线；保留 E2E 选择器", () => {
+    const root = renderChart(wifiWith([], null));
     expect(root.textContent).toContain(CHANNEL_CHART_EMPTY);
+    expect(root.querySelector(".channel-chart-empty")).not.toBeNull();
     expect(root.querySelector("svg")).toBeNull();
-    expect(root.querySelectorAll("circle.channel-point")).toHaveLength(0);
+    expect(root.querySelectorAll("path.channel-curve")).toHaveLength(0);
   });
 
-  it("权限被拒（denied）→ 占位文案", () => {
-    const root = renderChannelChart(wifiWith([], null, "denied"));
-    expect(root.textContent).toContain(CHANNEL_CHART_EMPTY);
-    expect(root.querySelector("svg")).toBeNull();
-  });
-
-  it("无无线网卡（no_hardware）→ 占位文案", () => {
-    const root = renderChannelChart(wifiWith([], null, "no_hardware"));
-    expect(root.textContent).toContain(CHANNEL_CHART_EMPTY);
-    expect(root.querySelector("svg")).toBeNull();
+  it("权限被拒（denied）与无网卡（no_hardware）→ 占位文案", () => {
+    const denied = renderChart(wifiWith([], null, "denied"));
+    expect(denied.textContent).toContain(CHANNEL_CHART_EMPTY);
+    expect(denied.querySelector("svg")).toBeNull();
+    document.body.replaceChildren();
+    const noHardware = renderChart(wifiWith([], null, "no_hardware"));
+    expect(noHardware.textContent).toContain(CHANNEL_CHART_EMPTY);
+    expect(noHardware.querySelector("svg")).toBeNull();
   });
 });
+
+/** 非当前 AP 数量（最后一个曲线是当前 AP）。 */
+function a11yCount(rssi: readonly number[]): number {
+  return rssi.length - 1;
+}

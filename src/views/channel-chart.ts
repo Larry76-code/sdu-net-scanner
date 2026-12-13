@@ -2,12 +2,13 @@ import type { WifiBand, WifiCurrentAp, WifiInfo, WifiScanEntry } from "../ipc";
 import { el } from "./dom";
 
 /**
- * 结果页 WiFi 信道分布图（T34）。
+ * 结果页 WiFi 信道分布图（T35：每个 AP 一条钟形曲线）。
  *
- * 纯 SVG（无图表依赖）：横轴按 2.4G / 5G / 6G 分段排布信道，纵轴为 RSSI
- * （-100 dBm 底 ~ -30 dBm 顶，越强越高）；当前 AP 高亮并带「当前」标签。
- * 数据转换由纯函数 buildChannelChartData 完成，渲染函数只做 DOM 组装，
- * 便于 jsdom 单测与 E2E 通过 data-* 定位。
+ * 纯 SVG（无图表依赖）：横轴按 2.4G / 5G / 6G 分段、段内按信道线性排布并做
+ * 稀疏刻度；纵轴为 RSSI（-100 dBm 底 ~ -30 dBm 顶）。每个 AP 画一条高斯钟形
+ * 曲线（峰顶 = 该 AP RSSI，宽度由带宽映射），半透明填充 + 描边，峰顶标注 SSID；
+ * 顶部工具条可按频段切换（默认全部）。数据转换由纯函数 buildChannelChartData
+ * 完成，便于 jsdom 单测与 E2E 通过 data-* 定位。
  */
 
 /** SVG viewBox 宽（CSS 负责自适应卡片宽度）。 */
@@ -24,8 +25,12 @@ const BAND_GAP = 18;
 /** RSSI 绘图范围（dBm）。 */
 export const RSSI_MIN = -100;
 export const RSSI_MAX = -30;
-/** Y 轴网格线（dBm）。 */
+/** Y 轴网格线（dBm，-100 为底基线）。 */
 export const RSSI_GRID_LINES: readonly number[] = [-90, -80, -70, -60, -50, -40];
+/** 钟形曲线采样点数量（多段折线近似高斯）。 */
+export const CURVE_SAMPLES = 41;
+/** 曲线横向取 ±3σ（两端收敛到基线）。 */
+export const CURVE_SIGMA_SPAN = 3;
 
 const BAND_ORDER: readonly WifiBand[] = ["2.4G", "5G", "6G"];
 /** 各频段信道号范围（段内线性排布依据）。 */
@@ -34,25 +39,57 @@ const BAND_CHANNEL_RANGE: Readonly<Record<WifiBand, readonly [number, number]>> 
   "5G": [36, 177],
   "6G": [1, 233],
 };
-/** 同一信道多个 AP 的水平错位（±3px 内交替）。 */
-const SAME_CHANNEL_OFFSETS: readonly number[] = [0, 3, -3, 2, -2, 1, -1];
+/** 段内稀疏信道刻度（参考 ref.jpg：2.4G 奇数信道；5G/6G 均匀取点）。 */
+const BAND_TICKS: Readonly<Record<WifiBand, readonly number[]>> = {
+  "2.4G": [1, 3, 5, 7, 9, 11, 13],
+  "5G": [36, 48, 64, 100, 116, 132, 149, 161, 177],
+  "6G": [1, 33, 65, 97, 129, 161, 193, 225],
+};
+/** 带宽（MHz）→ 高斯标准差（信道数）：20≈1.5 / 40≈2.5 / 80≈4 / 160≈7 / 320≈12。 */
+const BANDWIDTH_SIGMA_CHANNELS: Readonly<Record<number, number>> = {
+  20: 1.5,
+  40: 2.5,
+  80: 4,
+  160: 7,
+  320: 12,
+};
+/** 未知带宽的兜底标准差（信道数）。 */
+const UNKNOWN_BANDWIDTH_SIGMA = 2.0;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** 一个 AP 的绘图点。 */
+/** 频段过滤：all 表示全部频段。 */
+export type ChannelChartBandFilter = "all" | WifiBand;
+
+/** buildChannelChartData 选项。 */
+export interface ChannelChartBuildOptions {
+  /** 只绘制某频段（默认 all）。 */
+  readonly band?: ChannelChartBandFilter;
+}
+
+/** 一个 AP 的绘图数据（峰顶坐标 + 带宽/颜色 + 曲线跨度）。 */
 export interface ChannelChartPoint {
   readonly ssid: string;
   readonly bssid: string;
   readonly channel: number;
   readonly band: WifiBand;
   readonly rssi_dbm: number;
+  /** 带宽（MHz）；未知为 0。 */
+  readonly width_mhz: number;
   readonly isCurrent: boolean;
-  /** SVG 坐标（viewBox 坐标系）。 */
+  /** 峰顶 x（viewBox 坐标）。 */
   readonly x: number;
+  /** 峰顶 y（viewBox 坐标，越强越小）。 */
   readonly y: number;
+  /** 高斯标准差（px）。 */
+  readonly sigma_px: number;
+  /** 曲线水平跨度 6σ（px），用于断言「带宽越宽曲线越宽」。 */
+  readonly span_px: number;
+  /** 稳定颜色（按 SSID 生成）。 */
+  readonly color: string;
 }
 
-/** 一个频段分段（X 轴区间）。 */
+/** 频段分段（X 轴区间 + 稀疏刻度）。 */
 export interface ChannelChartBand {
   readonly band: WifiBand;
   /** 分段左边界（含）。 */
@@ -61,6 +98,8 @@ export interface ChannelChartBand {
   readonly width: number;
   readonly channelMin: number;
   readonly channelMax: number;
+  /** 段内稀疏信道刻度。 */
+  readonly ticks: readonly number[];
 }
 
 /** 绘图数据（纯函数输出）。 */
@@ -113,15 +152,41 @@ function clamp(value: number, min: number, max: number): number {
 }
 
 /**
- * 把 wifi 分区转成绘图数据（T34 纯函数）：
+ * 稳定颜色：按 SSID 生成固定色相（同 SSID 同色，跨渲染不变）。
+ *
+ * 返回 hsl() 字符串，直接用于 SVG fill/stroke 属性。
+ */
+export function colorForSsid(ssid: string): string {
+  let hash = 0;
+  for (const character of ssid) {
+    hash = (hash * 31 + (character.codePointAt(0) ?? 0)) % 360;
+  }
+  return "hsl(" + String(Math.abs(hash) % 360) + " 72% 60%)";
+}
+
+/** 带宽（MHz）→ 高斯标准差（信道数）。 */
+export function bandwidthSigmaChannels(widthMhz: number): number {
+  return BANDWIDTH_SIGMA_CHANNELS[widthMhz] ?? UNKNOWN_BANDWIDTH_SIGMA;
+}
+
+function widthMhzOf(entry: WifiScanEntry): number {
+  return Number.isFinite(entry.width_mhz) && entry.width_mhz > 0 ? entry.width_mhz : 0;
+}
+
+/**
+ * 把 wifi 分区转成绘图数据（T35 纯函数）：
  *
  * - 分组：2.4G（1–14）/ 5G（36–177）/ 6G（1–233，仅有数据时出现）；
- * - X：段内按信道号线性排布，段间留 BAND_GAP 分隔；段宽按信道范围占比分配；
+ * - X：段内按信道号线性排布，段间留 BAND_GAP 分隔；各段等宽便于阅读；
  * - Y：RSSI 线性映射，-100 在底部、-30 在顶部；
- * - 同信道多 AP 做 ±3px 交替水平错位；
+ * - 曲线宽度：高斯标准差按带宽映射（20/40/80/160/320MHz → 1.5/2.5/4/7/12 信道）；
  * - current AP 不在列表时补入，并按 BSSID（大小写不敏感）标记 isCurrent。
  */
-export function buildChannelChartData(wifi: WifiInfo): ChannelChartData {
+export function buildChannelChartData(
+  wifi: WifiInfo,
+  options: ChannelChartBuildOptions = {},
+): ChannelChartData {
+  const filter = options.band ?? "all";
   const currentBssid = wifi.current?.bssid?.trim().toLowerCase() ?? "";
   const entries: WifiScanEntry[] = [...wifi.scan];
   const hasCurrent = entries.some((entry) => entry.bssid.trim().toLowerCase() === currentBssid);
@@ -138,31 +203,36 @@ export function buildChannelChartData(wifi: WifiInfo): ChannelChartData {
   }
   for (const entry of entries) {
     const band = normalizeBand(entry.band, entry.frequency_mhz);
+    if (filter !== "all" && band !== filter) {
+      continue;
+    }
     grouped.get(band)?.push(entry);
   }
-  const presentBands = BAND_ORDER.filter((band) => (grouped.get(band)?.length ?? 0) > 0);
+  const presentBands = BAND_ORDER.filter(
+    (band) => (grouped.get(band)?.length ?? 0) > 0 && (filter === "all" || band === filter),
+  );
 
   const segments = presentBands.map((band) => {
     const [channelMin, channelMax] = BAND_CHANNEL_RANGE[band];
-    return { band, channelMin, channelMax, span: Math.max(1, channelMax - channelMin) };
+    return { band, channelMin, channelMax };
   });
-  const totalSpan = segments.reduce((sum, segment) => sum + segment.span, 0);
   const available = plotWidth - BAND_GAP * Math.max(0, segments.length - 1);
+  const segmentWidth = segments.length > 0 ? available / segments.length : 0;
 
   const points: ChannelChartPoint[] = [];
   const bands: ChannelChartBand[] = [];
-  const channelUseCount = new Map<string, number>();
-  let left = PLOT_LEFT;
-  for (const segment of segments) {
-    const width = (available * segment.span) / totalSpan;
+  segments.forEach((segment, index) => {
+    const left = PLOT_LEFT + index * (segmentWidth + BAND_GAP);
     bands.push({
       band: segment.band,
       left,
-      width,
+      width: segmentWidth,
       channelMin: segment.channelMin,
       channelMax: segment.channelMax,
+      ticks: BAND_TICKS[segment.band],
     });
     const channelSpan = segment.channelMax - segment.channelMin;
+    const pxPerChannel = channelSpan > 0 ? segmentWidth / channelSpan : 0;
     for (const entry of grouped.get(segment.band) ?? []) {
       const channel = clamp(
         Number.isFinite(entry.channel) ? entry.channel : segment.channelMin,
@@ -170,30 +240,32 @@ export function buildChannelChartData(wifi: WifiInfo): ChannelChartData {
         segment.channelMax,
       );
       const ratio = channelSpan === 0 ? 0 : (channel - segment.channelMin) / channelSpan;
-      const baseX = left + ratio * width;
-      const key = segment.band + ":" + String(channel);
-      const index = channelUseCount.get(key) ?? 0;
-      channelUseCount.set(key, index + 1);
-      const offset = SAME_CHANNEL_OFFSETS[index % SAME_CHANNEL_OFFSETS.length] ?? 0;
+      const x = left + ratio * segmentWidth;
       const rssi = clamp(
         Number.isFinite(entry.rssi_dbm) ? entry.rssi_dbm : RSSI_MIN,
         RSSI_MIN,
         RSSI_MAX,
       );
       const y = PLOT_TOP + plotHeight * (1 - (rssi - RSSI_MIN) / (RSSI_MAX - RSSI_MIN));
+      const widthMhz = widthMhzOf(entry);
+      const sigmaChannels = bandwidthSigmaChannels(widthMhz);
+      const sigmaPx = Math.max(1, sigmaChannels * pxPerChannel);
       points.push({
         ssid: entry.ssid,
         bssid: entry.bssid,
         channel,
         band: segment.band,
         rssi_dbm: rssi,
+        width_mhz: widthMhz,
         isCurrent: currentBssid.length > 0 && entry.bssid.trim().toLowerCase() === currentBssid,
-        x: baseX + offset,
+        x,
         y,
+        sigma_px: sigmaPx,
+        span_px: sigmaPx * CURVE_SIGMA_SPAN * 2,
+        color: colorForSsid(entry.ssid),
       });
     }
-    left += width + BAND_GAP;
-  }
+  });
 
   return { points, bands, plotLeft: PLOT_LEFT, plotTop: PLOT_TOP, plotWidth, plotHeight };
 }
@@ -211,18 +283,69 @@ function svgElement<K extends keyof SVGElementTagNameMap>(
   return node;
 }
 
+function round(value: number): string {
+  return String(Math.round(value * 100) / 100);
+}
+
 function yForRssi(data: ChannelChartData, rssi: number): number {
   const ratio = (clamp(rssi, RSSI_MIN, RSSI_MAX) - RSSI_MIN) / (RSSI_MAX - RSSI_MIN);
   return data.plotTop + data.plotHeight * (1 - ratio);
 }
 
+/** 信道 → X（段内线性；供测试/调试断言）。 */
 function xForChannel(band: ChannelChartBand, channel: number): number {
   const span = band.channelMax - band.channelMin;
   const ratio = span === 0 ? 0 : (channel - band.channelMin) / span;
   return band.left + ratio * band.width;
 }
 
-/** SVG 主体（网格 / 分段 / 点 / tooltip / 当前 AP 高亮）。 */
+/** 高斯钟形曲线路径（多段折线，峰顶 = AP RSSI，两端收敛到 -100 基线）。 */
+export function gaussianCurvePath(point: ChannelChartPoint, plotHeight: number): string {
+  const baseline = PLOT_TOP + plotHeight;
+  const parts: string[] = [
+    "M",
+    round(point.x - CURVE_SIGMA_SPAN * point.sigma_px),
+    round(baseline),
+  ];
+  for (let index = 0; index < CURVE_SAMPLES; index += 1) {
+    const t = -CURVE_SIGMA_SPAN + (2 * CURVE_SIGMA_SPAN * index) / (CURVE_SAMPLES - 1);
+    const x = point.x + t * point.sigma_px;
+    const amplitude = (baseline - point.y) * Math.exp(-0.5 * t * t);
+    parts.push("L", round(x), round(baseline - amplitude));
+  }
+  parts.push("L", round(point.x + CURVE_SIGMA_SPAN * point.sigma_px), round(baseline));
+  return parts.join(" ");
+}
+
+/** 曲线绘制顺序：RSSI 弱的先画（强信号在顶层），当前 AP 最后画（最上层）。 */
+function orderedPoints(points: readonly ChannelChartPoint[]): ChannelChartPoint[] {
+  return [...points].sort((left, right) => {
+    if (left.isCurrent !== right.isCurrent) {
+      return left.isCurrent ? 1 : -1;
+    }
+    return left.rssi_dbm - right.rssi_dbm;
+  });
+}
+
+/** tooltip 文本：SSID（BSSID）｜信道 N（band）｜RSSI dBm｜带宽。 */
+export function curveTooltip(point: ChannelChartPoint): string {
+  const bandwidth = point.width_mhz > 0 ? String(point.width_mhz) + " MHz" : "未知";
+  return (
+    point.ssid +
+    "（" +
+    point.bssid +
+    "）｜信道 " +
+    String(point.channel) +
+    "（" +
+    point.band +
+    "）｜" +
+    String(point.rssi_dbm) +
+    " dBm｜带宽 " +
+    bandwidth
+  );
+}
+
+/** SVG 主体（网格 / 分段 / 钟形曲线 / 峰顶标签 / 当前 AP 高亮）。 */
 function renderChartSvg(data: ChannelChartData): SVGSVGElement {
   const svg = svgElement("svg", {
     class: "channel-chart-svg",
@@ -232,7 +355,7 @@ function renderChartSvg(data: ChannelChartData): SVGSVGElement {
     preserveAspectRatio: "xMidYMid meet",
   });
 
-  // Y 轴：-90 ~ -40 dBm 网格线 + 标签。
+  // Y 轴：-90 ~ -40 dBm 网格线 + 标签；-100 为底基线。
   const grid = svgElement("g", { class: "channel-grid" });
   for (const rssi of RSSI_GRID_LINES) {
     const y = yForRssi(data, rssi);
@@ -257,10 +380,32 @@ function renderChartSvg(data: ChannelChartData): SVGSVGElement {
       ),
     );
   }
+  const baselineY = data.plotTop + data.plotHeight;
+  grid.append(
+    svgElement("line", {
+      class: "channel-baseline",
+      "data-rssi": String(RSSI_MIN),
+      x1: data.plotLeft,
+      y1: baselineY,
+      x2: data.plotLeft + data.plotWidth,
+      y2: baselineY,
+    }),
+    svgElement(
+      "text",
+      {
+        class: "channel-axis-label",
+        x: data.plotLeft - 8,
+        y: baselineY + 4,
+        "text-anchor": "end",
+      },
+      [String(RSSI_MIN)],
+    ),
+  );
   svg.append(grid);
 
-  // X 轴：频段分段 + 分隔线 + 频段名 + 首尾信道刻度。
+  // X 轴：频段分段 + 稀疏刻度 + 段间分隔线/省略号。
   const bandGroup = svgElement("g", { class: "channel-bands" });
+  const tickY = data.plotTop + data.plotHeight + 16;
   data.bands.forEach((band, index) => {
     if (index > 0) {
       bandGroup.append(
@@ -270,8 +415,19 @@ function renderChartSvg(data: ChannelChartData): SVGSVGElement {
           x1: band.left - BAND_GAP / 2,
           y1: data.plotTop,
           x2: band.left - BAND_GAP / 2,
-          y2: data.plotTop + data.plotHeight,
+          y2: baselineY,
         }),
+        svgElement(
+          "text",
+          {
+            class: "channel-band-ellipsis",
+            "data-after-band": data.bands[index - 1]?.band ?? "",
+            x: band.left - BAND_GAP / 2,
+            y: tickY,
+            "text-anchor": "middle",
+          },
+          ["…"],
+        ),
       );
     }
     bandGroup.append(
@@ -286,27 +442,26 @@ function renderChartSvg(data: ChannelChartData): SVGSVGElement {
         },
         [band.band],
       ),
-      svgElement(
-        "text",
-        {
-          class: "channel-tick",
-          x: band.left,
-          y: data.plotTop + data.plotHeight + 16,
-          "text-anchor": "start",
-        },
-        [String(band.channelMin)],
-      ),
-      svgElement(
-        "text",
-        {
-          class: "channel-tick",
-          x: band.left + band.width,
-          y: data.plotTop + data.plotHeight + 16,
-          "text-anchor": "end",
-        },
-        [String(band.channelMax)],
-      ),
     );
+    for (const tick of band.ticks) {
+      if (tick < band.channelMin || tick > band.channelMax) {
+        continue;
+      }
+      bandGroup.append(
+        svgElement(
+          "text",
+          {
+            class: "channel-tick",
+            "data-band": band.band,
+            "data-channel": String(tick),
+            x: xForChannel(band, tick),
+            y: tickY,
+            "text-anchor": "middle",
+          },
+          [String(tick)],
+        ),
+      );
+    }
   });
   svg.append(
     svgElement(
@@ -322,79 +477,105 @@ function renderChartSvg(data: ChannelChartData): SVGSVGElement {
   );
   svg.append(bandGroup);
 
-  // 点 + tooltip（title 即悬停提示）+ 当前 AP 高亮/标签。
-  const pointGroup = svgElement("g", { class: "channel-points" });
-  for (const point of data.points) {
-    if (point.isCurrent) {
-      pointGroup.append(
-        svgElement("circle", {
-          class: "channel-point-current-ring",
-          "data-bssid": point.bssid,
-          cx: point.x,
-          cy: point.y,
-          r: 9,
-        }),
-      );
-    }
-    const dot = svgElement(
-      "circle",
+  // 钟形曲线（弱→强、当前最后）+ 峰顶 SSID 标签 + 当前高亮。
+  const curveGroup = svgElement("g", { class: "channel-curves" });
+  const labels: SVGElement[] = [];
+  for (const point of orderedPoints(data.points)) {
+    const path = svgElement(
+      "path",
       {
-        class: point.isCurrent ? "channel-point channel-point-active" : "channel-point",
+        class: point.isCurrent
+          ? "channel-curve channel-point channel-curve-current"
+          : "channel-curve channel-point",
         "data-bssid": point.bssid,
         "data-band": point.band,
         "data-channel": String(point.channel),
-        "data-current": point.isCurrent ? "true" : "false",
         "data-rssi": String(point.rssi_dbm),
-        cx: point.x,
-        cy: point.y,
-        r: 5,
+        "data-width-mhz": String(point.width_mhz),
+        "data-current": point.isCurrent ? "true" : "false",
+        "data-peak-x": round(point.x),
+        "data-peak-y": round(point.y),
+        "data-span-px": round(point.span_px),
+        d: gaussianCurvePath(point, data.plotHeight),
+        fill: point.color,
+        "fill-opacity": point.isCurrent ? "0.32" : "0.2",
+        stroke: point.color,
+        "stroke-width": point.isCurrent ? "2.5" : "1.5",
+        "stroke-linejoin": "round",
       },
-      [
-        svgElement("title", {}, [
-          point.ssid +
-            "（" +
-            point.bssid +
-            "）｜信道 " +
-            String(point.channel) +
-            "（" +
-            point.band +
-            "）｜" +
-            String(point.rssi_dbm) +
-            " dBm",
-        ]),
-      ],
+      [svgElement("title", {}, [curveTooltip(point)])],
     );
-    pointGroup.append(dot);
+    curveGroup.append(path);
+
     if (point.isCurrent) {
-      pointGroup.append(
+      curveGroup.append(
+        svgElement("circle", {
+          class: "channel-point-current-ring",
+          "data-bssid": point.bssid,
+          cx: round(point.x),
+          cy: round(point.y),
+          r: 7,
+          fill: "none",
+          stroke: point.color,
+          "stroke-width": 2,
+        }),
+      );
+    }
+    // 峰顶标记点：保留 circle.channel-point 选择器（E2E 兼容）。
+    curveGroup.append(
+      svgElement(
+        "circle",
+        {
+          class: point.isCurrent ? "channel-point channel-point-active" : "channel-point",
+          "data-bssid": point.bssid,
+          "data-band": point.band,
+          "data-channel": String(point.channel),
+          "data-rssi": String(point.rssi_dbm),
+          "data-current": point.isCurrent ? "true" : "false",
+          cx: round(point.x),
+          cy: round(point.y),
+          r: point.isCurrent ? 4 : 3,
+          fill: point.color,
+        },
+        [svgElement("title", {}, [curveTooltip(point)])],
+      ),
+    );
+
+    labels.push(
+      svgElement(
+        "text",
+        {
+          class: "channel-curve-label",
+          "data-bssid": point.bssid,
+          "data-current": point.isCurrent ? "true" : "false",
+          x: round(point.x),
+          y: round(point.y - 8),
+          "text-anchor": "middle",
+          fill: point.color,
+        },
+        [point.ssid.length > 0 ? point.ssid : "（隐藏）"],
+      ),
+    );
+    if (point.isCurrent) {
+      labels.push(
         svgElement(
           "text",
           {
             class: "channel-current-label",
-            x: point.x,
-            y: point.y - 14,
+            "data-bssid": point.bssid,
+            x: round(point.x),
+            y: round(point.y - 22),
             "text-anchor": "middle",
           },
           ["当前"],
         ),
       );
-      if (point.ssid.length > 0) {
-        pointGroup.append(
-          svgElement(
-            "text",
-            {
-              class: "channel-ssid-label",
-              x: point.x,
-              y: point.y - 27,
-              "text-anchor": "middle",
-            },
-            [point.ssid],
-          ),
-        );
-      }
     }
   }
-  svg.append(pointGroup);
+  svg.append(curveGroup);
+  for (const label of labels) {
+    svg.append(label);
+  }
   return svg;
 }
 
@@ -414,7 +595,7 @@ export const CHANNEL_CHART_EMPTY = "无可用扫描数据（权限被拒或未�
  * 渲染信道分布图（返回可挂到 WiFi 卡片的容器）。
  *
  * - scan_status 非 ok 或没有任何可绘制点：显示占位说明（不渲染空白 SVG）；
- * - 否则渲染 SVG + 图例；容器带 data-partition="channel-chart" 便于 E2E 定位。
+ * - 否则渲染顶部频段工具条 + SVG + 图例；容器带 data-partition="channel-chart"。
  */
 export function renderChannelChart(wifi: WifiInfo): HTMLElement {
   const container = el("div", {
@@ -427,16 +608,54 @@ export function renderChannelChart(wifi: WifiInfo): HTMLElement {
     );
     return container;
   }
-  const data = buildChannelChartData(wifi);
-  if (data.points.length === 0) {
+  const allData = buildChannelChartData(wifi);
+  if (allData.points.length === 0 || allData.bands.length === 0) {
     container.append(
       el("p", { className: "muted channel-chart-empty", text: CHANNEL_CHART_EMPTY }),
     );
     return container;
   }
-  container.append(renderChartSvg(data), renderLegend());
+  const availableBands = allData.bands.map((band) => band.band);
+
+  const canvas = el("div", { className: "channel-chart-canvas" });
+  const buttons: HTMLButtonElement[] = [];
+  const setActive = (value: ChannelChartBandFilter): void => {
+    for (const button of buttons) {
+      const active = button.dataset["bandToggle"] === value;
+      button.setAttribute("aria-pressed", active ? "true" : "false");
+      button.classList.toggle("channel-chart-toggle-active", active);
+    }
+    canvas.replaceChildren(renderChartSvg(buildChannelChartData(wifi, { band: value })));
+  };
+  const makeToggle = (value: ChannelChartBandFilter, label: string): HTMLButtonElement => {
+    const button = el("button", {
+      className: "channel-chart-toggle",
+      text: label,
+      attrs: {
+        type: "button",
+        "data-band-toggle": value,
+        "aria-pressed": "false",
+      },
+    });
+    button.addEventListener("click", () => {
+      setActive(value);
+    });
+    buttons.push(button);
+    return button;
+  };
+
+  const toolbar = el("div", { className: "channel-chart-toolbar" }, [
+    el("span", { className: "channel-chart-title", text: "信道" }),
+    el(
+      "div",
+      { className: "channel-chart-bands", attrs: { role: "group", "aria-label": "频段切换" } },
+      [makeToggle("all", "全部"), ...availableBands.map((band) => makeToggle(band, band))],
+    ),
+  ]);
+  container.append(toolbar, canvas, renderLegend());
+  setActive("all");
   return container;
 }
 
-/** 供测试/调试使用：给定频率的频段与信道 X 坐标。 */
+/** 供测试/调试使用：给定频率的频段、信道 X 坐标与带宽 σ 映射。 */
 export { frequencyToBand, xForChannel };

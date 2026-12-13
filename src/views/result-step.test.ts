@@ -133,13 +133,18 @@ describe("结果页：WiFi 分区", () => {
   });
 });
 
-describe("结果页：WiFi 信道分布图（T34）", () => {
-  it("周边 AP 存在时在 WiFi 卡片渲染信道图（SVG 点 + 图例）", () => {
+describe("结果页：WiFi 信道分布图（T35 钟形曲线）", () => {
+  it("周边 AP 存在时在 WiFi 卡片渲染钟形曲线 + 频段切换 + 图例", () => {
     const root = render();
     const chart = must(root, '[data-partition="channel-chart"]');
     expect(chart.querySelector("svg.channel-chart-svg")).not.toBeNull();
+    // T35：每个 AP 一条钟形曲线；峰点圆保留以兼容既有 E2E 选择器。
+    expect(chart.querySelectorAll("path.channel-curve").length).toBe(3);
+    expect(chart.querySelectorAll("path.channel-curve-current")).toHaveLength(1);
     expect(chart.querySelectorAll("circle.channel-point").length).toBe(3);
     expect(chart.querySelectorAll("circle.channel-point-current-ring")).toHaveLength(1);
+    expect(chart.querySelector('[data-band-toggle="all"]')).not.toBeNull();
+    expect(chart.querySelector('[data-band-toggle="5G"]')).not.toBeNull();
     expect(chart.textContent).toContain("当前 AP");
     expect(chart.textContent).toContain("其他 AP");
     expect(chart.textContent).toContain("频段分界");

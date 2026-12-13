@@ -729,9 +729,53 @@ body {
   min-width: 9rem;
 }
 
-/* T34：WiFi 信道分布图（纯 SVG，宽度自适应卡片）。 */
+/* T35：WiFi 信道分布图（纯 SVG 钟形曲线；宽度自适应卡片）。 */
 .channel-chart {
   margin-top: var(--md-sys-space-4);
+}
+
+.channel-chart-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--md-sys-space-2);
+  margin-bottom: var(--md-sys-space-2);
+}
+
+.channel-chart-title {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--md-sys-color-on-surface);
+}
+
+.channel-chart-bands {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-sys-space-1);
+}
+
+.channel-chart-toggle {
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 999px;
+  padding: var(--md-sys-space-1) var(--md-sys-space-4);
+  background: transparent;
+  color: var(--md-sys-color-primary);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.channel-chart-toggle-active {
+  background: var(--md-sys-color-primary);
+  border-color: var(--md-sys-color-primary);
+  color: var(--md-sys-color-on-primary);
+}
+
+.channel-chart-canvas {
+  overflow: hidden;
+  border-radius: var(--md-sys-shape-corner-small);
 }
 
 .channel-chart-svg {
@@ -748,6 +792,11 @@ body {
   stroke-width: 1;
 }
 
+.channel-baseline {
+  stroke: var(--md-sys-color-outline);
+  stroke-width: 1;
+}
+
 .channel-axis-label,
 .channel-tick,
 .channel-tick-title {
@@ -761,33 +810,56 @@ body {
   stroke-width: 1.5;
 }
 
+.channel-band-ellipsis {
+  fill: var(--md-sys-color-on-surface-variant);
+  font-size: 12px;
+}
+
 .channel-band-label {
   fill: var(--md-sys-color-primary);
   font-size: 12px;
   font-weight: 600;
 }
 
+/* 钟形曲线：fill/stroke 由每个 AP 的内联属性（按 SSID 生成）决定，CSS 只加辅助效果。 */
+.channel-curve {
+  stroke-linejoin: round;
+}
+
+.channel-curve-current {
+  filter: drop-shadow(0 0 2px color-mix(in srgb, var(--md-sys-color-primary) 55%, transparent));
+}
+
+/* 峰顶标记圆（保留 circle.channel-point 供既有 E2E 选择器使用）。 */
 .channel-point {
-  fill: var(--md-sys-color-secondary);
   stroke: var(--md-sys-color-surface);
-  stroke-width: 1.5;
+  stroke-width: 1;
 }
 
 .channel-point-active {
-  fill: var(--md-sys-color-primary);
+  stroke-width: 1.5;
 }
 
 .channel-point-current-ring {
   fill: none;
-  stroke: var(--md-sys-color-primary);
   stroke-width: 2;
 }
 
-.channel-current-label,
-.channel-ssid-label {
-  fill: var(--md-sys-color-primary);
+.channel-curve-label {
   font-size: 11px;
   font-weight: 600;
+  paint-order: stroke;
+  stroke: var(--md-sys-color-surface);
+  stroke-width: 2px;
+}
+
+.channel-current-label {
+  fill: var(--md-sys-color-primary);
+  font-size: 11px;
+  font-weight: 700;
+  paint-order: stroke;
+  stroke: var(--md-sys-color-surface);
+  stroke-width: 2px;
 }
 
 .channel-chart-legend {
