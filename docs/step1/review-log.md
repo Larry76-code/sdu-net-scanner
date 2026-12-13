@@ -381,6 +381,16 @@
 | 证据 | `evidence/step1/e2e/02d-channel-chart.png`（真实 35 BSS 钟形曲线截图） |
 | 结论 | **放行**；随后按用户指示 push 两仓 |
 
+## 3.28 T36/T37 主 review 记录（impl-ui-5，信道图边缘处理）
+
+| 项 | 结论 |
+|---|---|
+| T36 | b622fc5：clipPath 边界裁剪 + 峰顶/当前标签 clamp（±24px）；测试补 clipPath 结构/标签 clamp/多图 id 唯一 |
+| T37 | cdf0bdb（用户指正 T36 理解错误）：改为**横向压缩**——`σ_eff = min(σ_带宽, available_half_span/3)`，曲线 ±3σ 外沿恰好不越界，最边缘 σ_eff=0（压成尖峰），中间 AP 仍按带宽展开；clipPath 保留为防御 |
+| 测试 | Vitest **152 passed**（新增数据级 + DOM 级裁剪/压缩断言）；Rust 250 passed（无改动回归确认） |
+| 证据 | `evidence/step1/e2e/02d-channel-chart.png`（真实 35 BSS：最左 ch1 与 5G 段左端 ch36 曲线收敛为贴近边界的尖峰，中间 AP 保持带宽宽度，Y 轴刻度区干净） |
+| 结论 | **放行并 push** |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

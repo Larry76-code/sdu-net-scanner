@@ -1,173 +1,173 @@
 
-[03:19:16] ===== T20 tauri-driver UI E2E 开始 =====
-[03:19:16] 时间: 2026-12-14T03:19:16.9603282+08:00  主机: LARRY76-LAPTOP
-[03:19:16] 仓库: F:\SDU-Ticket-System\sdu-net-scanner
-[03:19:16] App: F:\sdu-ticket-system\sdu-net-scanner\src-tauri\target\debug\sdu-net-scanner.exe
-[03:19:16] 数据目录: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\client-data
-[03:19:16] 输出目录: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e
-[03:19:17] [PASS] PRE-01 debug 应用 exe 存在 :: F:\sdu-ticket-system\sdu-net-scanner\src-tauri\target\debug\sdu-net-scanner.exe sha256=20320D7F6CB237566D11A6D27BED58D9F42D132DC846A5616F13FE85783898EB
-[03:19:17] [PASS] PRE-02 tauri-driver 在 PATH 中 :: C:\Users\larry\.cargo\bin\tauri-driver.exe
-[03:19:17] [PASS] PRE-03 msedgedriver 存在且可执行 :: F:\tools\webdriver\msedgedriver.exe Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)
-[03:19:17] [PASS] PRE-04 WebView2 运行时版本与 msedgedriver 主版本一致 :: WebView2=159.0.4402.55 driver=Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)
-[03:19:17] [PASS] PRE-05 node 可用（深链假兑换服务） :: C:\Program Files\nodejs\node.exe
-[03:19:17] 启动 tauri-driver: C:\Users\larry\.cargo\bin\tauri-driver.exe --port 4444 --native-port 4445 --native-driver F:\tools\webdriver\msedgedriver.exe
-[03:19:17] tauri-driver PID: 8988
-[03:19:18] [PASS] WD-01 tauri-driver 监听 WebDriver 端口 :: port=4444
-[03:19:21] WebDriver session 创建成功: 5c0179630419b014dd24bbc26959c17d（第 1 次尝试）
-[03:19:21] [PASS] WD-02 tauri-driver 创建 App session :: sessionId=5c0179630419b014dd24bbc26959c17d
-[03:19:22] == 阶段 1：首屏（标题 / 隐私同意 / 常规入口） ==
-[03:19:22] [PASS] UI-01 首屏渲染完成（data-action=start-detect 存在） :: title=连接检查 · SDU 网络诊断工具
-[03:19:22] [PASS] UI-02 窗口标题包含「SDU 网络诊断工具」 :: 连接检查 · SDU 网络诊断工具
-[03:19:22] [PASS] UI-03 隐私说明文案存在 :: 含隐私说明正文
-[03:19:22] [PASS] UI-04 知情同意复选框存在 :: checked=False
-[03:19:22] [PASS] UI-05 未勾选同意时开始检测按钮禁用（§11.4） :: disabled=True
-[03:19:22] [PASS] UI-06 页脚隐私说明（仅上传到你导入的工单） :: 页脚文案
-[03:19:22] [PASS] UI-07 无配置=独立模式说明（A27 前置） :: NO_CONFIG_NOTICE
-[03:19:22] [PASS] UI-08 独立模式标识 chip :: chip=独立模式
-[03:19:22] [PASS] UI-09 协议失败降级文案（A31 视觉项） :: PROTOCOL_NOT_REGISTERED
-[03:19:22] [PASS] UI-10 「从剪贴板导入」入口存在（A23 前置） :: text=从剪贴板导入
-[03:19:22] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\01-first-screen.png (153727 bytes)
-[03:19:22] == 阶段 2：勾选隐私知情同意 ==
-[03:19:22] [PASS] UI-11 点击后复选框变为已勾选 :: checked=True
-[03:19:22] [PASS] UI-12 勾选后开始检测按钮解除禁用 :: enabled=True
-[03:19:22] [PASS] UI-13 提示文案切换为「已同意隐私说明」 :: 同意后提示
-[03:19:22] == 阶段 3：独立模式开始检测 → 采集进度 → 结果 → 导出（A27） ==
-[03:19:22] [PASS] A27-01 点击「立即检测（不上报）」 :: data-action=start-detect
-[03:19:22] [PASS] A27-02 进入采集进度页（取消采集入口出现） :: 信息采集 / 正在预检并采集网络、WiFi、定位、链路与测速信息，请稍候。 / 采集进度
-[03:19:22] [PASS] A27-03 进度页含阶段文案（预检/采集百分比） :: 阶段文案
-[03:19:22] [PASS] A27-04 采集期间保持独立模式标识 :: chip=独立模式
-[03:19:22] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\02-standalone.png (98692 bytes)
-[03:19:38]   等待 采集完成/结果页 … 当前首行: SDU 网络诊断工具
-[03:19:53]   等待 采集完成/结果页 … 当前首行: SDU 网络诊断工具
-[03:20:09]   等待 采集完成/结果页 … 当前首行: SDU 网络诊断工具
-[03:20:21] [PASS] A27-05 采集结束进入结果页 :: degraded=False
-[03:20:21] [PASS] A27-06 独立模式结果页有「导出 JSON」入口 :: exportLabel=导出 JSON
-[03:20:21] [PASS] A27-07x 结果页展示采集分区（结果摘要 / 网卡 / WiFi 等） :: sections=True
-[03:20:21]   结果页摘要: SDU 网络诊断工具 |  | 校园网络问题诊断与上报 |  | 独立模式 | 设置
-[03:20:21] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\02b-standalone-result.png (139364 bytes)
-[03:20:21] [PASS] T34-01 结果页 WiFi 卡片含信道分布图 :: {"bands":["2.4G","5G"],"current":1,"empty":false,"found":true,"points":36,"svg":true}
-[03:20:21] [PASS] T34-02 信道图绘制 AP 点或显示占位说明 :: points=36 current=1 bands=2.4G,5G
-[03:20:22] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\02d-channel-chart.png (183249 bytes)
-[03:20:22] [PASS] A27-07 点击「导出 JSON」 :: data-action=export-report
-[03:20:22] [PASS] A27-08 出现「独立模式：手动上传」导出结果卡片 :: 导出成功卡片
-[03:20:22] [PASS] A27-09 导出报告文件真实落盘 :: path=F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\client-data\exports\sdu-net-scanner-standalone-20261214-032022.json
-[03:20:22] [PASS] A27-10 导出报告非空 JSON（>100B） :: bytes=13848
-[03:20:22] [PASS] A27-11 导出报告包含采集数据（network.adapters 非空 或 wifi 非空） :: adapters=10 wifi=True
-[03:20:22] [PASS] A27-12 导出报告 precheck.status 已采集（非空且非 not_collected） :: precheck.status=internet_ok
-[03:20:22] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\02c-standalone-export.png (149502 bytes)
-[03:20:22] == 阶段 4：设置与关于页 ==
-[03:20:22] [PASS] A31-01 进入「设置与关于」页 :: page heading
-[03:20:22] [PASS] A31-02 设置页含协议失败降级提示（提示改用剪贴板导入） :: PROTOCOL_NOT_REGISTERED（静态降级文案）
-[03:20:22] [PASS] UI-14 设置页「当前配置」卡片（无配置说明） :: config card
-[03:20:22] [PASS] UI-15 无配置时「清除配置」按钮禁用 :: clearDisabled=True
-[03:20:22] [PASS] UI-16 设置页含「导入配置」「检查新版本」「关于」入口 :: settings sections
-[03:20:22] [PASS] UI-17 设置页展示应用信息（含版本，无启动错误横幅） :: about card
-[03:20:23] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\04-settings.png (142563 bytes)
-[03:20:23] [PASS] UI-18 设置页「导入配置」可返回连接检查页 :: detect screen
-[03:20:23] == 阶段 5：从剪贴板导入非法配置（A23） ==
-[03:20:23] [PASS] A23-00 测试前写入非法配置文本到系统剪贴板 :: E2E-INVALID-CONFIG-TEXT-20261214032023
-[03:20:23] [PASS] A23-05 WebView2 剪贴板能力诊断（navigator.clipboard / clipboard-read 权限状态） :: perm=prompt caps={"clipboardType":"object","hasFocus":true,"isSecureContext":true,"readTextType":"function","url":"http://tauri.localhost/"}
-[03:20:23]   真实点击「从剪贴板导入」（element click，窗口获得焦点）
-[03:20:23] [PASS] A23-01 真实点击「从剪贴板导入」后 25s 内出现可解释的 UI 反馈（拒绝文案或降级提示） :: 配置无效或已被篡改，已拒绝导入（原配置未改变）。 / 确认当前工单配置与网络接入方式，然后开始检测。 / 当前配置 / 当前未导入工单配置：可正常检测与导出报告，但不会自动上报。如需自动上报，请到工单页复制配置后导入。 / 导入工单配置 / 通过工单页的配置链接、导入码或离线配置文本导入；导入前会显示确认页，不会自动保存。 / 解析配置 / 从剪贴板导入 / 无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』。 / 已同意隐私说明；未导入配置时进入独立模式，只能导出报告。
-[03:20:23] [PASS] A23-02 点击「从剪贴板导入」后出现可解释反馈（理想：拒绝非法内容 / 降级：无法读取剪贴板） :: mode=ideal body=配置无效或已被篡改，已拒绝导入（原配置未改变）。 / 确认当前工单配置与网络接入方式，然后开始检测。 / 当前配置 / 当前未导入工单配置：可正常检测与导出报告，但不会自动上报。如需自动上报，请到工单页复制配置后导入。 / 导入工单配置 / 通过工单页的配置链接、导入码或离线配置文本导入；导入前会显示确认页，不会自动保存。 / 解析配置 / 从剪贴板导入 / 无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』。 / 已同意隐私说明；未导入配置时进入独立模式，只能导出报告。
-[03:20:23] [PASS] A23-03 剪贴板读取成功并拒绝非法内容（配置无效/剪贴板内容不是有效配置） :: 理想路径命中
-[03:20:24] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\03-clipboard-invalid.png (149024 bytes)
-[03:20:24]   对照路径：手动粘贴非法配置 →「解析配置」
-[03:20:24] [PASS] A23-04 手动粘贴非法配置 →「解析配置」被拒绝（对照路径，证明导入拒绝链路正常） :: config_invalid 文案
-[03:20:24] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\03c-clipboard-manual-paste.png (148320 bytes)
-[03:20:24] == 阶段 6：自定义协议深链 → 导入确认 → 导入（A22） ==
-[03:20:24] [PASS] A22-01 App 启动后已写入 HKCU 自定义协议注册（指向当前 exe） :: cmd="F:\sdu-ticket-system\sdu-net-scanner\src-tauri\target\debug\sdu-net-scanner.exe" "%1"
-[03:20:24] [PASS] A22-02 本地假兑换服务（API-06 替身）就绪 :: port=5099 pid=4376
-[03:20:24]   触发深链: sdunetscanner://import?code=TESTCODE&srv=aHR0cDovLzEyNy4wLjAuMTo1MDk5
-[03:20:24] [PASS] A22-03 Windows Shell 接受 sdunetscanner:// 深链唤起 :: sdunetscanner://import?code=TESTCODE&srv=aHR0cDovLzEyNy4wLjAuMTo1MDk5
-[03:20:25] [PASS] A22-04 深链 → 单实例转发 → 导入确认页（A22 核心） :: SDU 网络诊断工具 /  / 校园网络问题诊断与上报
-[03:20:25] [PASS] A22-05 确认页展示工单号/校区/上报域名（导入前确认） :: ticket/campus/server
-[03:20:25] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\05-deeplink.png (123392 bytes)
-[03:20:26] [PASS] A22-06 深链确实到达兑换步骤（假服务收到 POST /api/net-tool/import code=TESTCODE） :: 见 redeem-requests.log
-[03:20:26] [PASS] A22-07 确认导入（写配置，不落盘预览在前） :: data-action=confirm-import
-[03:20:26] [PASS] A22-08 确认后进入已配置模式（chip=工单 ZX-20260308-0001） :: chip=工单 ZX-20260308-0001
-[03:20:26] [PASS] A22-09 导入成功提示文案（配置已导入） :: notice banner
-[03:20:26] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\05b-deeplink-imported.png (135075 bytes)
-[03:20:26] == 阶段 7：quit session 与证据校验 ==
-[03:20:26] 已停止假兑换服务
-[03:20:26] DELETE /session -> status=200
-[03:20:26] [PASS] END-01 WebDriver session 正常 quit :: DELETE /session
-[03:20:26] 已停止 tauri-driver
-[03:20:26] [PASS] END-02 App 进程退出（session quit 后） :: gone=True
-[03:20:26] [PASS] END-SHOT-01-first-screen.png 证据截图存在且非空: 01-first-screen.png :: bytes=153727
-[03:20:26] [PASS] END-SHOT-02-standalone.png 证据截图存在且非空: 02-standalone.png :: bytes=98692
-[03:20:26] [PASS] END-SHOT-03-clipboard-invalid.png 证据截图存在且非空: 03-clipboard-invalid.png :: bytes=149024
-[03:20:26] [PASS] END-SHOT-04-settings.png 证据截图存在且非空: 04-settings.png :: bytes=142563
-[03:20:26] [PASS] END-SHOT-05-deeplink.png 证据截图存在且非空: 05-deeplink.png :: bytes=123392
-[03:20:26] [PASS] END-03 证据日志 ui-e2e.log 已生成 :: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\ui-e2e.log
-[03:20:26] 
-[03:20:26] ===== 断言汇总 =====
-[03:20:26] [PASS] PRE-01 debug 应用 exe 存在
-[03:20:26] [PASS] PRE-02 tauri-driver 在 PATH 中
-[03:20:26] [PASS] PRE-03 msedgedriver 存在且可执行
-[03:20:26] [PASS] PRE-04 WebView2 运行时版本与 msedgedriver 主版本一致
-[03:20:26] [PASS] PRE-05 node 可用（深链假兑换服务）
-[03:20:26] [PASS] WD-01 tauri-driver 监听 WebDriver 端口
-[03:20:26] [PASS] WD-02 tauri-driver 创建 App session
-[03:20:26] [PASS] UI-01 首屏渲染完成（data-action=start-detect 存在）
-[03:20:26] [PASS] UI-02 窗口标题包含「SDU 网络诊断工具」
-[03:20:26] [PASS] UI-03 隐私说明文案存在
-[03:20:26] [PASS] UI-04 知情同意复选框存在
-[03:20:26] [PASS] UI-05 未勾选同意时开始检测按钮禁用（§11.4）
-[03:20:26] [PASS] UI-06 页脚隐私说明（仅上传到你导入的工单）
-[03:20:26] [PASS] UI-07 无配置=独立模式说明（A27 前置）
-[03:20:26] [PASS] UI-08 独立模式标识 chip
-[03:20:26] [PASS] UI-09 协议失败降级文案（A31 视觉项）
-[03:20:26] [PASS] UI-10 「从剪贴板导入」入口存在（A23 前置）
-[03:20:26] [PASS] UI-11 点击后复选框变为已勾选
-[03:20:26] [PASS] UI-12 勾选后开始检测按钮解除禁用
-[03:20:26] [PASS] UI-13 提示文案切换为「已同意隐私说明」
-[03:20:26] [PASS] A27-01 点击「立即检测（不上报）」
-[03:20:26] [PASS] A27-02 进入采集进度页（取消采集入口出现）
-[03:20:26] [PASS] A27-03 进度页含阶段文案（预检/采集百分比）
-[03:20:26] [PASS] A27-04 采集期间保持独立模式标识
-[03:20:26] [PASS] A27-05 采集结束进入结果页
-[03:20:26] [PASS] A27-06 独立模式结果页有「导出 JSON」入口
-[03:20:26] [PASS] A27-07x 结果页展示采集分区（结果摘要 / 网卡 / WiFi 等）
-[03:20:26] [PASS] T34-01 结果页 WiFi 卡片含信道分布图
-[03:20:26] [PASS] T34-02 信道图绘制 AP 点或显示占位说明
-[03:20:26] [PASS] A27-07 点击「导出 JSON」
-[03:20:26] [PASS] A27-08 出现「独立模式：手动上传」导出结果卡片
-[03:20:26] [PASS] A27-09 导出报告文件真实落盘
-[03:20:26] [PASS] A27-10 导出报告非空 JSON（>100B）
-[03:20:26] [PASS] A27-11 导出报告包含采集数据（network.adapters 非空 或 wifi 非空）
-[03:20:26] [PASS] A27-12 导出报告 precheck.status 已采集（非空且非 not_collected）
-[03:20:26] [PASS] A31-01 进入「设置与关于」页
-[03:20:26] [PASS] A31-02 设置页含协议失败降级提示（提示改用剪贴板导入）
-[03:20:26] [PASS] UI-14 设置页「当前配置」卡片（无配置说明）
-[03:20:26] [PASS] UI-15 无配置时「清除配置」按钮禁用
-[03:20:26] [PASS] UI-16 设置页含「导入配置」「检查新版本」「关于」入口
-[03:20:26] [PASS] UI-17 设置页展示应用信息（含版本，无启动错误横幅）
-[03:20:26] [PASS] UI-18 设置页「导入配置」可返回连接检查页
-[03:20:26] [PASS] A23-00 测试前写入非法配置文本到系统剪贴板
-[03:20:26] [PASS] A23-05 WebView2 剪贴板能力诊断（navigator.clipboard / clipboard-read 权限状态）
-[03:20:26] [PASS] A23-01 真实点击「从剪贴板导入」后 25s 内出现可解释的 UI 反馈（拒绝文案或降级提示）
-[03:20:26] [PASS] A23-02 点击「从剪贴板导入」后出现可解释反馈（理想：拒绝非法内容 / 降级：无法读取剪贴板）
-[03:20:26] [PASS] A23-03 剪贴板读取成功并拒绝非法内容（配置无效/剪贴板内容不是有效配置）
-[03:20:26] [PASS] A23-04 手动粘贴非法配置 →「解析配置」被拒绝（对照路径，证明导入拒绝链路正常）
-[03:20:26] [PASS] A22-01 App 启动后已写入 HKCU 自定义协议注册（指向当前 exe）
-[03:20:26] [PASS] A22-02 本地假兑换服务（API-06 替身）就绪
-[03:20:26] [PASS] A22-03 Windows Shell 接受 sdunetscanner:// 深链唤起
-[03:20:26] [PASS] A22-04 深链 → 单实例转发 → 导入确认页（A22 核心）
-[03:20:26] [PASS] A22-05 确认页展示工单号/校区/上报域名（导入前确认）
-[03:20:26] [PASS] A22-06 深链确实到达兑换步骤（假服务收到 POST /api/net-tool/import code=TESTCODE）
-[03:20:26] [PASS] A22-07 确认导入（写配置，不落盘预览在前）
-[03:20:26] [PASS] A22-08 确认后进入已配置模式（chip=工单 ZX-20260308-0001）
-[03:20:26] [PASS] A22-09 导入成功提示文案（配置已导入）
-[03:20:26] [PASS] END-01 WebDriver session 正常 quit
-[03:20:26] [PASS] END-02 App 进程退出（session quit 后）
-[03:20:26] [PASS] END-SHOT-01-first-screen.png 证据截图存在且非空: 01-first-screen.png
-[03:20:26] [PASS] END-SHOT-02-standalone.png 证据截图存在且非空: 02-standalone.png
-[03:20:26] [PASS] END-SHOT-03-clipboard-invalid.png 证据截图存在且非空: 03-clipboard-invalid.png
-[03:20:26] [PASS] END-SHOT-04-settings.png 证据截图存在且非空: 04-settings.png
-[03:20:26] [PASS] END-SHOT-05-deeplink.png 证据截图存在且非空: 05-deeplink.png
-[03:20:26] [PASS] END-03 证据日志 ui-e2e.log 已生成
-[03:20:26] 
-[03:20:26] ===== 验收项结论：A22=PASS A23=PASS A27=PASS A31=PARTIAL =====
-[03:20:26] 状态: 总计 65 条断言，必测失败 0 条，非必测失败 0 条，耗时 69.6s
-[03:20:26] 证据: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\ui-e2e-results.json
+[03:36:00] ===== T20 tauri-driver UI E2E 开始 =====
+[03:36:00] 时间: 2026-12-14T03:36:00.3527186+08:00  主机: LARRY76-LAPTOP
+[03:36:00] 仓库: F:\SDU-Ticket-System\sdu-net-scanner
+[03:36:00] App: F:\sdu-ticket-system\sdu-net-scanner\src-tauri\target\debug\sdu-net-scanner.exe
+[03:36:00] 数据目录: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\client-data
+[03:36:00] 输出目录: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e
+[03:36:00] [PASS] PRE-01 debug 应用 exe 存在 :: F:\sdu-ticket-system\sdu-net-scanner\src-tauri\target\debug\sdu-net-scanner.exe sha256=205443285D680801D7080FC28618804685E30E732B0319B1CB9A113DC039FF7A
+[03:36:00] [PASS] PRE-02 tauri-driver 在 PATH 中 :: C:\Users\larry\.cargo\bin\tauri-driver.exe
+[03:36:00] [PASS] PRE-03 msedgedriver 存在且可执行 :: F:\tools\webdriver\msedgedriver.exe Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)
+[03:36:00] [PASS] PRE-04 WebView2 运行时版本与 msedgedriver 主版本一致 :: WebView2=159.0.4402.55 driver=Microsoft Edge WebDriver 159.0.4402.55 (981554cd2b984e60274c04ab7a6cbaaa34d644c7)
+[03:36:00] [PASS] PRE-05 node 可用（深链假兑换服务） :: C:\Program Files\nodejs\node.exe
+[03:36:01] 启动 tauri-driver: C:\Users\larry\.cargo\bin\tauri-driver.exe --port 4444 --native-port 4445 --native-driver F:\tools\webdriver\msedgedriver.exe
+[03:36:01] tauri-driver PID: 34392
+[03:36:01] [PASS] WD-01 tauri-driver 监听 WebDriver 端口 :: port=4444
+[03:36:04] WebDriver session 创建成功: 18e203a132802faf986d18b53440ddaa（第 1 次尝试）
+[03:36:04] [PASS] WD-02 tauri-driver 创建 App session :: sessionId=18e203a132802faf986d18b53440ddaa
+[03:36:05] == 阶段 1：首屏（标题 / 隐私同意 / 常规入口） ==
+[03:36:05] [PASS] UI-01 首屏渲染完成（data-action=start-detect 存在） :: title=连接检查 · SDU 网络诊断工具
+[03:36:05] [PASS] UI-02 窗口标题包含「SDU 网络诊断工具」 :: 连接检查 · SDU 网络诊断工具
+[03:36:05] [PASS] UI-03 隐私说明文案存在 :: 含隐私说明正文
+[03:36:05] [PASS] UI-04 知情同意复选框存在 :: checked=False
+[03:36:05] [PASS] UI-05 未勾选同意时开始检测按钮禁用（§11.4） :: disabled=True
+[03:36:05] [PASS] UI-06 页脚隐私说明（仅上传到你导入的工单） :: 页脚文案
+[03:36:05] [PASS] UI-07 无配置=独立模式说明（A27 前置） :: NO_CONFIG_NOTICE
+[03:36:05] [PASS] UI-08 独立模式标识 chip :: chip=独立模式
+[03:36:05] [PASS] UI-09 协议失败降级文案（A31 视觉项） :: PROTOCOL_NOT_REGISTERED
+[03:36:05] [PASS] UI-10 「从剪贴板导入」入口存在（A23 前置） :: text=从剪贴板导入
+[03:36:05] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\01-first-screen.png (153727 bytes)
+[03:36:05] == 阶段 2：勾选隐私知情同意 ==
+[03:36:06] [PASS] UI-11 点击后复选框变为已勾选 :: checked=True
+[03:36:06] [PASS] UI-12 勾选后开始检测按钮解除禁用 :: enabled=True
+[03:36:06] [PASS] UI-13 提示文案切换为「已同意隐私说明」 :: 同意后提示
+[03:36:06] == 阶段 3：独立模式开始检测 → 采集进度 → 结果 → 导出（A27） ==
+[03:36:06] [PASS] A27-01 点击「立即检测（不上报）」 :: data-action=start-detect
+[03:36:06] [PASS] A27-02 进入采集进度页（取消采集入口出现） :: 信息采集 / 正在预检并采集网络、WiFi、定位、链路与测速信息，请稍候。 / 采集进度
+[03:36:06] [PASS] A27-03 进度页含阶段文案（预检/采集百分比） :: 阶段文案
+[03:36:06] [PASS] A27-04 采集期间保持独立模式标识 :: chip=独立模式
+[03:36:06] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\02-standalone.png (98692 bytes)
+[03:36:21]   等待 采集完成/结果页 … 当前首行: SDU 网络诊断工具
+[03:36:36]   等待 采集完成/结果页 … 当前首行: SDU 网络诊断工具
+[03:36:52]   等待 采集完成/结果页 … 当前首行: SDU 网络诊断工具
+[03:37:04] [PASS] A27-05 采集结束进入结果页 :: degraded=False
+[03:37:04] [PASS] A27-06 独立模式结果页有「导出 JSON」入口 :: exportLabel=导出 JSON
+[03:37:04] [PASS] A27-07x 结果页展示采集分区（结果摘要 / 网卡 / WiFi 等） :: sections=True
+[03:37:04]   结果页摘要: SDU 网络诊断工具 |  | 校园网络问题诊断与上报 |  | 独立模式 | 设置
+[03:37:04] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\02b-standalone-result.png (139317 bytes)
+[03:37:04] [PASS] T34-01 结果页 WiFi 卡片含信道分布图 :: {"bands":["2.4G","5G"],"current":1,"empty":false,"found":true,"points":22,"svg":true}
+[03:37:04] [PASS] T34-02 信道图绘制 AP 点或显示占位说明 :: points=22 current=1 bands=2.4G,5G
+[03:37:05] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\02d-channel-chart.png (141361 bytes)
+[03:37:05] [PASS] A27-07 点击「导出 JSON」 :: data-action=export-report
+[03:37:05] [PASS] A27-08 出现「独立模式：手动上传」导出结果卡片 :: 导出成功卡片
+[03:37:05] [PASS] A27-09 导出报告文件真实落盘 :: path=F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\client-data\exports\sdu-net-scanner-standalone-20261214-033705.json
+[03:37:05] [PASS] A27-10 导出报告非空 JSON（>100B） :: bytes=11285
+[03:37:05] [PASS] A27-11 导出报告包含采集数据（network.adapters 非空 或 wifi 非空） :: adapters=10 wifi=True
+[03:37:05] [PASS] A27-12 导出报告 precheck.status 已采集（非空且非 not_collected） :: precheck.status=internet_ok
+[03:37:05] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\02c-standalone-export.png (150260 bytes)
+[03:37:05] == 阶段 4：设置与关于页 ==
+[03:37:05] [PASS] A31-01 进入「设置与关于」页 :: page heading
+[03:37:05] [PASS] A31-02 设置页含协议失败降级提示（提示改用剪贴板导入） :: PROTOCOL_NOT_REGISTERED（静态降级文案）
+[03:37:05] [PASS] UI-14 设置页「当前配置」卡片（无配置说明） :: config card
+[03:37:05] [PASS] UI-15 无配置时「清除配置」按钮禁用 :: clearDisabled=True
+[03:37:05] [PASS] UI-16 设置页含「导入配置」「检查新版本」「关于」入口 :: settings sections
+[03:37:05] [PASS] UI-17 设置页展示应用信息（含版本，无启动错误横幅） :: about card
+[03:37:05] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\04-settings.png (142563 bytes)
+[03:37:05] [PASS] UI-18 设置页「导入配置」可返回连接检查页 :: detect screen
+[03:37:05] == 阶段 5：从剪贴板导入非法配置（A23） ==
+[03:37:05] [PASS] A23-00 测试前写入非法配置文本到系统剪贴板 :: E2E-INVALID-CONFIG-TEXT-20261214033705
+[03:37:05] [PASS] A23-05 WebView2 剪贴板能力诊断（navigator.clipboard / clipboard-read 权限状态） :: perm=prompt caps={"clipboardType":"object","hasFocus":true,"isSecureContext":true,"readTextType":"function","url":"http://tauri.localhost/"}
+[03:37:05]   真实点击「从剪贴板导入」（element click，窗口获得焦点）
+[03:37:06] [PASS] A23-01 真实点击「从剪贴板导入」后 25s 内出现可解释的 UI 反馈（拒绝文案或降级提示） :: 配置无效或已被篡改，已拒绝导入（原配置未改变）。 / 确认当前工单配置与网络接入方式，然后开始检测。 / 当前配置 / 当前未导入工单配置：可正常检测与导出报告，但不会自动上报。如需自动上报，请到工单页复制配置后导入。 / 导入工单配置 / 通过工单页的配置链接、导入码或离线配置文本导入；导入前会显示确认页，不会自动保存。 / 解析配置 / 从剪贴板导入 / 无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』。 / 已同意隐私说明；未导入配置时进入独立模式，只能导出报告。
+[03:37:06] [PASS] A23-02 点击「从剪贴板导入」后出现可解释反馈（理想：拒绝非法内容 / 降级：无法读取剪贴板） :: mode=ideal body=配置无效或已被篡改，已拒绝导入（原配置未改变）。 / 确认当前工单配置与网络接入方式，然后开始检测。 / 当前配置 / 当前未导入工单配置：可正常检测与导出报告，但不会自动上报。如需自动上报，请到工单页复制配置后导入。 / 导入工单配置 / 通过工单页的配置链接、导入码或离线配置文本导入；导入前会显示确认页，不会自动保存。 / 解析配置 / 从剪贴板导入 / 无法直接打开工具，请复制配置后在工具内点『从剪贴板导入』。 / 已同意隐私说明；未导入配置时进入独立模式，只能导出报告。
+[03:37:06] [PASS] A23-03 剪贴板读取成功并拒绝非法内容（配置无效/剪贴板内容不是有效配置） :: 理想路径命中
+[03:37:06] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\03-clipboard-invalid.png (149024 bytes)
+[03:37:06]   对照路径：手动粘贴非法配置 →「解析配置」
+[03:37:06] [PASS] A23-04 手动粘贴非法配置 →「解析配置」被拒绝（对照路径，证明导入拒绝链路正常） :: config_invalid 文案
+[03:37:06] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\03c-clipboard-manual-paste.png (148845 bytes)
+[03:37:06] == 阶段 6：自定义协议深链 → 导入确认 → 导入（A22） ==
+[03:37:06] [PASS] A22-01 App 启动后已写入 HKCU 自定义协议注册（指向当前 exe） :: cmd="F:\sdu-ticket-system\sdu-net-scanner\src-tauri\target\debug\sdu-net-scanner.exe" "%1"
+[03:37:07] [PASS] A22-02 本地假兑换服务（API-06 替身）就绪 :: port=5099 pid=12496
+[03:37:07]   触发深链: sdunetscanner://import?code=TESTCODE&srv=aHR0cDovLzEyNy4wLjAuMTo1MDk5
+[03:37:07] [PASS] A22-03 Windows Shell 接受 sdunetscanner:// 深链唤起 :: sdunetscanner://import?code=TESTCODE&srv=aHR0cDovLzEyNy4wLjAuMTo1MDk5
+[03:37:08] [PASS] A22-04 深链 → 单实例转发 → 导入确认页（A22 核心） :: SDU 网络诊断工具 /  / 校园网络问题诊断与上报
+[03:37:08] [PASS] A22-05 确认页展示工单号/校区/上报域名（导入前确认） :: ticket/campus/server
+[03:37:08] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\05-deeplink.png (123392 bytes)
+[03:37:08] [PASS] A22-06 深链确实到达兑换步骤（假服务收到 POST /api/net-tool/import code=TESTCODE） :: 见 redeem-requests.log
+[03:37:08] [PASS] A22-07 确认导入（写配置，不落盘预览在前） :: data-action=confirm-import
+[03:37:08] [PASS] A22-08 确认后进入已配置模式（chip=工单 ZX-20260308-0001） :: chip=工单 ZX-20260308-0001
+[03:37:08] [PASS] A22-09 导入成功提示文案（配置已导入） :: notice banner
+[03:37:09] 截图: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\05b-deeplink-imported.png (135075 bytes)
+[03:37:09] == 阶段 7：quit session 与证据校验 ==
+[03:37:09] 已停止假兑换服务
+[03:37:09] DELETE /session -> status=200
+[03:37:09] [PASS] END-01 WebDriver session 正常 quit :: DELETE /session
+[03:37:09] 已停止 tauri-driver
+[03:37:09] [PASS] END-02 App 进程退出（session quit 后） :: gone=True
+[03:37:09] [PASS] END-SHOT-01-first-screen.png 证据截图存在且非空: 01-first-screen.png :: bytes=153727
+[03:37:09] [PASS] END-SHOT-02-standalone.png 证据截图存在且非空: 02-standalone.png :: bytes=98692
+[03:37:09] [PASS] END-SHOT-03-clipboard-invalid.png 证据截图存在且非空: 03-clipboard-invalid.png :: bytes=149024
+[03:37:09] [PASS] END-SHOT-04-settings.png 证据截图存在且非空: 04-settings.png :: bytes=142563
+[03:37:09] [PASS] END-SHOT-05-deeplink.png 证据截图存在且非空: 05-deeplink.png :: bytes=123392
+[03:37:09] [PASS] END-03 证据日志 ui-e2e.log 已生成 :: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\ui-e2e.log
+[03:37:09] 
+[03:37:09] ===== 断言汇总 =====
+[03:37:09] [PASS] PRE-01 debug 应用 exe 存在
+[03:37:09] [PASS] PRE-02 tauri-driver 在 PATH 中
+[03:37:09] [PASS] PRE-03 msedgedriver 存在且可执行
+[03:37:09] [PASS] PRE-04 WebView2 运行时版本与 msedgedriver 主版本一致
+[03:37:09] [PASS] PRE-05 node 可用（深链假兑换服务）
+[03:37:09] [PASS] WD-01 tauri-driver 监听 WebDriver 端口
+[03:37:09] [PASS] WD-02 tauri-driver 创建 App session
+[03:37:09] [PASS] UI-01 首屏渲染完成（data-action=start-detect 存在）
+[03:37:09] [PASS] UI-02 窗口标题包含「SDU 网络诊断工具」
+[03:37:09] [PASS] UI-03 隐私说明文案存在
+[03:37:09] [PASS] UI-04 知情同意复选框存在
+[03:37:09] [PASS] UI-05 未勾选同意时开始检测按钮禁用（§11.4）
+[03:37:09] [PASS] UI-06 页脚隐私说明（仅上传到你导入的工单）
+[03:37:09] [PASS] UI-07 无配置=独立模式说明（A27 前置）
+[03:37:09] [PASS] UI-08 独立模式标识 chip
+[03:37:09] [PASS] UI-09 协议失败降级文案（A31 视觉项）
+[03:37:09] [PASS] UI-10 「从剪贴板导入」入口存在（A23 前置）
+[03:37:09] [PASS] UI-11 点击后复选框变为已勾选
+[03:37:09] [PASS] UI-12 勾选后开始检测按钮解除禁用
+[03:37:09] [PASS] UI-13 提示文案切换为「已同意隐私说明」
+[03:37:09] [PASS] A27-01 点击「立即检测（不上报）」
+[03:37:09] [PASS] A27-02 进入采集进度页（取消采集入口出现）
+[03:37:09] [PASS] A27-03 进度页含阶段文案（预检/采集百分比）
+[03:37:09] [PASS] A27-04 采集期间保持独立模式标识
+[03:37:09] [PASS] A27-05 采集结束进入结果页
+[03:37:09] [PASS] A27-06 独立模式结果页有「导出 JSON」入口
+[03:37:09] [PASS] A27-07x 结果页展示采集分区（结果摘要 / 网卡 / WiFi 等）
+[03:37:09] [PASS] T34-01 结果页 WiFi 卡片含信道分布图
+[03:37:09] [PASS] T34-02 信道图绘制 AP 点或显示占位说明
+[03:37:09] [PASS] A27-07 点击「导出 JSON」
+[03:37:09] [PASS] A27-08 出现「独立模式：手动上传」导出结果卡片
+[03:37:09] [PASS] A27-09 导出报告文件真实落盘
+[03:37:09] [PASS] A27-10 导出报告非空 JSON（>100B）
+[03:37:09] [PASS] A27-11 导出报告包含采集数据（network.adapters 非空 或 wifi 非空）
+[03:37:09] [PASS] A27-12 导出报告 precheck.status 已采集（非空且非 not_collected）
+[03:37:09] [PASS] A31-01 进入「设置与关于」页
+[03:37:09] [PASS] A31-02 设置页含协议失败降级提示（提示改用剪贴板导入）
+[03:37:09] [PASS] UI-14 设置页「当前配置」卡片（无配置说明）
+[03:37:09] [PASS] UI-15 无配置时「清除配置」按钮禁用
+[03:37:09] [PASS] UI-16 设置页含「导入配置」「检查新版本」「关于」入口
+[03:37:09] [PASS] UI-17 设置页展示应用信息（含版本，无启动错误横幅）
+[03:37:09] [PASS] UI-18 设置页「导入配置」可返回连接检查页
+[03:37:09] [PASS] A23-00 测试前写入非法配置文本到系统剪贴板
+[03:37:09] [PASS] A23-05 WebView2 剪贴板能力诊断（navigator.clipboard / clipboard-read 权限状态）
+[03:37:09] [PASS] A23-01 真实点击「从剪贴板导入」后 25s 内出现可解释的 UI 反馈（拒绝文案或降级提示）
+[03:37:09] [PASS] A23-02 点击「从剪贴板导入」后出现可解释反馈（理想：拒绝非法内容 / 降级：无法读取剪贴板）
+[03:37:09] [PASS] A23-03 剪贴板读取成功并拒绝非法内容（配置无效/剪贴板内容不是有效配置）
+[03:37:09] [PASS] A23-04 手动粘贴非法配置 →「解析配置」被拒绝（对照路径，证明导入拒绝链路正常）
+[03:37:09] [PASS] A22-01 App 启动后已写入 HKCU 自定义协议注册（指向当前 exe）
+[03:37:09] [PASS] A22-02 本地假兑换服务（API-06 替身）就绪
+[03:37:09] [PASS] A22-03 Windows Shell 接受 sdunetscanner:// 深链唤起
+[03:37:09] [PASS] A22-04 深链 → 单实例转发 → 导入确认页（A22 核心）
+[03:37:09] [PASS] A22-05 确认页展示工单号/校区/上报域名（导入前确认）
+[03:37:09] [PASS] A22-06 深链确实到达兑换步骤（假服务收到 POST /api/net-tool/import code=TESTCODE）
+[03:37:09] [PASS] A22-07 确认导入（写配置，不落盘预览在前）
+[03:37:09] [PASS] A22-08 确认后进入已配置模式（chip=工单 ZX-20260308-0001）
+[03:37:09] [PASS] A22-09 导入成功提示文案（配置已导入）
+[03:37:09] [PASS] END-01 WebDriver session 正常 quit
+[03:37:09] [PASS] END-02 App 进程退出（session quit 后）
+[03:37:09] [PASS] END-SHOT-01-first-screen.png 证据截图存在且非空: 01-first-screen.png
+[03:37:09] [PASS] END-SHOT-02-standalone.png 证据截图存在且非空: 02-standalone.png
+[03:37:09] [PASS] END-SHOT-03-clipboard-invalid.png 证据截图存在且非空: 03-clipboard-invalid.png
+[03:37:09] [PASS] END-SHOT-04-settings.png 证据截图存在且非空: 04-settings.png
+[03:37:09] [PASS] END-SHOT-05-deeplink.png 证据截图存在且非空: 05-deeplink.png
+[03:37:09] [PASS] END-03 证据日志 ui-e2e.log 已生成
+[03:37:09] 
+[03:37:09] ===== 验收项结论：A22=PASS A23=PASS A27=PASS A31=PARTIAL =====
+[03:37:09] 状态: 总计 65 条断言，必测失败 0 条，非必测失败 0 条，耗时 68.8s
+[03:37:09] 证据: F:\SDU-Ticket-System\sdu-net-scanner\evidence\step1\e2e\ui-e2e-results.json

@@ -61,6 +61,6 @@
 
 结论：交付物存在性/一致性/门禁复核通过；入口清单见 `evidence/step1/FINAL-CHECKLIST.md`。
 ## 最终（2026-12-14 03:20，push 前）
-- scanner main：build ✅ / Vitest **147 passed** / tsc·eslint·prettier ✅ / fmt·clippy ✅ / nextest **250 passed, 5 skipped**；UI E2E **65 断言 0 失败**（含 T34/T35 信道图断言）。
+- scanner main：build ✅ / Vitest **152 passed** / tsc·eslint·prettier ✅ / fmt·clippy ✅ / nextest **250 passed, 5 skipped**；UI E2E **65 断言 0 失败**（含 T34/T35 信道图断言）。
 - server main：612 passed（非 e2e）+ e2e 2 + 混沌 5。
 - 信道图最终形态：每 AP 一条钟形曲线（T35）。
