@@ -347,6 +347,17 @@
 | UI E2E 复跑 | 63 断言 0 失败（A22/A23/A27 PASS、A31 PARTIAL），debug 包更新 |
 | 结论 | **放行**；A03/A05/A06 待用户用新 debug 包复测后改 PASS（A05 需确认降级口径） |
 
+## 3.25 T33 主 review 记录（impl-ui-5，WiFi 扫描过少）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | 432fada（合并 66627ea）：`platform/windows/wifi.rs` +255/−33 |
+| 根因 | 只读 `WlanGetNetworkBssList` 缓存、从不 `WlanScan` → 缓存陈旧时只剩当前 AP（同机历史 1/19/22 条不稳定） |
+| 修复 | 每接口 `WlanScan` + 2.5s 等待 + <3 条且未被拒时重试一轮；跨接口 BSSID 去重、补 current、RSSI 降序、上限 64（报告 50）；定位被拒立即降级不等待 |
+| 真机验证 | ignored `collects_real_wifi_scan`：**scan_len=35**（耗时 2541ms）；单测 6 条（去重大小写/补 current/排序/空安全/64 上限） |
+| 门禁（agent + 主 agent 复跑） | nextest **250 passed/5 skipped**；Vitest 127；build/tsc/eslint/prettier/fmt/clippy 全绿 |
+| 结论 | **放行**；A06 复测同时验证（关闭定位仍 B4 + 其余分区完整） |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

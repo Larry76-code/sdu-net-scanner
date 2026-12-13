@@ -135,6 +135,7 @@
 | **D43** | **API-12 范围（Step 1 精调）** | 只做**只读**报告列表/筛选（系统管理员 + 本校区工作人员），不做编辑；其余管理动作归 API-11 |
 | **D44** | **预检第 4 态（M1 冒烟发现，G16）** | 预检分类为 **`ok` / `A` / `B` / `C`**：`ok`=网关/校内 DNS/校内站点/公网全部可达（正常）；A=网关+校内任一可达但公网不可达；B=网关可达但校内 DNS 与站点均不可达；C=网关不可达/AP 离线（中止采集）。服务端 analyzer、值班员展示、客户端 UI 一律以 `classification` 判正常/异常（`ok` 不判异常）。 |
 | **D45** | **未上传报告续传（T27/A18 实现）** | pending-report 持久化（应用数据目录 `pending-report.json`，含 bytes/hash/工单/时间）+ 启动事件 + `pending_report_get/retry/discard` 三命令；续传必须复用同一 bytes/hash（幂等）；上传成功/丢弃清除，失败保留。放弃“静默丢弃”方案（B10 要求提示用户）。 |
+| **D48** | **WiFi 周边 AP 主动扫描（T33，用户实机发现列表只有 1 个）** | 采集 WiFi 前对每个 WLAN 接口调用 `WlanScan` 触发扫描并等待 ~2.5s（条目 <3 且未被拒权限时重试一轮），再读 `WlanGetNetworkBssList`；跨接口结果按 BSSID 去重、补 current AP、RSSI 降序、上限 64（报告侧 50）；定位被拒（ACCESS_DENIED）时跳过等待立即降级 `scan_status=denied`。实测同机 1 → 35 个 BSS。 |
 | **D47** | **报告补充接入方式与系统采集失败标记（T30，人工验收 A03/A05/A06）** | `network.access` 写入报告/IPC（结论摘要显示「接入方式」，`not_campus` 附 B2 提示但不阻断采集）；`system.collect_error` 标记系统信息采集失败（UI 显示失败提示，不渲染 0 值）；`link_speed_kbps` 0/异常值一律省略；`os.name` 按 build≥22000 归一为 Windows 11；`system.cpu.cores_physical` 用 `GetLogicalProcessorInformationEx` 真实填充。 |
 | **D46** | **A31 注册失败仿真（T29）** | 仅 `#[cfg(debug_assertions)]` 下识别 `NET_TOOL_SIMULATE_PROTOCOL_FAILURE=1` 强制注册失败，用于自动化验证“注册失败不阻塞启动 + 降级到剪贴板导入”；release 构建不编译该分支，产品行为不变；真实安全软件拦截仍需人工复核。 |
 ## 3. 平台与兼容性
