@@ -108,7 +108,7 @@ pwsh scripts/m3/build-android.ps1   # 或见 evidence/step1/m3/build.log
 
 ## 9. 仓库与提交
 
-- scanner：`main` 已合并 Step 1（合并提交 **`1b86b76`**，父 `fa6c664`；tag `step1-base` 仍指向 Step 0 基线 `6dccef8`）；本地仓库无 remote、**未 push**。
+- scanner：`main` 已合并 Step 1（合并提交 **`d793cb5`**，含 T30–T34 人工验收修复与信道图；tag `step1-base` 仍指向 Step 0 基线 `6dccef8`）；本地仓库无 remote、**未 push**；任务分支/worktree 已清理，仅保留 main 检出。
 - server：`main` 已合并 Step 1（合并提交 **`7e3cb40`**，由 `origin/main c201ee7` 快进后 merge `feat/net-tool-service`；本地 ahead origin/main 19，**未 push**）；`fix/security_bug_fix` 未改动。
 - 完整 commit 列表见 §10。
 
@@ -129,4 +129,4 @@ pwsh scripts/m3/build-android.ps1   # 或见 evidence/step1/m3/build.log
 > 另：T20 UI E2E（tauri-driver 真实 App）**63 断言 0 失败**：A22/A23/A27=PASS、A31=PARTIAL（证据 evidence/step1/e2e/）。
 > 本轮门禁曾暴露 `net_tool_analyzer.py` 406 行 > 400 限制，已拆出 `net_tool_sections.py` 修复（analyzer 349 行）。
 
-> 合并状态（2026-12-14 02:5x）：scanner `main@1b86b76`、server `main@7e3cb40` 均为**本地合并**，两仓均**未 push**；server `main` 合并后全量复跑 **612 passed**（非 e2e）+ e2e 2 + 混沌 5。
+> 合并状态（2026-12-14 03:0x）：scanner `main@d793cb5`、server `main@7e3cb40` 均为**本地合并**，两仓均**未 push**；server `main` 合并后全量复跑 **612 passed**（非 e2e）+ e2e 2 + 混沌 5；scanner `main` 合并后复跑构建/单测/静态检查（见 final-gates）。所有任务 worktree/分支已清理。

@@ -1,17 +1,17 @@
-## Step 1 最终提交清单（2026-12-14 合并后）
+## Step 1 最终提交清单（2026-12-14 合并完成版）
 
 ### scanner（F:\\SDU-Ticket-System\\sdu-net-scanner）
-main: 1b86b76 merge(net-tool-scanner): Step 1 上线（Windows/Android 客户端 + 契约 v1.2 + A01-A32 验收 + evidence/step1 全套证据；macOS 移出 Step 2）
-Step 1 合并提交: 1b86b76 merge(net-tool-scanner): Step 1 上线（Windows/Android 客户端 + 契约 v1.2 + A01-A32 验收 + evidence/step1 全套证据；macOS 移出 Step 2）
-tag step1-base -> 6dccef8
-main..feat/net-tool-scanner diff commits: 
+main: d793cb5 merge(scanner): 最终构建元数据（T34 版本）
+Step 1 合并提交: a491bf9（T30-T34）→ d793cb5（最终构建元数据）
+tag step1-base -> 6dccef8（Step 0 基线）
+feat/net-tool-scanner 已合并后删除；仅保留 main 检出
 
 ### server（F:\\SDU-Ticket-System\\sdu-ticket-system）
 main: 7e3cb40 merge(net-tool): Step 1 服务端网络诊断工具上线（API-01~12、迁移 0014、签名/令牌/导入码/上传/analyzer、网页与运维文档；611 tests + 2 e2e + 混沌 5）
-baseline origin/main: c201ee7
-ahead origin/main: 19
+baseline origin/main c201ee7；main ahead: 19
+feat/net-tool-service 已合并后删除
 
 ### 状态
-scanner status: True
-server status: True
-pushed: no (scanner 无 remote；server 本地 ahead 19)
+scanner clean: False
+server clean: True
+pushed: no（scanner 无 remote；server 未 push）
