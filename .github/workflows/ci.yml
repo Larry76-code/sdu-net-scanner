@@ -5,10 +5,13 @@ name: CI
 #   rust-static Rust 静态检查（rustfmt / clippy -D warnings）
 #   rust-tests  Rust 单元/组件/集成/回归测试（含属性测试 proptest、契约测试）
 #   build-debug Tauri 调试构建（验证打包链路可用）
-# 长耗时与依赖真实环境的任务在 nightly.yml：
-#   ui-e2e（真实 App + WebDriver）、android-build（Android 构建）。
-# 需要真实硬件/人工判断的验收项（真实校园网、UAC 修复、Android 真机等）不在 CI 中执行，
-# 由仓库 evidence/ 下的记录与人工验收流程覆盖。
+#
+# 说明：本仓库使用 SHA-256 对象格式，GitHub Actions runner 的 git 客户端按 SHA-1 初始化，
+# actions/checkout 会报 mismatched algorithms；因此各 job 直接用 GitHub API tarball 获取源码
+# （不需要 git 历史，构建与测试也不依赖 .git）。
+#
+# 长耗时与依赖真实环境的任务在 nightly.yml：ui-e2e（真实 App + WebDriver）、android-build。
+# 需要真实硬件/人工判断的验收项（真实校园网、UAC 修复、Android 真机等）不在 CI 执行。
 
 on:
   push:
@@ -43,9 +46,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # SHA-256 仓库必须拉全量历史，否则按 commit SHA 拉取会报 couldn't find remote ref
+      - name: 获取源码（tarball，不依赖 git checkout）
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            "${{ github.api_url }}/repos/${{ github.repository }}/tarball/${{ github.event.pull_request.head.sha || github.sha }}" \
+            -o /tmp/src.tar.gz
+          tar -xzf /tmp/src.tar.gz -C "$GITHUB_WORKSPACE" --strip-components=1
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
@@ -66,9 +75,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # SHA-256 仓库必须拉全量历史，否则按 commit SHA 拉取会报 couldn't find remote ref
+      - name: 获取源码（tarball，不依赖 git checkout）
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          Invoke-WebRequest -Uri "${{ github.api_url }}/repos/${{ github.repository }}/tarball/${{ github.event.pull_request.head.sha || github.sha }}" -Headers $headers -OutFile "$env:RUNNER_TEMP\src.tar.gz"
+          tar -xzf "$env:RUNNER_TEMP\src.tar.gz" -C "$env:GITHUB_WORKSPACE" --strip-components=1
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
@@ -92,9 +106,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # SHA-256 仓库必须拉全量历史，否则按 commit SHA 拉取会报 couldn't find remote ref
+      - name: 获取源码（tarball，不依赖 git checkout）
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          Invoke-WebRequest -Uri "${{ github.api_url }}/repos/${{ github.repository }}/tarball/${{ github.event.pull_request.head.sha || github.sha }}" -Headers $headers -OutFile "$env:RUNNER_TEMP\src.tar.gz"
+          tar -xzf "$env:RUNNER_TEMP\src.tar.gz" -C "$env:GITHUB_WORKSPACE" --strip-components=1
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
@@ -118,9 +137,14 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # SHA-256 仓库必须拉全量历史，否则按 commit SHA 拉取会报 couldn't find remote ref
+      - name: 获取源码（tarball，不依赖 git checkout）
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          Invoke-WebRequest -Uri "${{ github.api_url }}/repos/${{ github.repository }}/tarball/${{ github.event.pull_request.head.sha || github.sha }}" -Headers $headers -OutFile "$env:RUNNER_TEMP\src.tar.gz"
+          tar -xzf "$env:RUNNER_TEMP\src.tar.gz" -C "$env:GITHUB_WORKSPACE" --strip-components=1
       - uses: actions/setup-node@v4
         with:
           node-version: "26"

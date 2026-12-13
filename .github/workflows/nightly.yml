@@ -4,8 +4,9 @@ name: Nightly
 #   ui-e2e        真实 App + WebDriver 端到端（首屏/隐私同意/独立模式采集/剪贴板导入/深链导入/信道图）
 #   android-build Android 调试构建（需要 Android SDK/NDK，下载体积较大）
 #
-# 需要真实硬件或人工判断的验收项（真实校园网环境、系统级修复的 UAC 授权、Android 真机、
-# Windows 10 实机等）不在 CI 中执行，证据记录见仓库 evidence/。
+# 说明：本仓库使用 SHA-256 对象格式，Actions runner 的 git 客户端与 actions/checkout 不兼容，
+# 因此直接用 GitHub API tarball 获取源码（构建/测试不依赖 .git）。
+# 需要真实硬件或人工判断的验收项不在 CI 中执行。
 
 on:
   schedule:
@@ -30,9 +31,14 @@ jobs:
     timeout-minutes: 40
     continue-on-error: true # 依赖 msedgedriver 与 WebView2 运行时版本匹配，失败不阻塞
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # SHA-256 仓库必须拉全量历史，否则按 commit SHA 拉取会报 couldn't find remote ref
+      - name: 获取源码（tarball，不依赖 git checkout）
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
+          Invoke-WebRequest -Uri "${{ github.api_url }}/repos/${{ github.repository }}/tarball/${{ github.event.pull_request.head.sha || github.sha }}" -Headers $headers -OutFile "$env:RUNNER_TEMP\src.tar.gz"
+          tar -xzf "$env:RUNNER_TEMP\src.tar.gz" -C "$env:GITHUB_WORKSPACE" --strip-components=1
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
@@ -86,9 +92,15 @@ jobs:
     timeout-minutes: 60
     continue-on-error: true # 需要下载 Android SDK/NDK，失败不阻塞
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0 # SHA-256 仓库必须拉全量历史，否则按 commit SHA 拉取会报 couldn't find remote ref
+      - name: 获取源码（tarball，不依赖 git checkout）
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
+            "${{ github.api_url }}/repos/${{ github.repository }}/tarball/${{ github.event.pull_request.head.sha || github.sha }}" \
+            -o /tmp/src.tar.gz
+          tar -xzf /tmp/src.tar.gz -C "$GITHUB_WORKSPACE" --strip-components=1
       - uses: actions/setup-node@v4
         with:
           node-version: "26"
