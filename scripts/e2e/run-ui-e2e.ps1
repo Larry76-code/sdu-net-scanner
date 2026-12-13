@@ -487,6 +487,27 @@ if ($null -ne $resultSnap) {
   Write-Log ("  结果页摘要: " + $headLines)
 }
 Save-Screenshot "02b-standalone-result.png" | Out-Null
+# T34：WiFi 信道分布图（断言 + 滚动到图并截图）
+$chart = Eval-Js -Script @'
+var el = document.querySelector('[data-partition="channel-chart"]');
+if (!el) { return { found: false }; }
+el.scrollIntoView({ block: "center" });
+return {
+  found: true,
+  svg: !!el.querySelector("svg.channel-chart-svg"),
+  empty: !!el.querySelector(".channel-chart-empty"),
+  points: el.querySelectorAll("circle.channel-point").length,
+  current: el.querySelectorAll('circle.channel-point[data-current="true"]').length,
+  bands: Array.prototype.map.call(el.querySelectorAll("text.channel-band-label"), function (n) { return n.getAttribute("data-band"); })
+};
+'@
+$chartFound = ($null -ne $chart) -and [bool]$chart.found
+Add-Assert -Id "T34-01" -Desc "结果页 WiFi 卡片含信道分布图" -Ok $chartFound -Detail $(if ($chartFound) { $chart | ConvertTo-Json -Compress } else { "not found" })
+$chartDrawn = $chartFound -and ((([int]$chart.points) -gt 0) -or [bool]$chart.empty)
+Add-Assert -Id "T34-02" -Desc "信道图绘制 AP 点或显示占位说明" -Ok $chartDrawn -Detail ("points=" + $chart.points + " current=" + $chart.current + " bands=" + ($chart.bands -join ",")) -Mandatory $false
+Start-Sleep -Milliseconds 700
+Save-Screenshot "02d-channel-chart.png" | Out-Null
+
 
 $exportClicked = Click-Css '[data-action="export-report"]'
 Add-Assert -Id "A27-07" -Desc "点击「导出 JSON」" -Ok $exportClicked -Detail "data-action=export-report"
