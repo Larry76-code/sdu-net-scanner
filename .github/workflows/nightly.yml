@@ -1,0 +1,118 @@
+name: Nightly
+
+# 长耗时 / 依赖特定环境的补充测试（每天定时 + 手动触发；这些 job 失败不阻塞主 CI）：
+#   ui-e2e        真实 App + WebDriver 端到端（首屏/隐私同意/独立模式采集/剪贴板导入/深链导入/信道图）
+#   android-build Android 调试构建（需要 Android SDK/NDK，下载体积较大）
+#
+# 需要真实硬件或人工判断的验收项（真实校园网环境、系统级修复的 UAC 授权、Android 真机、
+# Windows 10 实机等）不在 CI 中执行，证据记录见仓库 evidence/。
+
+on:
+  schedule:
+    - cron: "0 18 * * *"   # UTC 18:00 = 次日 02:00（北京时间）
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  NET_TOOL_ALLOW_NO_BASE_URL: "1"
+
+jobs:
+  ui-e2e:
+    name: ui-e2e
+    runs-on: windows-latest
+    timeout-minutes: 40
+    continue-on-error: true   # 依赖 msedgedriver 与 WebView2 运行时版本匹配，失败不阻塞
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+      - name: 安装 tauri-driver
+        run: cargo install tauri-driver --locked
+      - name: 安装依赖并构建调试 App
+        run: |
+          npm ci
+          npm run build
+          npx tauri build --debug --no-bundle
+      - name: 安装与 WebView2 匹配的 msedgedriver
+        shell: pwsh
+        run: |
+          $keys = @(
+            "HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}",
+            "HKLM:\SOFTWARE\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          )
+          $version = $null
+          foreach ($key in $keys) {
+            $version = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
+            if ($version) { break }
+          }
+          if (-not $version) { throw "未找到 WebView2 运行时版本" }
+          Write-Host "WebView2 runtime: $version"
+          $zip = Join-Path $env:RUNNER_TEMP "edgedriver.zip"
+          Invoke-WebRequest -Uri "https://msedgedriver.microsoft.com/$version/edgedriver_win64.zip" -OutFile $zip
+          Expand-Archive $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "edgedriver") -Force
+          $driver = (Get-ChildItem (Join-Path $env:RUNNER_TEMP "edgedriver") -Filter msedgedriver.exe -Recurse | Select-Object -First 1).FullName
+          "MSEDGEDRIVER=$driver" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          & $driver --version
+      - name: 运行真实 App 端到端
+        shell: pwsh
+        run: |
+          pwsh -NoProfile -File scripts/e2e/run-ui-e2e.ps1 -AppExe "$PWD/src-tauri/target/debug/sdu-net-scanner.exe" -NativeDriver "$env:MSEDGEDRIVER" -OutDir "evidence/e2e"
+      - name: 上传证据
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-e2e-evidence
+          path: evidence/e2e/
+          if-no-files-found: warn
+          retention-days: 7
+
+  android-build:
+    name: android-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    continue-on-error: true   # 需要下载 Android SDK/NDK，失败不阻塞
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: android-actions/setup-android@v3
+      - name: 安装 Android SDK/NDK 与 Rust 目标
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0" "ndk;29.0.13846066"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/29.0.13846066" >> "$GITHUB_ENV"
+          rustup target add aarch64-linux-android x86_64-linux-android
+      - name: 构建 Android（x86_64 调试）
+        env:
+          CI: "true"
+        run: |
+          npm ci
+          npm run build
+          npx tauri android init
+          npx tauri android build --debug --target x86_64
+      - name: 上传 APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-debug-apk
+          path: src-tauri/gen/android/**/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
+          retention-days: 7

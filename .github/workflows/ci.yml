@@ -1,0 +1,136 @@
+name: CI
+
+# 快速门禁（push main / PR）：
+#   web-tests   前端单元/组件测试（Vitest）、类型检查、构建、Lint、格式
+#   rust-static Rust 静态检查（rustfmt / clippy -D warnings）
+#   rust-tests  Rust 单元/组件/集成/回归测试（含属性测试 proptest、契约测试）
+#   build-debug Tauri 调试构建（验证打包链路可用）
+# 长耗时与依赖真实环境的任务在 nightly.yml：
+#   ui-e2e（真实 App + WebDriver）、android-build（Android 构建）。
+# 需要真实硬件/人工判断的验收项（真实校园网、UAC 修复、Android 真机等）不在 CI 中执行，
+# 由仓库 evidence/ 下的记录与人工验收流程覆盖。
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'evidence/**'
+      - 'qa/**'
+  pull_request:
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'evidence/**'
+      - 'qa/**'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  NET_TOOL_ALLOW_NO_BASE_URL: "1"
+
+jobs:
+  web-tests:
+    name: web-tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - name: 安装依赖
+        run: npm ci
+      - name: 类型检查 + 前端构建
+        run: npm run build
+      - name: 前端单元/组件测试
+        run: npm run test
+      - name: ESLint
+        run: npm run lint
+      - name: Prettier 格式检查
+        run: npm run format:check
+
+  rust-static:
+    name: rust-static
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - name: 构建前端资源（Tauri 编译期需要）
+        run: |
+          npm ci
+          npm run build
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+      - name: rustfmt
+        working-directory: src-tauri
+        run: cargo fmt --all --check
+      - name: clippy（-D warnings）
+        working-directory: src-tauri
+        run: cargo clippy --all-targets -- -D warnings
+
+  rust-tests:
+    name: rust-tests
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - name: 构建前端资源（Tauri 编译期需要）
+        run: |
+          npm ci
+          npm run build
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: nextest
+      - name: Rust 测试（单元 / 组件 / 集成 / 回归 / 属性测试）
+        working-directory: src-tauri
+        run: cargo nextest run --workspace
+
+  build-debug:
+    name: build-debug
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+          cache: npm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: "src-tauri -> target"
+      - name: 安装依赖并构建
+        run: |
+          npm ci
+          npm run build
+      - name: Tauri 调试构建（不打包安装器）
+        run: npx tauri build --debug --no-bundle
+      - name: 校验产物
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "src-tauri/target/debug/sdu-net-scanner.exe")) {
+            Write-Error "未找到调试构建产物"
+            exit 1
+          }
+          Get-Item "src-tauri/target/debug/sdu-net-scanner.exe" | Select-Object FullName, Length
