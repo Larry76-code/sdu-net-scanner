@@ -313,8 +313,14 @@ export interface DnsInfo {
   readonly doh: DohInfo;
 }
 
+/** 接入分类（A03：collect::full::classify_access 的实际返回值，报告同名字段落盘）。 */
+export type NetworkAccess =
+  "campus_wifi" | "campus_wired" | "not_campus" | "ap_offline" | "no_network";
+
 /** 网络分区（§2A.1 network）。 */
 export interface NetworkInfo {
+  /** 接入方式（A03）：campus_wifi / campus_wired / not_campus / ap_offline / no_network。 */
+  readonly access: NetworkAccess | string;
   readonly adapters: readonly NetworkAdapter[];
   readonly routes: readonly RouteEntry[];
   readonly proxy: ProxyInfo;
@@ -449,6 +455,11 @@ export interface SystemDisplay {
 
 /** M2 系统信息分区（§2A.1 system）。 */
 export interface SystemInfo {
+  /**
+   * 系统信息采集失败原因（A06；成功为 null）。
+   * 非空时 UI 只显示「系统信息采集失败（可重试）」，不得把默认 0 值当真实值渲染。
+   */
+  readonly collect_error: string | null;
   readonly device: SystemDevice;
   readonly cpu: SystemCpu;
   readonly memory_total_mb: number;

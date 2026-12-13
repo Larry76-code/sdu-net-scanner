@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   RETURN_TO_TICKET,
+  REVEAL_FOLDER_LABEL,
   TICKET_LINK_HINT,
   TICKET_OPEN_BLOCKED,
   UPLOAD_FAILED_NO_PATH,
+  revealFailed,
 } from "../copy";
-import type { CurrentConfig, UploadFailure, UploadSuccess } from "../ipc";
+import type { CurrentConfig, ExportResult, UploadFailure, UploadSuccess } from "../ipc";
 import { renderUploadStep } from "./upload-step";
 import type { UploadStepProps } from "./upload-step";
 
@@ -49,6 +51,7 @@ function render(overrides: Partial<UploadStepProps> = {}): HTMLElement {
     onOpenSettings: vi.fn(),
     onCopyText: vi.fn(async () => true),
     onOpenTicket: vi.fn(),
+    onRevealPath: vi.fn(async () => true),
     ...overrides,
   });
   document.body.append(element);
@@ -128,6 +131,62 @@ describe("上传结果页：ticket_url（T19-FE 修复 8）", () => {
     expect(root.querySelector('[data-action="open-ticket-url"]')).toBeNull();
     expect(root.querySelector('[data-action="copy-ticket-url"]')).not.toBeNull();
     expect(root.textContent).toContain(TICKET_OPEN_BLOCKED);
+  });
+});
+
+const STANDALONE_EXPORT: ExportResult = {
+  path: "C:\\Users\\student\\AppData\\Local\\sdu-net-scanner\\report-standalone.json",
+  bytes: 2048,
+};
+
+describe("上传结果页：独立模式「打开结果所在文件夹」（功能请求 4）", () => {
+  it("导出成功后展示按钮，点击调用 onRevealPath(导出路径)", async () => {
+    const onRevealPath = vi.fn(async () => true);
+    const root = render({ config: null, exported: STANDALONE_EXPORT, onRevealPath });
+
+    const button = root.querySelector<HTMLButtonElement>('[data-action="reveal-result"]');
+    expect(button).not.toBeNull();
+    expect(button?.textContent).toBe(REVEAL_FOLDER_LABEL);
+    expect(button?.disabled).toBe(false);
+
+    button?.click();
+
+    await vi.waitFor(() => {
+      expect(onRevealPath).toHaveBeenCalledWith(STANDALONE_EXPORT.path);
+    });
+    expect(root.querySelector('[data-role="reveal-error"]')?.hasAttribute("hidden")).toBe(true);
+  });
+
+  it("打开失败 → 提示「无法打开文件夹，路径：<path>」", async () => {
+    const onRevealPath = vi.fn(async () => false);
+    const root = render({ config: null, exported: STANDALONE_EXPORT, onRevealPath });
+
+    root.querySelector<HTMLButtonElement>('[data-action="reveal-result"]')?.click();
+
+    await vi.waitFor(() => {
+      const hint = root.querySelector('[data-role="reveal-error"]');
+      expect(hint?.hasAttribute("hidden")).toBe(false);
+      expect(hint?.textContent).toBe(revealFailed(STANDALONE_EXPORT.path));
+    });
+  });
+
+  it("无 saved_path → 按钮仍展示但禁用，不调用 onRevealPath", () => {
+    const onRevealPath = vi.fn(async () => true);
+    const root = render({
+      config: null,
+      exported: { path: "   ", bytes: 0 },
+      onRevealPath,
+    });
+    const button = root.querySelector<HTMLButtonElement>('[data-action="reveal-result"]');
+    expect(button?.textContent).toBe(REVEAL_FOLDER_LABEL);
+    expect(button?.disabled).toBe(true);
+    button?.click();
+    expect(onRevealPath).not.toHaveBeenCalled();
+  });
+
+  it("配置模式下不出现「打开结果所在文件夹」按钮（仅独立模式）", () => {
+    const root = render({ upload: SUCCESS });
+    expect(root.querySelector('[data-action="reveal-result"]')).toBeNull();
   });
 });
 

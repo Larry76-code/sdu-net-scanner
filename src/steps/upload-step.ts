@@ -1,5 +1,6 @@
 import {
   RETURN_TO_TICKET,
+  REVEAL_FOLDER_LABEL,
   STANDALONE_UPLOAD_HINT,
   TICKET_CLOSED,
   TICKET_LINK_HINT,
@@ -8,6 +9,7 @@ import {
   UPLOAD_FAILED_NO_PATH,
   WEB_FALLBACK_GUIDE,
   formatBytes,
+  revealFailed,
   standaloneExport,
   uploadFailed,
   uploadSuccess,
@@ -40,6 +42,8 @@ export interface UploadStepProps {
   readonly onCopyText: (text: string) => Promise<boolean>;
   /** T19：用系统浏览器打开工单链接（仅 https/白名单域，校验在 controller）。 */
   readonly onOpenTicket: (url: string) => void;
+  /** 独立模式：打开导出结果所在文件夹并选中文件；失败返回 false（UI 提示具体路径）。 */
+  readonly onRevealPath: (path: string) => Promise<boolean>;
 }
 
 /** 上传失败主文案：B11（令牌过期）/B12（工单已结束）优先，其余走 BR-12 兜底文案。 */
@@ -163,20 +167,40 @@ function renderFailureCard(failure: UploadFailure, props: UploadStepProps): HTML
   return card;
 }
 
-/** 渲染独立模式导出卡片。 */
+/** 渲染独立模式导出卡片（含「打开结果所在文件夹」，功能请求 4）。 */
 function renderStandaloneCard(exported: ExportResult, props: UploadStepProps): HTMLElement {
+  const hasPath = exported.path.trim().length > 0;
+  const revealError = muted("");
+  revealError.hidden = true;
+  revealError.dataset["role"] = "reveal-error";
+  const revealButton = actionButton(
+    REVEAL_FOLDER_LABEL,
+    "reveal-result",
+    () => {
+      void (async () => {
+        const opened = await props.onRevealPath(exported.path);
+        if (!opened) {
+          revealError.textContent = revealFailed(exported.path);
+          revealError.hidden = false;
+        }
+      })();
+    },
+    { variant: "secondary", disabled: props.busy || !hasPath },
+  );
   return createCard(
     "独立模式：手动上传",
     el("p", { className: "result-line", text: standaloneExport(exported.path) }),
     field("导出路径", exported.path),
     field("报告大小", formatBytes(exported.bytes)),
     muted(WEB_FALLBACK_GUIDE),
+    revealError,
     actions(
       actionButton("返回结果", "back-result", props.onBack, { variant: "primary" }),
       actionButton("重新导出", "export-report", props.onExport, {
         variant: "secondary",
         disabled: props.busy,
       }),
+      revealButton,
       actionButton("设置与关于", "open-settings", props.onOpenSettings, { variant: "text" }),
     ),
   );

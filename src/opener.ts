@@ -1,4 +1,7 @@
-import { openUrl as pluginOpenUrl } from "@tauri-apps/plugin-opener";
+import {
+  openUrl as pluginOpenUrl,
+  revealItemInDir as pluginRevealItemInDir,
+} from "@tauri-apps/plugin-opener";
 import { isTauri } from "./ipc";
 
 /**
@@ -99,6 +102,8 @@ export function resolveTicketUrl(rawTicketUrl: string, serverHost: string): stri
 export interface OpenerPort {
   /** 用系统默认浏览器打开 URL。 */
   open(url: string): Promise<void>;
+  /** 在系统文件管理器中打开所在文件夹并选中该文件（独立模式导出卡片用）。 */
+  revealItemInDir(path: string): Promise<void>;
 }
 
 /** 默认实现：tauri-plugin-opener。 */
@@ -108,5 +113,11 @@ export const systemOpener: OpenerPort = {
       throw new Error("opener unavailable（非 Tauri 运行环境）");
     }
     await pluginOpenUrl(url);
+  },
+  async revealItemInDir(path: string): Promise<void> {
+    if (!isTauri()) {
+      throw new Error("opener unavailable（非 Tauri 运行环境）");
+    }
+    await pluginRevealItemInDir(path);
   },
 };
