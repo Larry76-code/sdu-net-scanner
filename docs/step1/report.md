@@ -47,7 +47,7 @@
 
 | # | 类别 | 结果 | 证据 |
 |---|---|---|---|
-| 1 | 单元 | ✅ Rust nextest **250 passed/5 skipped**；Vitest **127 passed**；pytest net_tool 63+；覆盖率 net_tool **92%** | 各仓门禁 / server-coverage.txt |
+| 1 | 单元 | ✅ Rust nextest **250 passed/5 skipped**；Vitest **143 passed**；pytest net_tool 63+；覆盖率 net_tool **92%** | 各仓门禁 / server-coverage.txt |
 | 2 | 组件 | ✅ Rust mock 平台/探测测试；Flask test_client；Vitest 组件 | 同上 |
 | 3 | 集成 | ✅ 跨语言契约实测（服务端签发→Rust 验签）；M1/M2 端到端；API-05→验签→API-07 上传闭环 | evidence/step1/m1、m2、server-acceptance.md |
 | 4 | 功能 | ✅ 主流程/分支覆盖组件测试；A20 Android 真机级流程 | evidence/step1/m3 |
@@ -108,8 +108,8 @@ pwsh scripts/m3/build-android.ps1   # 或见 evidence/step1/m3/build.log
 
 ## 9. 仓库与提交
 
-- scanner：`main` 仅 Step 0 基线（`6dccef8`，tag `step1-base`）；全部 Step 1 工作位于 `feat/net-tool-scanner`（本地，未 push）。
-- server：`feat/net-tool-service` 基于 `origin/main c201ee7`（本地，未 push）；`main` 与 `fix/security_bug_fix` 未改动。
+- scanner：`main` 已合并 Step 1（合并提交 **`1b86b76`**，父 `fa6c664`；tag `step1-base` 仍指向 Step 0 基线 `6dccef8`）；本地仓库无 remote、**未 push**。
+- server：`main` 已合并 Step 1（合并提交 **`7e3cb40`**，由 `origin/main c201ee7` 快进后 merge `feat/net-tool-service`；本地 ahead origin/main 19，**未 push**）；`fix/security_bug_fix` 未改动。
 - 完整 commit 列表见 §10。
 
 ## 10. 风险与说明
@@ -122,9 +122,11 @@ pwsh scripts/m3/build-android.ps1   # 或见 evidence/step1/m3/build.log
 
 | 仓库 | 结果 |
 |---|---|
-| scanner | build ✅ / Vitest **127 passed** ✅ / tsc ✅ / eslint ✅ / prettier ✅ / fmt ✅ / clippy ✅ / nextest **250 passed, 5 skipped** ✅ / cargo-audit exit 0（4 条 unmaintained 警告，无漏洞） |
+| scanner | build ✅ / Vitest **143 passed** ✅ / tsc ✅ / eslint ✅ / prettier ✅ / fmt ✅ / clippy ✅ / nextest **250 passed, 5 skipped** ✅ / cargo-audit exit 0（4 条 unmaintained 警告，无漏洞） |
 | server | ruff ✅ / mypy（115 files）✅ / 混沌 **5 passed** ✅ / 全量非 e2e **611 passed, 1 skipped, 79 deselected** ✅ / 浏览器 e2e **2 passed** ✅ |
 
 > 门禁明细见 `evidence/step1/final-gates.txt`；完整提交清单见 `evidence/step1/final-commits.txt`（scanner 104 commits、server 18 commits 于集成分支，均未 push）。
 > 另：T20 UI E2E（tauri-driver 真实 App）**63 断言 0 失败**：A22/A23/A27=PASS、A31=PARTIAL（证据 evidence/step1/e2e/）。
 > 本轮门禁曾暴露 `net_tool_analyzer.py` 406 行 > 400 限制，已拆出 `net_tool_sections.py` 修复（analyzer 349 行）。
+
+> 合并状态（2026-12-14 02:5x）：scanner `main@1b86b76`、server `main@7e3cb40` 均为**本地合并**，两仓均**未 push**；server `main` 合并后全量复跑 **612 passed**（非 e2e）+ e2e 2 + 混沌 5。

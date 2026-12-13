@@ -64,7 +64,7 @@ python -m pytest -m "not e2e" -q; python -m pytest tests/test_net_tool_chaos.py 
 
 ## 5. 静态事实
 
-- scanner：`main @ 6dccef8`（tag `step1-base`）未动；`feat/net-tool-scanner` 未 push、无 remote、worktree 干净。
+- scanner：`main **已合并 Step 1（1b86b76）**；tag `step1-base` 仍为 Step 0 基线 `6dccef8`；无 remote、**未 push**。
 - server：`feat/net-tool-service` 基于 `origin/main c201ee7`，未 push；`main` / `fix/security_bug_fix` 未动。
 - 密钥：仓库内无私钥/HMAC key/生产令牌；测试密钥在仓库外 `.test-secrets/`，仓库内仅公钥指纹。
 - 提交清单：`evidence/step1/final-commits.txt`；门禁明细：`evidence/step1/final-gates.txt`。
