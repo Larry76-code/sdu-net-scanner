@@ -12,15 +12,15 @@
 | 编号 | 场景 | 状态 | 证据 / 缺口 |
 |---|---|---|---|
 | A01 | 正常主流程（Windows 已导入配置） | **PASS**（自动） | M2 端到端：真实 collect_full → 报告 → 上传 DIAG-B9U4CV/DIAG-YMPTYB → 工单 probe 报告可见（evidence/step1/m2/e2e/、acceptance/A12-ticket-probe.png）；限制：本机经 loopback 直连服务端，“切移动数据/热点”未单独复现（等价于可访问上报端） |
-| A02 | AP 离线 | PARTIAL | 代码路径与降级单测（scan_status/precheck C、BR-03 不采集）已覆盖；实机断网/AP 离线场景需人工（不伪造） |
-| A03 | 非校园网 | PARTIAL | 真机实测 `access=not_campus`（evidence/step1/m2/real-collect-full.json）；UI 引导文案有组件测试；未做“连其他 WiFi → 不采集”的实机确认 |
+| A02 | AP 离线 | **PASS（人工实机 2026-12-14）** | 人类断开 aTrust+WiFi 后检测：显示「未检测到校园网信号，已中止采集」+ 预检 C，符合预期（report §6 已更新） |
+| A03 | 非校园网 | **PARTIAL→修复中** | 人工实测（12-14）发现：导出报告 `network` 缺 `access` 字段、UI 不展示接入方式（非校园网识别无法从报告/界面确认）→ 已派 T30 修复（报告加 access + 结论摘要显示 + B2 提示不阻断）；修复后复测 |
 | A04 | 预检四态（D44） | PARTIAL | `ok` 真机验证（M2 报告 precheck=ok）；A/B/C 由 mock/单测覆盖（probe::precheck 测试 + 服务端 analyzer 测试）；组件证据见 acceptance/component-evidence.txt |
-| A05 | 无无线网卡 | PARTIAL | 组件测试覆盖 no_hardware 降级（evidence/step1/acceptance/component-evidence.txt）；无台式机实机 |
-| A06 | 权限被拒 | PARTIAL | 组件测试覆盖 denied 降级（component-evidence.txt）；定位/WiFi 拒绝的实机弹窗未验证 |
+| A05 | 无无线网卡 | **PARTIAL（已实机验证降级，行为与预期 A/B 不完全一致）** | 人工禁用 WLAN 后实测：WiFi 区正确显示「无无线网卡（B3）/未检测到无线网卡，已跳过 WiFi 扫描」；同时预检 C（默认网关不可达 no_default_gateway）、Tracert 未到达、延迟无结果、测速跳过（无可用接入时的合理降级，不崩溃）。特点：因网卡仍被枚举（down 状态），未走 ap_offline 中止分支 → 行为介于预期 A/B 之间；结论摘要显示 C 属真实环境结果 |
+| A06 | 权限被拒 | **PARTIAL（B4 正常，系统信息采集缺陷修复中）** | 人工拒绝定位后实测：WiFi 区正确显示「权限被拒（B4）」；但**系统信息整体为空**（设备()/0 核/0MB/0GB/OS 空）→ 已派 T30 修（采集失败重试+显式失败提示/OS 与物理核修正）；另因当时无可用路由，Tracert/延迟/测速为空属环境一致结果 |
 | A07 | 测速失败 | **PASS**（真机） | 本机 test.sdu.edu.cn 不可达 → `speed.status=unreachable`，服务端显示「测速不可达」（A12 截图）；UI 文案单测 |
-| A08 | 时钟修复 | PARTIAL | detect/apply/回滚/denied 全部单测+组件测试；**真实 UAC 修改未执行（需用户在場）**，步骤见 tasks.md/证据 |
-| A09 | 代理修复 | PARTIAL | 同上（先验证可达、保存原值、回滚单测；真实 UAC 未执行） |
-| A10 | DNS 修复 | PARTIAL | 同上（SetInterfaceDnsSettings 提权路径单测；真实 UAC 未执行） |
+| A08 | 时钟修复 | **PASS（人工实机 2026-12-14）** | 人类把时间调偏 5 分钟 → 检测【时钟不正确】→「立即同步」→ UAC 允许 → 时间恢复（完全符合预期，测后已恢复） |
+| A09 | 代理修复 | **PASS（人工实机 2026-12-14）** | 人类设置不可达代理 127.0.0.1:9 → 检测【代理不可达】→「禁用代理」→ UAC 允许 → 上网恢复；测后已还原原代理 127.0.0.1:7890 |
+| A10 | DNS 修复 | **PASS（人工实机 2026-12-14）** | 人类设置 203.0.113.1 → 检测【DNS 不可用】→「使用预设 DNS」（10.2.12.153）→ UAC 允许 → 修复成功、上网恢复；测后已恢复 DHCP DNS |
 | A11 | 上传失败兜底 | **PASS（自动）** | `a11_upload_fallback` 真实执行：服务端签发配置 + 上报地址指向未监听端口 → `ok:false` + 非空 saved_path（844B 合法报告 JSON，schema_version=1/ticket.no）+ pending 保留；组件 mock 500 路径亦覆盖。缺口：物理断网/切热点未单独复现（等价路径） |
 | A12 | 网页兜底上传 + 工单展示 | **PASS** | 服务端 e2e（test_e2e_net_tool.py）+ A12 截图（probe 报告/研判/工具卡片完整渲染） |
 | A13 | 配置损坏/过期 | **PASS**（单元/组件） | client signature/store 测试（篡改/过期/kid 未知拒绝且不改原配置） |
@@ -55,5 +55,5 @@
 
 ## 3. 结论
 
-- 自动可验证部分：**PASS 23 项**（A01、A07、A11、A12、A13、A14、A15、A16、A17、A18、A20、A21、A22、A23、A24、A25、A26、A27、A28、A29、A30、A31（debug 仿真）、A32）；**PARTIAL 8 项**（A02–A06、A08–A10，均为人机交互实机项，步骤见 §2）；**GAP 0**；**DEFERRED 1**（A19 macOS → Step 2）。
+- **PASS 27 项**（A01、A02、A07、A08、A09、A10、A11、A12、A13、A14、A15、A16、A17、A18、A20、A21、A22、A23、A24、A25、A26、A27、A28、A29、A30、A31（debug 仿真）、A32）；**PARTIAL 4 项**（A03 修复中、A04 部分实机观察、A05 已实机验证降级、A06 系统信息修复中）；**GAP 0**；**DEFERRED 1**（A19 macOS → Step 2）。人工实测记录：2026-12-14 01:0x–01:2x，证据 `F:\sdu-ticket-system\manual-acceptance\`（A03/A05/A06 截图与 report.json）。
 - 报告中不得把 PARTIAL/GAP/DEFERRED 计为通过；Step 1 完成度按 services/Windows/Android 三端 + 自动测试矩阵 + 人工项清单如实表述。
