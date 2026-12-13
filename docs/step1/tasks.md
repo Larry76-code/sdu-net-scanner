@@ -344,3 +344,4 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T30 | 修复 A03 报告缺 access / A05 link_speed 溢出 / A06 系统信息空+OS 误标+物理核 0 + 独立模式「打开结果所在文件夹」 | ✅ 完成 | impl-ui-5（worktree `.wt/scanner/t30`，merge 53861e3） | 门禁 242 tests / 126 Vitest；真实采集复跑数据；E2E 63 断言 0 失败 |
 | T32 | 修复 A06 复测缺陷：关闭定位误判 AP 离线（ap_offline 需 scan_status=ok；denied 继续采集；AP 离线补 wifi 预检步骤） | ✅ 完成 | impl-ui-5（7bd1286 → merge 85fdb91） | 244 tests；新增 denied 回归测试 |
 | T33 | 修复周边 AP 列表过少：主动 WlanScan + 等待/重试 + 去重合并 + current 补齐 | ✅ 完成 | impl-ui-5（432fada → merge 66627ea） | 真机 scan_len 1→35；250 tests / 127 Vitest |
+| T34 | 结果页 WiFi 信道分布图（横轴信道/纵轴 RSSI，2.4G/5G/6G 分段，当前 AP 高亮，无新依赖） | ✅ 完成 | impl-ui-5（7377b8b → merge 0d86bac） | 143 Vitest；E2E 截图含图 |

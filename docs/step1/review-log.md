@@ -358,6 +358,17 @@
 | 门禁（agent + 主 agent 复跑） | nextest **250 passed/5 skipped**；Vitest 127；build/tsc/eslint/prettier/fmt/clippy 全绿 |
 | 结论 | **放行**；A06 复测同时验证（关闭定位仍 B4 + 其余分区完整） |
 
+## 3.26 T34 主 review 记录（impl-ui-5，WiFi 信道图）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | 7377b8b（合并 0d86bac）：新增 `src/views/channel-chart.ts`（442 行）+ 测试 208 行，result-step/main.css 挂载，5 文件 +771/−3 |
+| 实现 | 纯 SVG 无新依赖；2.4G/5G/6G 分段、RSSI -100~-30 映射、-90…-40 网格、当前 AP 外圈高亮、同信道 ±3px 错位、`<title>` tooltip、占位文案；viewBox 720×260 自适应 |
+| 测试 | 新增 16 项 Vitest（数据/分段/Y 轴/错位/current/6G/占位/tooltip/图例）；全量 **143 passed**（10 files） |
+| Rust | 无改动；fmt/clippy/nextest 复跑 250 passed |
+| 证据 | E2E 结果页截图（02b/02c）含信道图（真实扫描 35 BSS） |
+| 结论 | **放行**；用户确认视觉效果后合并 main |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |
