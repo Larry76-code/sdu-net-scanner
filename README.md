@@ -18,13 +18,13 @@ Windows 桌面端已可直接使用；Android 端提供同一套诊断能力的�
 
 ### 环境要求
 
-| 依赖 | 版本 / 说明 |
-|---|---|
-| Windows | Windows 10 / 11（Windows 端需要 WebView2 运行时，系统一般已自带） |
-| Rust | 由仓库内 `rust-toolchain.toml` 固定（`1.100.1`，含 rustfmt / clippy；请勿随意升级） |
-| Node.js | 26.x（`package-lock.json` 已锁定依赖） |
-| Tauri CLI | 2.13.x（`npm install` 会安装 `@tauri-apps/cli`） |
-| Android（可选） | JDK 21、Android SDK（API 37）、NDK 29 |
+| 依赖            | 版本 / 说明                                                                         |
+| --------------- | ----------------------------------------------------------------------------------- |
+| Windows         | Windows 10 / 11（Windows 端需要 WebView2 运行时，系统一般已自带）                   |
+| Rust            | 由仓库内 `rust-toolchain.toml` 固定（`1.100.1`，含 rustfmt / clippy；请勿随意升级） |
+| Node.js         | 26.x（`package-lock.json` 已锁定依赖）                                              |
+| Tauri CLI       | 2.13.x（`npm install` 会安装 `@tauri-apps/cli`）                                    |
+| Android（可选） | JDK 21、Android SDK（API 37）、NDK 29                                               |
 
 ### 本地开发与测试
 
@@ -80,15 +80,15 @@ sdu-net-scanner/
 
 ## 技术栈
 
-| 层 | 技术 |
-|---|---|
-| 桌面/移动外壳 | Tauri 2（Rust） |
-| 前端 | 原生 TypeScript + DOM（无前端框架），CSS 设计令牌（M3 风格） |
-| 平台 API | Windows Win32 / WinRT（网卡、路由、WLAN、定位、系统信息、注册表、Shell）；Android 通过 Tauri 移动插件调用系统 API |
-| 网络探测 | 自研 ICMP / UDP 探测与逐跳链路（不调用系统命令）、LibreSpeed 协议测速 |
-| 加密与契约 | Ed25519 配置签名校验、HMAC 上传令牌、规范化 JSON（确定性编码） |
-| 测试 | Rust 单元/集成测试（nextest）、proptest 属性测试、Vitest、真实 App 端到端（WebDriver）、跨语言契约向量 |
-| 构建与质量 | Cargo（fmt / clippy）、TypeScript、ESLint、Prettier、GitHub Actions |
+| 层            | 技术                                                                                                              |
+| ------------- | ----------------------------------------------------------------------------------------------------------------- |
+| 桌面/移动外壳 | Tauri 2（Rust）                                                                                                   |
+| 前端          | 原生 TypeScript + DOM（无前端框架），CSS 设计令牌（M3 风格）                                                      |
+| 平台 API      | Windows Win32 / WinRT（网卡、路由、WLAN、定位、系统信息、注册表、Shell）；Android 通过 Tauri 移动插件调用系统 API |
+| 网络探测      | 自研 ICMP / UDP 探测与逐跳链路（不调用系统命令）、LibreSpeed 协议测速                                             |
+| 加密与契约    | Ed25519 配置签名校验、HMAC 上传令牌、规范化 JSON（确定性编码）                                                    |
+| 测试          | Rust 单元/集成测试（nextest）、proptest 属性测试、Vitest、真实 App 端到端（WebDriver）、跨语言契约向量            |
+| 构建与质量    | Cargo（fmt / clippy）、TypeScript、ESLint、Prettier、GitHub Actions                                               |
 
 ## 已完成功能
 

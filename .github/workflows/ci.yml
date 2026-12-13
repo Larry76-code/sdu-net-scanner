@@ -14,16 +14,16 @@ on:
   push:
     branches: [main]
     paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'evidence/**'
-      - 'qa/**'
+      - "**.md"
+      - "docs/**"
+      - "evidence/**"
+      - "qa/**"
   pull_request:
     paths-ignore:
-      - '**.md'
-      - 'docs/**'
-      - 'evidence/**'
-      - 'qa/**'
+      - "**.md"
+      - "docs/**"
+      - "evidence/**"
+      - "qa/**"
   workflow_dispatch:
 
 concurrency:
