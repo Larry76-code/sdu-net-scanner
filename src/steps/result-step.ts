@@ -106,6 +106,8 @@ const PRECHECK_LABELS: Readonly<Record<string, string>> = {
   campus_dns: "校内 DNS",
   campus_site: "校内站点",
   internet: "公网",
+  // A06 复测：AP 离线提前返回时后端写入 key=wifi 的可解释步骤。
+  wifi: "WiFi 信号",
 };
 
 /** 频率（MHz）→ 频段标记（2.4G / 5G / 6G）。 */
