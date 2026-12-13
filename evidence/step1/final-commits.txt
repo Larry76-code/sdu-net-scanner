@@ -15,3 +15,8 @@ feat/net-tool-service 已合并后删除
 scanner clean: False
 server clean: True
 pushed: no（scanner 无 remote；server 未 push）
+
+### Push（2026-12-14）
+scanner origin(main)=a01fac5dc740071221af6dbf301858c7f3ea80e1e5d129ea0e876edcf66e2c5e
+scanner tag step1-base=8669a0b21605c1bc7ef6bdb7823009c0150b8dd41542f7902d117bd26d50dd4e
+server origin(main)=7e3cb409f3cb4054d2d9e3a2dbd95f23d67274ca

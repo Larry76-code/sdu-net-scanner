@@ -118,6 +118,15 @@ pwsh scripts/m3/build-android.ps1   # 或见 evidence/step1/m3/build.log
 - 测试密钥在仓库外（`.test-secrets/`），仓库内仅公钥/指纹；无生产凭据入库。
 - 正式域名/生产密钥未提供：默认地址与签名公钥以测试值占位，Step 3 上线前必须注入（D40/运维文档）。
 - macOS 在 Step 1 的任何完成清单中均未标记完成。
+
+## 12. Push 记录（2026-12-14 03:35）
+
+- scanner：origin = `git@github.com:Larry76-code/sdu-net-scanner.git`（远端为 **SHA-256** 仓库）；本地仓库由 SHA-1 通过 fast-export/fast-import 转换为 SHA-256（**151 个提交 + tag `step1-base` 全部保留**，旧 SHA-1 `.git` 备份于 `.wt/scanner-git-sha1-backup`）后 push 成功：
+  - `refs/heads/main` = `a01fac5dc740071221af6dbf301858c7f3ea80e1e5d129ea0e876edcf66e2c5e`
+  - `refs/tags/step1-base`（annotated tag；peel 至 Step 0 基线）
+- server：origin = `git@github.com:Larry76-code/sdu-ticket-system.git`；`main` 由 `c201ee7` 快进后合并 Step 1 并 push 成功：`refs/heads/main` = `7e3cb409f3cb4054d2d9e3a2dbd95f23d67274ca`。
+- **未使用强制推送**；两仓 `git status` 干净；scanner 本地仓库对象格式与远端一致（SHA-256）。
+
 ## 11. 最终门禁复跑（定稿）
 
 | 仓库 | 结果 |
