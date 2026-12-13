@@ -2,6 +2,11 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { WifiBand, WifiCurrentAp, WifiInfo, WifiScanEntry } from "../ipc";
 import {
   CHANNEL_CHART_EMPTY,
+  LABEL_TEXT_MARGIN,
+  PLOT_HEIGHT,
+  PLOT_LEFT,
+  PLOT_TOP,
+  PLOT_WIDTH,
   bandwidthSigmaChannels,
   buildChannelChartData,
   colorForSsid,
@@ -282,6 +287,55 @@ describe("信道图渲染：钟形曲线 / 频段切换 / tooltip（T35）", () 
     const noHardware = renderChart(wifiWith([], null, "no_hardware"));
     expect(noHardware.textContent).toContain(CHANNEL_CHART_EMPTY);
     expect(noHardware.querySelector("svg")).toBeNull();
+  });
+
+  it("T36：曲线组被绘图区 clipPath 裁剪（fill + stroke）", () => {
+    const root = renderChart(wifiWith(MIXED_SCAN));
+    const clipPath = must<SVGClipPathElement>(root, "svg.channel-chart-svg defs clipPath");
+    const clipId = clipPath.getAttribute("id") ?? "";
+    expect(clipId.length).toBeGreaterThan(0);
+    const rect = must<SVGRectElement>(clipPath, "rect");
+    expect(Number(rect.getAttribute("x"))).toBe(PLOT_LEFT);
+    expect(Number(rect.getAttribute("y"))).toBe(PLOT_TOP);
+    expect(Number(rect.getAttribute("width"))).toBe(PLOT_WIDTH);
+    expect(Number(rect.getAttribute("height"))).toBe(PLOT_HEIGHT);
+
+    // 曲线组（path.channel-curve 的父 g）引用该 clipPath。
+    const group = must(root, "g.channel-curves");
+    expect(group.getAttribute("clip-path")).toBe("url(#" + clipId + ")");
+
+    // 边缘信道的曲线尾部本会画到绘图区外（峰 x 贴近边界），由 clipPath 兜底裁剪。
+    const leftEdge = must(root, 'path.channel-curve[data-bssid="AA:BB:CC:DD:EE:11"]');
+    expect(Number(leftEdge.getAttribute("data-peak-x"))).toBe(PLOT_LEFT);
+  });
+
+  it("T36：最左/最右信道峰顶标签 x 被 clamp 在绘图区内", () => {
+    const edgeScan = [
+      scanEntry("left-ap", "AA:BB:CC:DD:EE:21", "2.4G", 2412, 1, -70, 20),
+      scanEntry("right-ap", "AA:BB:CC:DD:EE:22", "5G", 5825, 177, -70, 20),
+    ];
+    const root = renderChart(wifiWith(edgeScan, null));
+    const labels = [...root.querySelectorAll("text.channel-curve-label")];
+    expect(labels).toHaveLength(2);
+    for (const label of labels) {
+      const x = Number(label.getAttribute("x"));
+      expect(x).toBeGreaterThanOrEqual(PLOT_LEFT + LABEL_TEXT_MARGIN);
+      expect(x).toBeLessThanOrEqual(PLOT_LEFT + PLOT_WIDTH - LABEL_TEXT_MARGIN);
+    }
+    const left = must(root, 'text.channel-curve-label[data-bssid="AA:BB:CC:DD:EE:21"]');
+    expect(Number(left.getAttribute("x"))).toBe(PLOT_LEFT + LABEL_TEXT_MARGIN);
+    const right = must(root, 'text.channel-curve-label[data-bssid="AA:BB:CC:DD:EE:22"]');
+    expect(Number(right.getAttribute("x"))).toBe(PLOT_LEFT + PLOT_WIDTH - LABEL_TEXT_MARGIN);
+  });
+
+  it("T36：同页多个图表 clipPath id 唯一", () => {
+    const first = renderChart(wifiWith(MIXED_SCAN));
+    const second = renderChart(wifiWith(MIXED_SCAN));
+    const firstId = must<SVGClipPathElement>(first, "defs clipPath").getAttribute("id");
+    const secondId = must<SVGClipPathElement>(second, "defs clipPath").getAttribute("id");
+    expect(firstId).toBeTruthy();
+    expect(secondId).toBeTruthy();
+    expect(firstId).not.toBe(secondId);
   });
 });
 

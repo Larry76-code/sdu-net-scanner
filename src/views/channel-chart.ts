@@ -16,10 +16,16 @@ export const CHART_WIDTH = 720;
 /** SVG viewBox 高。 */
 export const CHART_HEIGHT = 260;
 
-const PLOT_LEFT = 46;
+/** 绘图区边界（曲线裁剪边界 / 标签 clamp 依据；测试可断言）。 */
+export const PLOT_LEFT = 46;
 const PLOT_RIGHT = 16;
-const PLOT_TOP = 20;
+export const PLOT_TOP = 20;
 const PLOT_BOTTOM = 42;
+/** 绘图区宽高（由 viewBox 与边距推导）。 */
+export const PLOT_WIDTH = CHART_WIDTH - PLOT_LEFT - PLOT_RIGHT;
+export const PLOT_HEIGHT = CHART_HEIGHT - PLOT_TOP - PLOT_BOTTOM;
+/** 峰顶标签 x 方向安全边距：避免压住 Y 轴刻度或超出右边界。 */
+export const LABEL_TEXT_MARGIN = 24;
 /** 不同频段之间的视觉分隔（px）。 */
 const BAND_GAP = 18;
 /** RSSI 绘图范围（dBm）。 */
@@ -57,6 +63,9 @@ const BANDWIDTH_SIGMA_CHANNELS: Readonly<Record<number, number>> = {
 const UNKNOWN_BANDWIDTH_SIGMA = 2.0;
 
 const SVG_NS = "http://www.w3.org/2000/svg";
+
+/** 同页可能渲染多个图表：clipPath id 用实例计数器保证唯一（T36）。 */
+let chartClipSequence = 0;
 
 /** 频段过滤：all 表示全部频段。 */
 export type ChannelChartBandFilter = "all" | WifiBand;
@@ -194,8 +203,8 @@ export function buildChannelChartData(
     entries.push(currentAsEntry(wifi.current));
   }
 
-  const plotWidth = CHART_WIDTH - PLOT_LEFT - PLOT_RIGHT;
-  const plotHeight = CHART_HEIGHT - PLOT_TOP - PLOT_BOTTOM;
+  const plotWidth = PLOT_WIDTH;
+  const plotHeight = PLOT_HEIGHT;
 
   const grouped = new Map<WifiBand, WifiScanEntry[]>();
   for (const band of BAND_ORDER) {
@@ -355,6 +364,22 @@ function renderChartSvg(data: ChannelChartData): SVGSVGElement {
     preserveAspectRatio: "xMidYMid meet",
   });
 
+  // T36：曲线（fill + stroke）裁剪在绘图区内，避免边缘信道的钟形尾部压住坐标轴/刻度。
+  chartClipSequence += 1;
+  const clipId = "channel-chart-clip-" + String(chartClipSequence);
+  svg.append(
+    svgElement("defs", {}, [
+      svgElement("clipPath", { id: clipId }, [
+        svgElement("rect", {
+          x: PLOT_LEFT,
+          y: PLOT_TOP,
+          width: PLOT_WIDTH,
+          height: PLOT_HEIGHT,
+        }),
+      ]),
+    ]),
+  );
+
   // Y 轴：-90 ~ -40 dBm 网格线 + 标签；-100 为底基线。
   const grid = svgElement("g", { class: "channel-grid" });
   for (const rssi of RSSI_GRID_LINES) {
@@ -478,9 +503,18 @@ function renderChartSvg(data: ChannelChartData): SVGSVGElement {
   svg.append(bandGroup);
 
   // 钟形曲线（弱→强、当前最后）+ 峰顶 SSID 标签 + 当前高亮。
-  const curveGroup = svgElement("g", { class: "channel-curves" });
+  const curveGroup = svgElement("g", {
+    class: "channel-curves",
+    "clip-path": "url(#" + clipId + ")",
+  });
   const labels: SVGElement[] = [];
   for (const point of orderedPoints(data.points)) {
+    // T36：峰顶标签 x clamp 到绘图区安全范围（不压 Y 轴刻度/不超出右边界）。
+    const labelX = clamp(
+      point.x,
+      PLOT_LEFT + LABEL_TEXT_MARGIN,
+      PLOT_LEFT + PLOT_WIDTH - LABEL_TEXT_MARGIN,
+    );
     const path = svgElement(
       "path",
       {
@@ -548,7 +582,7 @@ function renderChartSvg(data: ChannelChartData): SVGSVGElement {
           class: "channel-curve-label",
           "data-bssid": point.bssid,
           "data-current": point.isCurrent ? "true" : "false",
-          x: round(point.x),
+          x: round(labelX),
           y: round(point.y - 8),
           "text-anchor": "middle",
           fill: point.color,
@@ -563,7 +597,7 @@ function renderChartSvg(data: ChannelChartData): SVGSVGElement {
           {
             class: "channel-current-label",
             "data-bssid": point.bssid,
-            x: round(point.x),
+            x: round(labelX),
             y: round(point.y - 22),
             "text-anchor": "middle",
           },
