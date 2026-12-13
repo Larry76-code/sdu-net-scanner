@@ -175,7 +175,7 @@ pwsh scripts\smoke-win.ps1; pwsh scripts\run-m1-smoke.ps1
 
 | # | 类别 | 状态 | 最终证据/命令 |
 |---|---|---|---|
-| 1 | 单元 | ✅ DONE | Rust `cargo nextest` **202 passed / 3 skipped**；Vitest **75 passed**；pytest net_tool 63+ |
+| 1 | 单元 | ✅ DONE | Rust `cargo nextest` **242 passed / 4 skipped**；Vitest **126 passed**；pytest net_tool 63+ |
 | 2 | 组件 | ✅ DONE | Rust mock 平台/探测；Flask test_client；Vitest 组件 |
 | 3 | 集成 | ✅ DONE | 跨语言契约实测（evidence/step1/m1/cross-lang-verify.md）；M1/M2 端到端（scripts/m1、m2）；API-05→验签→API-07 闭环（server-acceptance.md） |
 | 4 | 功能 | ✅ DONE（自动部分） | 组件/单测覆盖主流程与 B1–B21；Android AVD 全流程（m3）；实机人工分支见 acceptance-matrix §2 |
