@@ -16,7 +16,7 @@
 | A03 | 非校园网 | **PASS（人工实机 2026-12-14 复测）** | T30 修复后复测：结论摘要显示「接入方式=非校园网（not_campus）」+ B2 提示；导出报告含 `network.access=not_campus`；用户确认完全符合预期；口径确认为「提示不拦截」 |
 | A04 | 预检四态（D44） | PARTIAL | `ok` 真机验证（M2 报告 precheck=ok）；A/B/C 由 mock/单测覆盖（probe::precheck 测试 + 服务端 analyzer 测试）；组件证据见 acceptance/component-evidence.txt |
 | A05 | 无无线网卡 | **PASS（人工实机 2026-12-14 复测）** | 人工禁用 WLAN 后实测：WiFi 区正确显示「无无线网卡（B3）/未检测到无线网卡，已跳过 WiFi 扫描」；同时预检 C（默认网关不可达 no_default_gateway）、Tracert 未到达、延迟无结果、测速跳过（无可用接入时的合理降级，不崩溃）。特点：因网卡仍被枚举（down 状态），未走 ap_offline 中止分支 → 行为介于预期 A/B 之间；结论摘要显示 C 属真实环境结果 |
-| A06 | 权限被拒 | **PARTIAL（B4 正常；关闭定位误判 AP 离线缺陷修复中）** | 复测（12-14 02:1x）：WiFi 区 B4 正常；但仅关闭定位后**预检被误判 C/接入方式=AP 离线**（网络实际正常）→ 根因 `classify_access` 在 `scan_status=denied` 时误用 ap_offline 判定并提前返回 → **已修（T32，commit 7bd1286）**：ap_offline 需 scan_status==ok；denied 回落 not_campus 且继续采集；AP 离线补 wifi 预检步骤；待用户复测 |
+| A06 | 权限被拒 | **PASS（人工实机 2026-12-14 复测）** | 复测（12-14 02:1x）：WiFi 区 B4 正常；但仅关闭定位后**预检被误判 C/接入方式=AP 离线**（网络实际正常）修复后复测：关闭定位仍显示 B4；接入方式=非校园网、预检正常、系统信息/链路/延迟/测速均完整；WiFi 列表（T33 主动扫描）可见 20+ AP；用户确认全部通过。 |
 | A07 | 测速失败 | **PASS**（真机） | 本机 test.sdu.edu.cn 不可达 → `speed.status=unreachable`，服务端显示「测速不可达」（A12 截图）；UI 文案单测 |
 | A08 | 时钟修复 | **PASS（人工实机 2026-12-14）** | 人类把时间调偏 5 分钟 → 检测【时钟不正确】→「立即同步」→ UAC 允许 → 时间恢复（完全符合预期，测后已恢复） |
 | A09 | 代理修复 | **PASS（人工实机 2026-12-14）** | 人类设置不可达代理 127.0.0.1:9 → 检测【代理不可达】→「禁用代理」→ UAC 允许 → 上网恢复；测后已还原原代理 127.0.0.1:7890 |
@@ -55,5 +55,5 @@
 
 ## 3. 结论
 
-- **PASS 27 项**（A01、A02、A07、A08、A09、A10、A11、A12、A13、A14、A15、A16、A17、A18、A20、A21、A22、A23、A24、A25、A26、A27、A28、A29、A30、A31（debug 仿真）、A32）；**PARTIAL 4 项**（A03 修复中、A04 部分实机观察、A05 已实机验证降级、A06 系统信息修复中）；**GAP 0**；**DEFERRED 1**（A19 macOS → Step 2）。人工实测记录：2026-12-14 01:0x–01:2x，证据 `F:\sdu-ticket-system\manual-acceptance\`（A03/A05/A06 截图与 report.json）。
+- **PASS 30 项**（A01–A03、A05–A18、A20–A32，其中 A31 为 debug 仿真）；**PARTIAL 1 项**（A04：ok/B/C 已实机观察，A 态需真实校园网出口故障，环境不可构造；单测已覆盖 A 态）；**GAP 0**；**DEFERRED 1**（A19 macOS → Step 2）。人工实测记录：2026-12-14 01:0x–02:4x，证据 `F:\sdu-ticket-system\manual-acceptance{,_2}\`。
 - 报告中不得把 PARTIAL/GAP/DEFERRED 计为通过；Step 1 完成度按 services/Windows/Android 三端 + 自动测试矩阵 + 人工项清单如实表述。
