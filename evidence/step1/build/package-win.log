@@ -1,20 +1,20 @@
 
-[02:28:27] D40: 未注入 NET_TOOL_DEFAULT_BASE_URL（Step 1 无正式域名），使用 NET_TOOL_ALLOW_NO_BASE_URL=1；正式发布必须注入 https 域名
-[02:28:27] 1) 构建前端 + Tauri release（--no-bundle）
+[02:44:17] D40: 未注入 NET_TOOL_DEFAULT_BASE_URL（Step 1 无正式域名），使用 NET_TOOL_ALLOW_NO_BASE_URL=1；正式发布必须注入 https 域名
+[02:44:17] 1) 构建前端 + Tauri release（--no-bundle）
 
 > sdu-net-scanner@0.1.0 build
 > tsc --noEmit && vite build
 
 vite v8.4.2 building client environment for production...
 transforming...
-✓ 31 modules transformed.
+✓ 32 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                  0.65 kB │ gzip:  0.43 kB
-dist/assets/index-BOkHK05n.css  14.18 kB │ gzip:  2.70 kB
-dist/assets/index-sjlHmFRA.js   62.50 kB │ gzip: 21.69 kB
+dist/assets/index-DKbgIOGR.css  15.47 kB │ gzip:  2.94 kB
+dist/assets/index-CusaOeZu.js   67.41 kB │ gzip: 23.56 kB
 
-✓ built in 77ms
+✓ built in 68ms
         Info Looking up installed tauri packages to check mismatched versions...
      Running beforeBuildCommand `npm run build`
 
@@ -23,18 +23,18 @@ dist/assets/index-sjlHmFRA.js   62.50 kB │ gzip: 21.69 kB
 
 vite v8.4.2 building client environment for production...
 transforming...
-✓ 27 modules transformed.
+✓ 28 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                  0.65 kB │ gzip:  0.43 kB
-dist/assets/index-BQ9BmkYu.css  14.17 kB │ gzip:  2.70 kB
-dist/assets/index-DisJ7L0z.js   60.60 kB │ gzip: 20.99 kB
+dist/assets/index-BPSAo71s.css  15.46 kB │ gzip:  2.94 kB
+dist/assets/index-EgGZ0h_I.js   65.29 kB │ gzip: 22.80 kB
 
-✓ built in 88ms
+✓ built in 69ms
    Compiling sdu-net-scanner v0.1.0 (F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri)
-    Finished `release` profile [optimized] target(s) in 1m 52s
+    Finished `release` profile [optimized] target(s) in 1m 59s
        Built application at: F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\target\release\sdu-net-scanner.exe
-[02:30:25] exe: F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\target\release\sdu-net-scanner.exe (11641856 bytes)
-[02:30:26] 产物: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\sdu-net-scanner-v0.1.0-win11-x64.zip  bytes=4316902  sha256=4724646cfba795c00ac0bf6ddee3644bcd86725862de6d9f82cecdf259694682
-[02:30:26] 元数据: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\build-meta.json
-[02:30:26] 完成
+[02:46:21] exe: F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\target\release\sdu-net-scanner.exe (11643392 bytes)
+[02:46:21] 产物: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\sdu-net-scanner-v0.1.0-win11-x64.zip  bytes=4318637  sha256=c34bfd967111ca4b07005c72bee0af33f3f1c1a642e4c723e17ca704cbe26ef0
+[02:46:21] 元数据: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\build-meta.json
+[02:46:21] 完成

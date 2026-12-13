@@ -1,14 +1,14 @@
 {
-  "built_at": "2026-12-14T02:30:26.0267767+08:00",
+  "built_at": "2026-12-14T02:46:21.8977243+08:00",
   "variant": "win11",
-  "exe_bytes": 11641856,
+  "exe_bytes": 11643392,
   "version": "0.1.0",
   "artifacts": [
     {
       "variant": "win11",
       "zip": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\build\\sdu-net-scanner-v0.1.0-win11-x64.zip",
-      "bytes": 4316902,
-      "sha256": "4724646cfba795c00ac0bf6ddee3644bcd86725862de6d9f82cecdf259694682",
+      "bytes": 4318637,
+      "sha256": "c34bfd967111ca4b07005c72bee0af33f3f1c1a642e4c723e17ca704cbe26ef0",
       "webview2": false
     }
   ],
