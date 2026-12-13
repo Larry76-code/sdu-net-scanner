@@ -56,6 +56,7 @@ import {
   textField,
 } from "../views/dom";
 import type { SelectOption } from "../views/dom";
+import { renderChannelChart } from "../views/channel-chart";
 
 /** 结果页属性（M2 全量采集的分区视图）。 */
 export interface ResultStepProps {
@@ -257,21 +258,32 @@ function renderScanTable(wifi: WifiInfo): HTMLElement {
   return tableWrap(table);
 }
 
-/** WiFi 分区卡片。 */
+/** WiFi 分区卡片（当前 AP + 周边 AP 表 + 信道分布图）。 */
 function renderWifiCard(wifi: WifiInfo): HTMLElement {
   const card = createCard("WiFi 与当前 AP");
   if (wifi.scan_status === "denied") {
-    card.append(badge("权限被拒（B4）", "warn"), muted(PERMISSION_DENIED));
+    card.append(
+      badge("权限被拒（B4）", "warn"),
+      muted(PERMISSION_DENIED),
+      // T34：权限被拒时信道图显示占位说明而不是空白图。
+      renderChannelChart(wifi),
+    );
     return partition(card, "wifi");
   }
   if (wifi.scan_status === "no_hardware") {
-    card.append(badge("无无线网卡（B3）", "info"), muted(NO_WIFI_ADAPTER));
+    card.append(
+      badge("无无线网卡（B3）", "info"),
+      muted(NO_WIFI_ADAPTER),
+      renderChannelChart(wifi),
+    );
     return partition(card, "wifi");
   }
   card.append(
     renderCurrentAp(wifi),
     muted("周边 AP（按信号强度降序，★ 为当前连接）："),
     renderScanTable(wifi),
+    // T34：信道分布图（scan 为空时组件内部显示占位说明）。
+    renderChannelChart(wifi),
   );
   return partition(card, "wifi");
 }

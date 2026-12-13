@@ -18,6 +18,7 @@ import {
 } from "../fixtures/m2";
 import { renderResultStep } from "../steps/result-step";
 import type { ResultStepProps } from "../steps/result-step";
+import { CHANNEL_CHART_EMPTY } from "./channel-chart";
 
 /** 从根节点取元素；找不到直接抛错（测试失败更直观）。 */
 function must<T extends Element>(root: ParentNode, selector: string): T {
@@ -129,6 +130,33 @@ describe("结果页：WiFi 分区", () => {
   it("① scan_status=no_hardware 显示无无线网卡文案（B3）", () => {
     const root = render({ collect: COLLECT_FULL_NO_WIFI });
     expect(must(root, '[data-partition="wifi"]').textContent).toContain(NO_WIFI_ADAPTER);
+  });
+});
+
+describe("结果页：WiFi 信道分布图（T34）", () => {
+  it("周边 AP 存在时在 WiFi 卡片渲染信道图（SVG 点 + 图例）", () => {
+    const root = render();
+    const chart = must(root, '[data-partition="channel-chart"]');
+    expect(chart.querySelector("svg.channel-chart-svg")).not.toBeNull();
+    expect(chart.querySelectorAll("circle.channel-point").length).toBe(3);
+    expect(chart.querySelectorAll("circle.channel-point-current-ring")).toHaveLength(1);
+    expect(chart.textContent).toContain("当前 AP");
+    expect(chart.textContent).toContain("其他 AP");
+    expect(chart.textContent).toContain("频段分界");
+  });
+
+  it("权限被拒（B4）→ WiFi 卡片显示信道图占位说明", () => {
+    const root = render({ collect: COLLECT_FULL_WIFI_DENIED });
+    const chart = must(root, '[data-partition="channel-chart"]');
+    expect(chart.textContent).toContain(CHANNEL_CHART_EMPTY);
+    expect(chart.querySelector("svg")).toBeNull();
+  });
+
+  it("无无线网卡（B3）→ WiFi 卡片显示信道图占位说明", () => {
+    const root = render({ collect: COLLECT_FULL_NO_WIFI });
+    const chart = must(root, '[data-partition="channel-chart"]');
+    expect(chart.textContent).toContain(CHANNEL_CHART_EMPTY);
+    expect(chart.querySelector("svg")).toBeNull();
   });
 });
 

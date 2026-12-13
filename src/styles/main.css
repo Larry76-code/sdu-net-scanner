@@ -729,6 +729,84 @@ body {
   min-width: 9rem;
 }
 
+/* T34：WiFi 信道分布图（纯 SVG，宽度自适应卡片）。 */
+.channel-chart {
+  margin-top: var(--md-sys-space-4);
+}
+
+.channel-chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: color-mix(in srgb, var(--md-sys-color-surface) 70%, transparent);
+  border-radius: var(--md-sys-shape-corner-small);
+}
+
+.channel-grid-line {
+  stroke: color-mix(in srgb, var(--md-sys-color-outline) 35%, transparent);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
+.channel-axis-label,
+.channel-tick,
+.channel-tick-title {
+  fill: var(--md-sys-color-on-surface-variant);
+  font-size: 11px;
+}
+
+.channel-band-divider {
+  stroke: var(--md-sys-color-outline);
+  stroke-dasharray: 5 4;
+  stroke-width: 1.5;
+}
+
+.channel-band-label {
+  fill: var(--md-sys-color-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.channel-point {
+  fill: var(--md-sys-color-secondary);
+  stroke: var(--md-sys-color-surface);
+  stroke-width: 1.5;
+}
+
+.channel-point-active {
+  fill: var(--md-sys-color-primary);
+}
+
+.channel-point-current-ring {
+  fill: none;
+  stroke: var(--md-sys-color-primary);
+  stroke-width: 2;
+}
+
+.channel-current-label,
+.channel-ssid-label {
+  fill: var(--md-sys-color-primary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.channel-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--md-sys-space-3);
+  margin-top: var(--md-sys-space-1);
+  color: var(--md-sys-color-on-surface-variant);
+  font-size: 0.8125rem;
+}
+
+.channel-legend-current {
+  color: var(--md-sys-color-primary);
+}
+
+.channel-chart-empty {
+  margin-top: var(--md-sys-space-3);
+}
+
 @media (max-width: 640px) {
   .field-label {
     flex-basis: 100%;
