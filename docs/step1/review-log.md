@@ -334,6 +334,19 @@
 | 门禁（主 agent 复跑） | build ✅ / Vitest 108 ✅ / tsc/eslint/prettier ✅ / fmt/clippy ✅ / nextest **232 passed, 4 skipped** |
 | 结论 | **放行**；验收计数更新为 PASS 23 / PARTIAL 8 / GAP 0 / DEFERRED 1 |
 
+## 3.23 T30 主 review 记录（impl-ui-5，人工验收缺陷修复）
+
+| 项 | 结论 |
+|---|---|
+| 交付 | b9b42a2（数据层）+ 1d08b3c（UI/按钮），合并 53861e3；19 文件 +965/−60 |
+| A03 修复 | 报告/IPC 补 `network.access`（5 枚举），结论摘要显示「接入方式」，`not_campus` 附 B2 提示不阻断；单测断言导出 JSON 含 access |
+| A05 修复 | `link_speed_kbps` 溢出值（18446744073709551）→ 0/u64::MAX/异常值过滤为省略；down 网卡不再输出异常速率 |
+| A06 修复 | 系统采集失败重试+`system.collect_error`（UI 只显示失败提示，不渲染 0）；OS 名称按 build≥22000 归一 Windows 11；物理核用 GetLogicalProcessorInformationEx 真实填充（本机 20 核/28 线程） |
+| 功能 | 独立模式「打开结果所在文件夹」（opener revealItemInDir + capability）；文案/参数/失败/无路径禁用均有 Vitest |
+| 主 agent 复核 | 合并后门禁：build ✅ / Vitest **126** ✅ / tsc·eslint·prettier ✅ / fmt·clippy ✅ / nextest **242 passed**；真实采集 `collects_real_full_windows` 复跑：`access=not_campus`、`system_os=Windows 11 Home`、`cpu 20/28`、`system_collect_error=null` |
+| UI E2E 复跑 | 63 断言 0 失败（A22/A23/A27 PASS、A31 PARTIAL），debug 包更新 |
+| 结论 | **放行**；A03/A05/A06 待用户用新 debug 包复测后改 PASS（A05 需确认降级口径） |
+
 ## 4. 后续评审计划
 
 | 分段 | 评审人 | 范围 | 门禁 |

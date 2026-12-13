@@ -1,15 +1,15 @@
 {
-  "built_at": "2026-12-13T04:49:42.8606565+08:00",
-  "variant": "win10",
-  "exe_bytes": 11351040,
+  "built_at": "2026-12-13T14:11:02.8131696+08:00",
+  "variant": "win11",
+  "exe_bytes": 11631104,
   "version": "0.1.0",
   "artifacts": [
     {
-      "variant": "win10",
-      "zip": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\build\\sdu-net-scanner-v0.1.0-win10-x64.zip",
-      "bytes": 553467793,
-      "sha256": "0e65e293f0af2941e4351bfc53f4d9ad9309325599dcc02d3e10ab5882e6c389",
-      "webview2": true
+      "variant": "win11",
+      "zip": "F:\\SDU-Ticket-System\\.wt\\scanner\\integration\\evidence\\step1\\build\\sdu-net-scanner-v0.1.0-win11-x64.zip",
+      "bytes": 4311681,
+      "sha256": "c1d5775160a3f56251b29708d6caa223826578d6ad85b99ec15741cd9f94299f",
+      "webview2": false
     }
   ],
   "note": "win10 变体需内置 WebView2 固定版运行时；本仓库不提交运行时二进制（体积大），打包机按需下载。",

@@ -337,3 +337,8 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | ID | 目标 | 人时 | 写范围 | 负责人 | 验收 |
 |---|---|---|---|---|---|
 | T29 | ✅ 已完成（ddfa0f2 → merge 38ae2ac） | 8 | （同上） | impl-test2 | **proptest 1472 例**（13 tests 4.9s）+ workspace **232 passed**；component-evidence.txt 17/17 PASS；**A31 debug 仿真 PASS**（截图+日志） |
+## 16. 第四轮（人工验收反馈）
+
+| ID | 目标 | 状态 | 负责人 | 证据 |
+|---|---|---|---|---|
+| T30 | 修复 A03 报告缺 access / A05 link_speed 溢出 / A06 系统信息空+OS 误标+物理核 0 + 独立模式「打开结果所在文件夹」 | ✅ 完成 | impl-ui-5（worktree `.wt/scanner/t30`，merge 53861e3） | 门禁 242 tests / 126 Vitest；真实采集复跑数据；E2E 63 断言 0 失败 |

@@ -1,20 +1,20 @@
 
-[04:46:23] D40: 未注入 NET_TOOL_DEFAULT_BASE_URL（Step 1 无正式域名），使用 NET_TOOL_ALLOW_NO_BASE_URL=1；正式发布必须注入 https 域名
-[04:46:23] 1) 构建前端 + Tauri release（--no-bundle）
+[14:08:27] D40: 未注入 NET_TOOL_DEFAULT_BASE_URL（Step 1 无正式域名），使用 NET_TOOL_ALLOW_NO_BASE_URL=1；正式发布必须注入 https 域名
+[14:08:27] 1) 构建前端 + Tauri release（--no-bundle）
 
 > sdu-net-scanner@0.1.0 build
 > tsc --noEmit && vite build
 
 vite v8.4.2 building client environment for production...
 transforming...
-✓ 26 modules transformed.
+✓ 31 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                  0.65 kB │ gzip:  0.43 kB
 dist/assets/index-BOkHK05n.css  14.18 kB │ gzip:  2.70 kB
-dist/assets/index-CPlERHZO.js   56.24 kB │ gzip: 19.68 kB
+dist/assets/index-BgGkA-4B.js   61.10 kB │ gzip: 21.18 kB
 
-✓ built in 85ms
+✓ built in 66ms
         Info Looking up installed tauri packages to check mismatched versions...
      Running beforeBuildCommand `npm run build`
 
@@ -23,19 +23,32 @@ dist/assets/index-CPlERHZO.js   56.24 kB │ gzip: 19.68 kB
 
 vite v8.4.2 building client environment for production...
 transforming...
-✓ 22 modules transformed.
+✓ 27 modules transformed.
 rendering chunks...
 computing gzip size...
 dist/index.html                  0.65 kB │ gzip:  0.43 kB
 dist/assets/index-BQ9BmkYu.css  14.17 kB │ gzip:  2.70 kB
-dist/assets/index-DxmKveqo.js   54.44 kB │ gzip: 18.99 kB
+dist/assets/index-C2Bcjgzn.js   59.21 kB │ gzip: 20.50 kB
 
-✓ built in 83ms
-   Compiling tauri-plugin-android-sensors v0.1.0 (F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\plugins\android-sensors)
+✓ built in 64ms
+   Compiling windows v0.62.2
+   Compiling open v5.4.5
+   Compiling tauri-plugin-opener v2.7.3
    Compiling sdu-net-scanner v0.1.0 (F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri)
-    Finished `release` profile [optimized] target(s) in 2m 44s
+   Compiling webview2-com-sys v0.39.1
+   Compiling tao v0.38.0
+   Compiling webview2-com v0.39.1
+   Compiling tauri-runtime v2.13.0
+   Compiling wry v0.58.2
+   Compiling tauri-runtime-wry v2.13.0
+   Compiling tauri v2.13.0
+   Compiling tauri-plugin-deep-link v2.6.3
+   Compiling tauri-plugin-single-instance v2.5.5
+   Compiling tauri-plugin-clipboard-manager v2.5.0
+   Compiling tauri-plugin-android-sensors v0.1.0 (F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\plugins\android-sensors)
+    Finished `release` profile [optimized] target(s) in 2m 28s
        Built application at: F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\target\release\sdu-net-scanner.exe
-[04:49:13] exe: F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\target\release\sdu-net-scanner.exe (11351040 bytes)
-[04:49:42] 产物: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\sdu-net-scanner-v0.1.0-win10-x64.zip  bytes=553467793  sha256=0e65e293f0af2941e4351bfc53f4d9ad9309325599dcc02d3e10ab5882e6c389
-[04:49:42] 元数据: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\build-meta.json
-[04:49:42] 完成
+[14:11:02] exe: F:\SDU-Ticket-System\.wt\scanner\integration\src-tauri\target\release\sdu-net-scanner.exe (11631104 bytes)
+[14:11:02] 产物: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\sdu-net-scanner-v0.1.0-win11-x64.zip  bytes=4311681  sha256=c1d5775160a3f56251b29708d6caa223826578d6ad85b99ec15741cd9f94299f
+[14:11:02] 元数据: F:\SDU-Ticket-System\.wt\scanner\integration\evidence\step1\build\build-meta.json
+[14:11:02] 完成
