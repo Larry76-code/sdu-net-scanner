@@ -4,11 +4,11 @@
 
 ## 平台支持
 
-| 平台 | 状态 | 说明 |
-|---|---|---|
-| **Windows 10/11** | ✅ 已支持（Step 1） | 真实采集（网卡/驱动/路由/WiFi IE/定位/系统/代理/DNS）、自研 ICMP Ping + Tracert（双栈、TTL×5）、LibreSpeed 测速、时钟/代理/DNS 检测与提权修复、报告上传/导出兜底、协议注册与深链导入、单实例 |
-| **Android（API 37+）** | ✅ 已支持（Step 1，AVD 验收） | Tauri 移动插件（Kotlin WiFi/定位/CellInfo/连通性/权限）+ libc 探测降级、深链导入、剪贴板导入、guide-only 修复；真机 WiFi/BSSID/CellInfo 待真机补验 |
-| **macOS** | ⏳ **待添加支持（Step 2）** | Step 1 明确不实现/不构建/不验收（决策 D35）；平台 trait 当前返回 `Unsupported{deferred_to_step2}`；后续计划见 `docs/step1/tasks.md` §9（MS0–MS6，约 116h） |
+| 平台                   | 状态                          | 说明                                                                                                                                                                                         |
+| ---------------------- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Windows 10/11**      | ✅ 已支持（Step 1）           | 真实采集（网卡/驱动/路由/WiFi IE/定位/系统/代理/DNS）、自研 ICMP Ping + Tracert（双栈、TTL×5）、LibreSpeed 测速、时钟/代理/DNS 检测与提权修复、报告上传/导出兜底、协议注册与深链导入、单实例 |
+| **Android（API 37+）** | ✅ 已支持（Step 1，AVD 验收） | Tauri 移动插件（Kotlin WiFi/定位/CellInfo/连通性/权限）+ libc 探测降级、深链导入、剪贴板导入、guide-only 修复；真机 WiFi/BSSID/CellInfo 待真机补验                                           |
+| **macOS**              | ⏳ **待添加支持（Step 2）**   | Step 1 明确不实现/不构建/不验收（决策 D35）；平台 trait 当前返回 `Unsupported{deferred_to_step2}`；后续计划见 `docs/step1/tasks.md` §9（MS0–MS6，约 116h）                                   |
 
 > 说明：macOS 在 Step 1 的完成清单中**未标记完成**，属 Step 2 待添加支持。
 
