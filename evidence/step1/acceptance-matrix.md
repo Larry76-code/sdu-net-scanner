@@ -14,7 +14,7 @@
 | A01 | 正常主流程（Windows 已导入配置） | **PASS**（自动） | M2 端到端：真实 collect_full → 报告 → 上传 DIAG-B9U4CV/DIAG-YMPTYB → 工单 probe 报告可见（evidence/step1/m2/e2e/、acceptance/A12-ticket-probe.png）；限制：本机经 loopback 直连服务端，“切移动数据/热点”未单独复现（等价于可访问上报端） |
 | A02 | AP 离线 | **PASS（人工实机 2026-12-14）** | 人类断开 aTrust+WiFi 后检测：显示「未检测到校园网信号，已中止采集」+ 预检 C，符合预期（report §6 已更新） |
 | A03 | 非校园网 | **PASS（人工实机 2026-12-14 复测）** | T30 修复后复测：结论摘要显示「接入方式=非校园网（not_campus）」+ B2 提示；导出报告含 `network.access=not_campus`；用户确认完全符合预期；口径确认为「提示不拦截」 |
-| A04 | 预检四态（D44） | PARTIAL | `ok` 真机验证（M2 报告 precheck=ok）；A/B/C 由 mock/单测覆盖（probe::precheck 测试 + 服务端 analyzer 测试）；组件证据见 acceptance/component-evidence.txt |
+| A04 | 预检四态（D44） | **PARTIAL（用户确认接受，环境限制）** | `ok` 真机验证（M2 报告 precheck=ok）；B/C 态在人工验收中实机观察到（A10 DNS 不可用→B、A05/A06 断网→C）；A 态（能连校园网、公网不可达）需真实校园网出口故障，本机环境无法构造（用户 2026-12-14 确认接受 PARTIAL）；A 态由 mock/单测覆盖（probe::precheck + 服务端 analyzer 测试，见 component-evidence.txt） |
 | A05 | 无无线网卡 | **PASS（人工实机 2026-12-14 复测）** | 人工禁用 WLAN 后实测：WiFi 区正确显示「无无线网卡（B3）/未检测到无线网卡，已跳过 WiFi 扫描」；同时预检 C（默认网关不可达 no_default_gateway）、Tracert 未到达、延迟无结果、测速跳过（无可用接入时的合理降级，不崩溃）。特点：因网卡仍被枚举（down 状态），未走 ap_offline 中止分支 → 行为介于预期 A/B 之间；结论摘要显示 C 属真实环境结果 |
 | A06 | 权限被拒 | **PASS（人工实机 2026-12-14 复测）** | 复测（12-14 02:1x）：WiFi 区 B4 正常；但仅关闭定位后**预检被误判 C/接入方式=AP 离线**（网络实际正常）修复后复测：关闭定位仍显示 B4；接入方式=非校园网、预检正常、系统信息/链路/延迟/测速均完整；WiFi 列表（T33 主动扫描）可见 20+ AP；用户确认全部通过。 |
 | A07 | 测速失败 | **PASS**（真机） | 本机 test.sdu.edu.cn 不可达 → `speed.status=unreachable`，服务端显示「测速不可达」（A12 截图）；UI 文案单测 |
