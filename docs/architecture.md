@@ -135,6 +135,7 @@
 | **D43** | **API-12 范围（Step 1 精调）** | 只做**只读**报告列表/筛选（系统管理员 + 本校区工作人员），不做编辑；其余管理动作归 API-11 |
 | **D44** | **预检第 4 态（M1 冒烟发现，G16）** | 预检分类为 **`ok` / `A` / `B` / `C`**：`ok`=网关/校内 DNS/校内站点/公网全部可达（正常）；A=网关+校内任一可达但公网不可达；B=网关可达但校内 DNS 与站点均不可达；C=网关不可达/AP 离线（中止采集）。服务端 analyzer、值班员展示、客户端 UI 一律以 `classification` 判正常/异常（`ok` 不判异常）。 |
 | **D45** | **未上传报告续传（T27/A18 实现）** | pending-report 持久化（应用数据目录 `pending-report.json`，含 bytes/hash/工单/时间）+ 启动事件 + `pending_report_get/retry/discard` 三命令；续传必须复用同一 bytes/hash（幂等）；上传成功/丢弃清除，失败保留。放弃“静默丢弃”方案（B10 要求提示用户）。 |
+| **D47** | **报告补充接入方式与系统采集失败标记（T30，人工验收 A03/A05/A06）** | `network.access` 写入报告/IPC（结论摘要显示「接入方式」，`not_campus` 附 B2 提示但不阻断采集）；`system.collect_error` 标记系统信息采集失败（UI 显示失败提示，不渲染 0 值）；`link_speed_kbps` 0/异常值一律省略；`os.name` 按 build≥22000 归一为 Windows 11；`system.cpu.cores_physical` 用 `GetLogicalProcessorInformationEx` 真实填充。 |
 | **D46** | **A31 注册失败仿真（T29）** | 仅 `#[cfg(debug_assertions)]` 下识别 `NET_TOOL_SIMULATE_PROTOCOL_FAILURE=1` 强制注册失败，用于自动化验证“注册失败不阻塞启动 + 降级到剪贴板导入”；release 构建不编译该分支，产品行为不变；真实安全软件拦截仍需人工复核。 |
 ## 3. 平台与兼容性
 
@@ -977,6 +978,7 @@ flowchart LR
     "classification": "A"
   },
   "network": {
+    "access": "campus_wifi",
     "adapters": [{"name": "WLAN", "type": "wifi", "mac": "24:EB:16:4C:96:9F",
       "driver": {"name": "Intel(R) Wi-Fi 7 BE202", "version": "...", "date": "..."},
       "status": "up", "link_speed_kbps": 866700,
@@ -1006,6 +1008,7 @@ flowchart LR
     "ap_fingerprint": {"bssid": "...", "campus_code": "ZX", "building": "..."}
   },
   "system": {
+    "collect_error": null,
     "device": {"manufacturer": "...", "model": "...", "type": "laptop"},
     "cpu": {"model": "...", "arch": "x86_64", "cores_physical": 8, "cores_logical": 16},
     "memory_total_mb": 16384, "disk_total_gb": 512, "disk_free_gb": 200,

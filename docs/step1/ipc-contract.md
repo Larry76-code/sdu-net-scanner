@@ -86,6 +86,7 @@
   "run_id":"run-2", "started_at":"...", "finished_at":"...", "cancelled":false,
   "precheck": {"classification":"A|B|C", "steps":[{"key":"gateway","ok":true,"rtt_ms":3,"error":null}]},
   "network": {
+    "access":"campus_wifi|campus_wired|not_campus|ap_offline|no_network",
     "adapters":[{"name":"WLAN","type":"wifi|ethernet|virtual|vpn","mac":"..","driver":{"name":"..","version":"..","date":".."},
                  "status":"up|down","link_speed_kbps":866700,"ipv4":["10.0.0.5"],"gateway":"10.0.0.1","dns":["10.2.12.153"],"mtu":1500,"is_virtual":false}],
     "routes":[{"dst":"0.0.0.0/0","gateway":"10.0.0.1","iface":"WLAN","metric":0}],
@@ -96,7 +97,7 @@
             "scan":[{"ssid":"sdu_net","bssid":"..","rssi_dbm":-55,"frequency_mhz":5745,"band":"2.4G|5G|6G","channel":149,"width_mhz":80,"standard":"11ax","security":"..","hidden":false}]},
   "location": {"primary":{"source":"system|cell|wifi|ip|manual","lat_e6":36670000,"lng_e6":117050000,"accuracy_dm":300,"timestamp":"..."}|null,
                "all_sources":[],"manual":{"campus_code":"ZX","building":"3号楼","room":"301"}|null,"ap_fingerprint":null},
-  "system": {"device":{"manufacturer":"..","model":"..","type":"laptop|desktop|phone"},"cpu":{"model":"..","arch":"x86_64","cores_physical":8,"cores_logical":16},
+  "system": {"collect_error":null,"device":{"manufacturer":"..","model":"..","type":"laptop|desktop|phone"},"cpu":{"model":"..","arch":"x86_64","cores_physical":8,"cores_logical":16},
              "memory_total_mb":16384,"disk_total_gb":512,"disk_free_gb":200,"gpu":"..","battery":{"present":true,"percent":80,"charging":true},
              "os":{"name":"Windows 11","version":"10.0.22631","build":"..","vm":false},"time":{"timezone":"Asia/Shanghai","local":"...","utc_offset_min":480,"skew_sec":2,"uptime_seconds":12345},
              "display":{"screen":"1920x1080@1","language":"zh-CN"}},
@@ -108,6 +109,8 @@
 - 进度事件 `collect_progress`（同 §3），M2 的 stage ∈ `precheck|adapters|system|wifi|location|perf|traceroute|speed|done`。
 - 取消：`invoke("cancel_collect", { run_id })` → `{cancelled:true}`；已完成的阶段保留（B9）。
 - 降级语义：WiFi 被拒→`scan_status=denied`；无无线网卡→`no_hardware`；测速失败→`speed.status=unreachable`；ICMP 被屏蔽→`method=tcp`。
+
+> **T30 回填（人工验收 A03/A05/A06）**：`network.access` 为接入方式（结论摘要显示「接入方式」，`not_campus` 附 B2 提示但不阻断）；`link_speed_kbps` 未知/异常（0 或 >10^12，如 down 网卡）在 IPC/report 中**省略**（不输出 18446744073709551 这类溢出值）；`system.collect_error` 为 `string|null`，非 null 时 UI 只显示「系统信息采集失败（可重试）」，不渲染 0 核/0MB/0GB；`system.cpu.cores_physical` 由 `GetLogicalProcessorInformationEx` 真实填充，`os.name` 按 build≥22000 归一为 Windows 11。
 
 ### 2A.2 fix_detect
 `invoke("fix_detect")` →

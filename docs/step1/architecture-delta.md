@@ -1,3 +1,4 @@
+| 2026-12-14 | v1.3（人工验收回填） | 新增 **G22**（A03/A05/A06）：报告缺 `network.access`（采集有值、报告层丢字段）→ 报告/IPC 补 access 与 `system.collect_error`；down 网卡 `link_speed_kbps` 溢出值（18446744073709551）→ 过滤省略；系统信息采集失败无提示且渲染 0 值 → 重试+显式失败提示；OS 名称把 Win11 标成 Windows 10（build 26300）→ 按 build≥22000 归一；物理核恒 0 → GetLogicalProcessorInformationEx；独立模式新增「打开结果所在文件夹」（D47）。 |
 # Step 1 架构精调记录（architecture-delta）
 
 | 项目 | 内容 |
