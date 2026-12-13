@@ -345,3 +345,11 @@ P4 并行: T25(A01–A32 验收)  T26(文档/report/review-log/清理/最终门�
 | T32 | 修复 A06 复测缺陷：关闭定位误判 AP 离线（ap_offline 需 scan_status=ok；denied 继续采集；AP 离线补 wifi 预检步骤） | ✅ 完成 | impl-ui-5（7bd1286 → merge 85fdb91） | 244 tests；新增 denied 回归测试 |
 | T33 | 修复周边 AP 列表过少：主动 WlanScan + 等待/重试 + 去重合并 + current 补齐 | ✅ 完成 | impl-ui-5（432fada → merge 66627ea） | 真机 scan_len 1→35；250 tests / 127 Vitest |
 | T34 | 结果页 WiFi 信道分布图（横轴信道/纵轴 RSSI，2.4G/5G/6G 分段，当前 AP 高亮，无新依赖） | ✅ 完成 | impl-ui-5（7377b8b → merge 0d86bac） | 143 Vitest；E2E 截图含图 |
+## 17. 第五轮（用户决定与 T35 修改）
+
+| ID | 内容 | 状态 |
+|---|---|---|
+| 决定 | A04 记 PARTIAL（用户 2026-12-14 确认接受：A 态需真实校园网出口故障，环境不可构造；ok/B/C 已实机观察） | ✅ 已记录 matrix/report |
+| 决定 | macOS 归入 Step 2「待添加支持」，README.md 平台支持表已标注；Step 1 不处理、不标记完成 | ✅ README 已更新 |
+| 决定 | T34 修改完成后**全部 push**（scanner 已添加 origin：git@github.com:Larry76-code/sdu-net-scanner.git；server origin 现有） | ⏳ 待 T35 完成后执行 |
+| T35 | 信道图改为「每个 AP 一条钟形曲线」（中心=信道、峰高=RSSI、宽度≈带宽，带 2.4G/5G/6G 切换与稀疏信道刻度），参考 ref.jpg | 🔄 impl-ui-5 进行中 |
