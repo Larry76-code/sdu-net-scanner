@@ -1023,7 +1023,11 @@ pub(crate) fn collect_full_contract(full: &CollectFull) -> serde_json::Value {
                     "date": &driver.date,
                 })),
                 "status": &adapter.status,
-                "link_speed_kbps": adapter.link_speed_kbps.unwrap_or(0),
+                // A05：异常链路速率（0 / u64::MAX 派生）以 0 表示未知，避免 UI 展示巨大值。
+                "link_speed_kbps": crate::platform::sanitize_link_speed_kbps(
+                    adapter.link_speed_kbps
+                )
+                .unwrap_or(0),
                 "ipv4": &adapter.ipv4,
                 "gateway": &adapter.gateway,
                 "dns": &adapter.dns,
@@ -1071,6 +1075,8 @@ pub(crate) fn collect_full_contract(full: &CollectFull) -> serde_json::Value {
     );
     let system = &full.system;
     let system_value = serde_json::json!({
+        // A06：系统信息采集失败原因（成功为 null）；UI 据此显示失败提示而不渲染 0 值。
+        "collect_error": full.system_collect_error,
         "device": {
             "manufacturer": &system.device_manufacturer,
             "model": &system.device_model,
@@ -1133,6 +1139,8 @@ pub(crate) fn collect_full_contract(full: &CollectFull) -> serde_json::Value {
         "cancelled": full.cancelled,
         "precheck": &full.precheck,
         "network": {
+            // A03：接入分类随 collect_full 下发（UI「结论摘要」展示接入方式）。
+            "access": &full.network.access,
             "adapters": adapters,
             "routes": routes,
             "proxy": proxy,
@@ -1589,6 +1597,9 @@ mod tests {
             },
             ..Default::default()
         };
+        // A03/A06：契约投影必须携带接入分类与系统采集失败标记。
+        full.network.access = "campus_wifi".to_string();
+        full.system_collect_error = Some("系统信息采集失败".to_string());
         full.network
             .adapters
             .push(crate::collect::full::FullAdapter {
@@ -1604,15 +1615,44 @@ mod tests {
                 mtu: 1500,
                 is_virtual: false,
             });
+        // A05：异常链路速率（u64::MAX 派生）在契约投影里以 0 表示未知。
+        full.network
+            .adapters
+            .push(crate::collect::full::FullAdapter {
+                name: "Down".to_string(),
+                adapter_type: "ethernet".to_string(),
+                mac: None,
+                driver: None,
+                status: "down".to_string(),
+                link_speed_kbps: Some(18_446_744_073_709_551),
+                ipv4: Vec::new(),
+                gateway: None,
+                dns: Vec::new(),
+                mtu: 1500,
+                is_virtual: false,
+            });
         let view = collect_full_contract(&full);
         assert_eq!(view["system"]["cpu"]["arch"], "x86_64");
         assert_eq!(view["system"]["cpu"]["cores_physical"], 0);
+        assert_eq!(
+            view["system"]["collect_error"], "系统信息采集失败",
+            "A06：系统采集失败原因必须随 collect_full 下发"
+        );
+        assert_eq!(
+            view["network"]["access"], "campus_wifi",
+            "A03：接入分类必须随 collect_full 下发"
+        );
         assert_eq!(view["system"]["gpu"], "");
         assert_eq!(view["system"]["device"]["type"], "phone");
         assert_eq!(view["network"]["adapters"][0]["mac"], "");
         assert_eq!(
             view["network"]["adapters"][0]["link_speed_kbps"],
             serde_json::json!(0)
+        );
+        assert_eq!(
+            view["network"]["adapters"][1]["link_speed_kbps"],
+            serde_json::json!(0),
+            "A05：异常链路速率不得进入 UI 契约"
         );
         assert_eq!(view["network"]["proxy"]["enabled"], false);
         assert!(view["network"]["proxy"]["sources"].is_array());
@@ -1882,6 +1922,8 @@ mod tests {
             },
             ..CollectFull::default()
         };
+        // A03：接入分类必须随 full 快照落盘到导出报告。
+        full.network.access = "not_campus".to_string();
         full.network.adapters.push(FullAdapter {
             name: "WLAN".to_string(),
             adapter_type: "wifi".to_string(),
@@ -1892,6 +1934,20 @@ mod tests {
             ipv4: vec!["10.1.2.3".to_string()],
             gateway: Some("10.1.2.1".to_string()),
             dns: vec!["10.2.12.153".to_string()],
+            mtu: 1500,
+            is_virtual: false,
+        });
+        // A05：down 网卡的异常巨大速率（u64::MAX/1000）不得写入导出报告。
+        full.network.adapters.push(FullAdapter {
+            name: "Down".to_string(),
+            adapter_type: "ethernet".to_string(),
+            mac: None,
+            driver: None,
+            status: "down".to_string(),
+            link_speed_kbps: Some(18_446_744_073_709_551),
+            ipv4: Vec::new(),
+            gateway: None,
+            dns: Vec::new(),
             mtu: 1500,
             is_virtual: false,
         });
@@ -1916,9 +1972,22 @@ mod tests {
         let adapters = value["network"]["adapters"]
             .as_array()
             .expect("network.adapters 必须是数组");
-        assert_eq!(adapters.len(), 1, "full 快照网卡必须写入导出报告");
+        assert_eq!(adapters.len(), 2, "full 快照网卡必须写入导出报告");
         assert_eq!(adapters[0]["name"], "WLAN");
         assert_eq!(adapters[0]["type"], "wifi");
+        assert_eq!(
+            value["network"]["access"], "not_campus",
+            "A03：导出报告必须带 network.access（与 classify_access 返回值一致）"
+        );
+        assert_eq!(
+            adapters[0]["link_speed_kbps"], 866_700,
+            "A05：正常链路速率必须保留"
+        );
+        assert!(
+            adapters[1].get("link_speed_kbps").is_none(),
+            "A05：down 网卡的异常速率不得写入导出报告: {}",
+            adapters[1]
+        );
         assert!(
             value["wifi"].is_object(),
             "full 快照 wifi 分区必须写入导出报告（不得为 null）"
@@ -1966,6 +2035,10 @@ mod tests {
             value["network"]["adapters"].as_array().map(Vec::len),
             Some(0),
             "minimal 回退不伪造网卡数据"
+        );
+        assert!(
+            value["network"].get("access").is_none(),
+            "minimal 回退不伪造接入分类（access 缺省不输出）"
         );
 
         let pending = upload::pending::read_at(dir.path())

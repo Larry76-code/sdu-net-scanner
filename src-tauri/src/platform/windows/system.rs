@@ -15,7 +15,8 @@ use windows::Win32::Networking::WinHttp::WINHTTP_CURRENT_USER_IE_PROXY_CONFIG;
 use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
 use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
 use windows::Win32::System::SystemInformation::{
-    GetTickCount64, GlobalMemoryStatusEx, MEMORYSTATUSEX,
+    GetLogicalProcessorInformationEx, GetTickCount64, GlobalMemoryStatusEx, RelationProcessorCore,
+    MEMORYSTATUSEX, SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX,
 };
 use windows::Win32::System::Time::{GetTimeZoneInformation, TIME_ZONE_INFORMATION};
 use windows::Win32::UI::HiDpi::GetDpiForSystem;
@@ -170,6 +171,74 @@ fn vm_hint_hits(hint: &str) -> bool {
     .any(|keyword| hint.contains(keyword))
 }
 
+/// 纠正 OS 显示名（A06）：Windows 11 的注册表 ProductName 仍是 "Windows 10 ..."，
+/// 自 build 22000 起按 build 号显示为 Windows 11（保留 Pro/Home 等后缀；版本/Build 不变）。
+pub(crate) fn normalize_os_name(product: &str, build: &str) -> String {
+    let Ok(build_number) = build.trim().parse::<u32>() else {
+        return product.to_string();
+    };
+    if build_number >= 22_000 {
+        if let Some(rest) = product.strip_prefix("Windows 10") {
+            return format!("Windows 11{rest}");
+        }
+    }
+    product.to_string()
+}
+
+/// 物理核数（A06）：GetLogicalProcessorInformationEx + RelationProcessorCore。
+///
+/// 每个 RelationProcessorCore 条目代表一个物理核（含其逻辑处理器掩码）；
+/// 取不到时返回 None（UI 只显示线程数，不显示 0 核）。
+fn physical_core_count() -> Option<u32> {
+    let mut length: u32 = 0;
+    // 首次调用只查询所需缓冲区大小（预期返回 ERROR_INSUFFICIENT_BUFFER）。
+    unsafe {
+        let _ = GetLogicalProcessorInformationEx(RelationProcessorCore, None, &mut length);
+    }
+    if length == 0 {
+        return None;
+    }
+    // 用 u64 分配保证 4/8 字节对齐（结构体含 u32/i32 字段）。
+    let words = (length as usize).div_ceil(size_of::<u64>());
+    let mut buffer = vec![0u64; words];
+    let result = unsafe {
+        GetLogicalProcessorInformationEx(
+            RelationProcessorCore,
+            Some(buffer.as_mut_ptr() as *mut SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX),
+            &mut length,
+        )
+    };
+    if result.is_err() {
+        return None;
+    }
+    let total = (length as usize).min(buffer.len() * size_of::<u64>());
+    // 变长条目：每条只有 Relationship + Size 是定长头部（8 字节），Size 包含自身全部字节。
+    // 注意不能用 size_of::<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX>()（含 GroupMask 的
+    // 最大布局，通常大于单组条目），否则会漏掉最后一条。
+    const ENTRY_HEADER_BYTES: usize = size_of::<u32>() * 2;
+    let mut offset = 0usize;
+    let mut cores = 0u32;
+    while offset + ENTRY_HEADER_BYTES <= total {
+        let entry = unsafe {
+            &*(buffer.as_ptr().cast::<u8>().add(offset)
+                as *const SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX)
+        };
+        let entry_size = entry.Size as usize;
+        if entry_size < ENTRY_HEADER_BYTES || offset + entry_size > total {
+            break;
+        }
+        if entry.Relationship == RelationProcessorCore {
+            cores += 1;
+        }
+        offset += entry_size;
+    }
+    if cores == 0 {
+        None
+    } else {
+        Some(cores)
+    }
+}
+
 /// 采集系统信息。
 pub fn collect_system() -> Result<SystemSnapshot, PlatformError> {
     let now = OffsetDateTime::now_utc();
@@ -192,6 +261,8 @@ pub fn collect_system() -> Result<SystemSnapshot, PlatformError> {
     } else {
         format!("{major}.{minor}.{build}")
     };
+    // A06：Windows 11（build >= 22000）纠正 ProductName 的 "Windows 10" 误标。
+    let os_name = normalize_os_name(&product, &build);
     let os_build = if build.is_empty() {
         String::new()
     } else if ubr > 0 {
@@ -223,11 +294,8 @@ pub fn collect_system() -> Result<SystemSnapshot, PlatformError> {
     let cpu_cores_logical = std::thread::available_parallelism()
         .map(|value| value.get() as u32)
         .unwrap_or(1);
-    let cpu_cores_physical = reg_read_dword(
-        "HKLM",
-        "HARDWARE\\DESCRIPTION\\System\\CentralProcessor",
-        "NumberOfProcessors",
-    );
+    // A06：注册表 NumberOfProcessors 不可靠（Windows 通常不写该值）；改用系统 API 取物理核。
+    let cpu_cores_physical = physical_core_count();
     let device_manufacturer =
         reg_read_string_any("HARDWARE\\DESCRIPTION\\System\\BIOS", "SystemManufacturer")
             .unwrap_or_default();
@@ -239,7 +307,7 @@ pub fn collect_system() -> Result<SystemSnapshot, PlatformError> {
     let device_type = if battery_present { "laptop" } else { "desktop" };
 
     Ok(SystemSnapshot {
-        os_name: product,
+        os_name,
         os_version,
         os_build,
         arch: std::env::consts::ARCH.to_string(),
@@ -466,8 +534,78 @@ mod tests {
         assert!(!system.arch.is_empty());
         assert!(system.memory_total_mb > 0);
         assert!(system.cpu_cores_logical >= 1);
+        assert!(
+            system.cpu_cores_physical.unwrap_or(0) >= 1,
+            "物理核必须由 GetLogicalProcessorInformationEx 取到: {:?}",
+            system.cpu_cores_physical
+        );
+        assert!(
+            system.cpu_cores_physical.unwrap_or(0) <= system.cpu_cores_logical,
+            "物理核数不应超过逻辑线程数"
+        );
         assert!(!system.display_screen.is_empty());
         assert!(!system.local_time.is_empty());
+        // A06：Windows 11 不应再显示注册表的 "Windows 10 ..."。
+        if std::env::consts::ARCH == "x86_64" {
+            let build = system
+                .os_build
+                .split('.')
+                .next()
+                .and_then(|value| value.parse::<u32>().ok())
+                .unwrap_or(0);
+            if build >= 22_000 {
+                assert!(
+                    system.os_name.starts_with("Windows 11"),
+                    "Windows 11 显示名误标: {}",
+                    system.os_name
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn normalizes_windows_11_product_name_by_build() {
+        // A06 单测：22000/22631/26300 应显示 Windows 11；19045 仍为 Windows 10。
+        assert_eq!(
+            normalize_os_name("Windows 10 Pro", "22000"),
+            "Windows 11 Pro"
+        );
+        assert_eq!(
+            normalize_os_name("Windows 10 Pro", "22631"),
+            "Windows 11 Pro"
+        );
+        assert_eq!(
+            normalize_os_name("Windows 10 Home", "26300"),
+            "Windows 11 Home"
+        );
+        assert_eq!(
+            normalize_os_name("Windows 10 Pro", "19045"),
+            "Windows 10 Pro"
+        );
+        // build 缺失/非法：保持注册表原值，不做猜测。
+        assert_eq!(normalize_os_name("Windows 10 Pro", ""), "Windows 10 Pro");
+        assert_eq!(
+            normalize_os_name("Windows 10 Pro", "unknown"),
+            "Windows 10 Pro"
+        );
+        // 已是 Windows 11 的名称不重复替换。
+        assert_eq!(
+            normalize_os_name("Windows 11 Pro", "22631"),
+            "Windows 11 Pro"
+        );
+    }
+
+    #[test]
+    fn reads_physical_core_count_from_api() {
+        let cores = physical_core_count().expect("GetLogicalProcessorInformationEx 应成功");
+        assert!(cores >= 1, "物理核至少 1 个");
+        assert!(
+            cores
+                <= std::thread::available_parallelism()
+                    .map(|value| value.get() as u32)
+                    .unwrap_or(u32::MAX),
+            "物理核数不应超过逻辑线程数: {cores}"
+        );
     }
 
     #[test]
