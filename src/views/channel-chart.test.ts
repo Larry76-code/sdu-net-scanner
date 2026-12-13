@@ -68,6 +68,14 @@ const MIXED_SCAN: readonly WifiScanEntry[] = [
   scanEntry("sdu_net", CURRENT.bssid, "5G", 5745, 149, -55, 80),
 ];
 
+/** T37：最左（2.4G ch1）/ 最右（5G ch177）与同带宽中间 AP，用于断言边缘压缩。 */
+const EDGE_SCAN: readonly WifiScanEntry[] = [
+  scanEntry("edge-left", "AA:BB:CC:DD:EE:31", "2.4G", 2412, 1, -70, 20),
+  scanEntry("middle-24", "AA:BB:CC:DD:EE:32", "2.4G", 2437, 6, -60, 20),
+  scanEntry("middle-5g", "AA:BB:CC:DD:EE:33", "5G", 5180, 36, -65, 20),
+  scanEntry("edge-right", "AA:BB:CC:DD:EE:34", "5G", 5825, 177, -70, 20),
+];
+
 function wifiWith(
   scan: readonly WifiScanEntry[],
   current: WifiCurrentAp | null = CURRENT,
@@ -160,6 +168,31 @@ describe("信道图数据：buildChannelChartData（T35 钟形曲线）", () => 
     const empty = buildChannelChartData(wifiWith([], null));
     expect(empty.points).toHaveLength(0);
     expect(empty.bands).toHaveLength(0);
+  });
+
+  it("T37：边缘 AP 的 σ 被压缩到 0（跨度≈0），中间 AP 仍由带宽决定", () => {
+    const data = buildChannelChartData(wifiWith(EDGE_SCAN, null));
+    const edgeLeft = data.points.find((point) => point.ssid === "edge-left")!;
+    const edgeRight = data.points.find((point) => point.ssid === "edge-right")!;
+    const middle24 = data.points.find((point) => point.ssid === "middle-24")!;
+    const middle5g = data.points.find((point) => point.ssid === "middle-5g")!;
+
+    // 峰值恰好位于绘图区左右边界 → available_half_span = 0 → σ_eff = 0。
+    expect(edgeLeft.x).toBeCloseTo(PLOT_LEFT, 5);
+    expect(edgeRight.x).toBeCloseTo(PLOT_LEFT + PLOT_WIDTH, 5);
+    expect(edgeLeft.span_px).toBeCloseTo(0, 5);
+    expect(edgeRight.span_px).toBeCloseTo(0, 5);
+    expect(edgeLeft.span_px).toBeLessThan(middle24.span_px);
+    expect(edgeRight.span_px).toBeLessThan(middle5g.span_px);
+
+    // 中间 AP 未被压缩：span = 6 * σ_bandwidth(20MHz) * px/信道。
+    for (const [point, band, name] of [
+      [middle24, data.bands.find((entry) => entry.band === "2.4G")!, "middle-24"] as const,
+      [middle5g, data.bands.find((entry) => entry.band === "5G")!, "middle-5g"] as const,
+    ]) {
+      const pxPerChannel = band.width / (band.channelMax - band.channelMin);
+      expect(point.span_px, name).toBeCloseTo(6 * bandwidthSigmaChannels(20) * pxPerChannel, 3);
+    }
   });
 });
 
@@ -336,6 +369,31 @@ describe("信道图渲染：钟形曲线 / 频段切换 / tooltip（T35）", () 
     expect(firstId).toBeTruthy();
     expect(secondId).toBeTruthy();
     expect(firstId).not.toBe(secondId);
+  });
+
+  it("T37：曲线采样点 x 全部在绘图区内，边缘曲线跨度≈0（压缩而非裁剪）", () => {
+    const root = renderChart(wifiWith(EDGE_SCAN, null));
+    const plotRight = PLOT_LEFT + PLOT_WIDTH;
+    const paths = [...root.querySelectorAll("path.channel-curve")];
+    expect(paths).toHaveLength(4);
+    for (const path of paths) {
+      const coords = (path.getAttribute("d") ?? "").match(/-?\d+(?:\.\d+)?/g)?.map(Number) ?? [];
+      expect(coords.length).toBeGreaterThan(10);
+      const xs = coords.filter((_, index) => index % 2 === 0);
+      for (const x of xs) {
+        expect(x).toBeGreaterThanOrEqual(PLOT_LEFT - 0.01);
+        expect(x).toBeLessThanOrEqual(plotRight + 0.01);
+      }
+    }
+    const span = (bssid: string): number =>
+      Number(
+        must(root, 'path.channel-curve[data-bssid="' + bssid + '"]').getAttribute("data-span-px"),
+      );
+    // 峰点在左右边界 → σ_eff=0（压成竖线），同带宽中间 AP 保持正常跨度。
+    expect(span("AA:BB:CC:DD:EE:31")).toBeCloseTo(0, 5);
+    expect(span("AA:BB:CC:DD:EE:34")).toBeCloseTo(0, 5);
+    expect(span("AA:BB:CC:DD:EE:32")).toBeGreaterThan(50);
+    expect(span("AA:BB:CC:DD:EE:33")).toBeGreaterThan(0);
   });
 });
 

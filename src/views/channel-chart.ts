@@ -258,7 +258,12 @@ export function buildChannelChartData(
       const y = PLOT_TOP + plotHeight * (1 - (rssi - RSSI_MIN) / (RSSI_MAX - RSSI_MIN));
       const widthMhz = widthMhzOf(entry);
       const sigmaChannels = bandwidthSigmaChannels(widthMhz);
-      const sigmaPx = Math.max(1, sigmaChannels * pxPerChannel);
+      const sigmaPxByBandwidth = Math.max(1, sigmaChannels * pxPerChannel);
+      // T37：有效 σ 由「带宽」与「不超出绘图区边界」共同决定（曲线按 ±3σ 画到基线）：
+      // sigma_eff = min(sigma_bandwidth, available_half_span / 3)。靠边的 AP 被横向压缩，
+      // 峰顶点恰在边界时 σ→0（压成接近竖线的尖峰），中间 AP 保持带宽宽度。
+      const availableHalfSpan = Math.max(0, Math.min(x - PLOT_LEFT, PLOT_LEFT + plotWidth - x));
+      const sigmaPx = Math.min(sigmaPxByBandwidth, availableHalfSpan / CURVE_SIGMA_SPAN);
       points.push({
         ssid: entry.ssid,
         bssid: entry.bssid,
