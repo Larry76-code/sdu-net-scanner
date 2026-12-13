@@ -16,7 +16,7 @@
 | A03 | 非校园网 | **PASS（人工实机 2026-12-14 复测）** | T30 修复后复测：结论摘要显示「接入方式=非校园网（not_campus）」+ B2 提示；导出报告含 `network.access=not_campus`；用户确认完全符合预期；口径确认为「提示不拦截」 |
 | A04 | 预检四态（D44） | PARTIAL | `ok` 真机验证（M2 报告 precheck=ok）；A/B/C 由 mock/单测覆盖（probe::precheck 测试 + 服务端 analyzer 测试）；组件证据见 acceptance/component-evidence.txt |
 | A05 | 无无线网卡 | **PASS（人工实机 2026-12-14 复测）** | 人工禁用 WLAN 后实测：WiFi 区正确显示「无无线网卡（B3）/未检测到无线网卡，已跳过 WiFi 扫描」；同时预检 C（默认网关不可达 no_default_gateway）、Tracert 未到达、延迟无结果、测速跳过（无可用接入时的合理降级，不崩溃）。特点：因网卡仍被枚举（down 状态），未走 ap_offline 中止分支 → 行为介于预期 A/B 之间；结论摘要显示 C 属真实环境结果 |
-| A06 | 权限被拒 | **PARTIAL（B4 正常；关闭定位误判 AP 离线缺陷修复中）** | 复测（12-14 02:1x）：WiFi 区 B4 正常；但仅关闭定位后**预检被误判 C/接入方式=AP 离线**（网络实际正常）→ 根因 `classify_access` 在 `scan_status=denied` 时误用 ap_offline 判定并提前返回（T30 二次修复中，见 evidence manual-acceptance_2/A06）；系统信息现已正常（T30 首轮修复生效） |
+| A06 | 权限被拒 | **PARTIAL（B4 正常；关闭定位误判 AP 离线缺陷修复中）** | 复测（12-14 02:1x）：WiFi 区 B4 正常；但仅关闭定位后**预检被误判 C/接入方式=AP 离线**（网络实际正常）→ 根因 `classify_access` 在 `scan_status=denied` 时误用 ap_offline 判定并提前返回 → **已修（T32，commit 7bd1286）**：ap_offline 需 scan_status==ok；denied 回落 not_campus 且继续采集；AP 离线补 wifi 预检步骤；待用户复测 |
 | A07 | 测速失败 | **PASS**（真机） | 本机 test.sdu.edu.cn 不可达 → `speed.status=unreachable`，服务端显示「测速不可达」（A12 截图）；UI 文案单测 |
 | A08 | 时钟修复 | **PASS（人工实机 2026-12-14）** | 人类把时间调偏 5 分钟 → 检测【时钟不正确】→「立即同步」→ UAC 允许 → 时间恢复（完全符合预期，测后已恢复） |
 | A09 | 代理修复 | **PASS（人工实机 2026-12-14）** | 人类设置不可达代理 127.0.0.1:9 → 检测【代理不可达】→「禁用代理」→ UAC 允许 → 上网恢复；测后已还原原代理 127.0.0.1:7890 |

@@ -111,6 +111,7 @@
 - 降级语义：WiFi 被拒→`scan_status=denied`；无无线网卡→`no_hardware`；测速失败→`speed.status=unreachable`；ICMP 被屏蔽→`method=tcp`。
 
 > **T30 回填（人工验收 A03/A05/A06）**：`network.access` 为接入方式（结论摘要显示「接入方式」，`not_campus` 附 B2 提示但不阻断）；`link_speed_kbps` 未知/异常（0 或 >10^12，如 down 网卡）在 IPC/report 中**省略**（不输出 18446744073709551 这类溢出值）；`system.collect_error` 为 `string|null`，非 null 时 UI 只显示「系统信息采集失败（可重试）」，不渲染 0 核/0MB/0GB；`system.cpu.cores_physical` 由 `GetLogicalProcessorInformationEx` 真实填充，`os.name` 按 build≥22000 归一为 Windows 11。
+> **T32 回填（A06 复测）**：`precheck.steps[].key` 增加 `wifi`（仅 AP 离线时出现的可解释步骤，UI 显示「WiFi 信号」）；`ap_offline` 判定以 `wifi.scan_status == "ok"`（权威扫描）为前置条件，`denied/no_hardware` 一律回落 `not_campus` 且**继续采集全部分区**。
 
 ### 2A.2 fix_detect
 `invoke("fix_detect")` →
