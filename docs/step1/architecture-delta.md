@@ -2,6 +2,7 @@
 | 2026-12-14 | v1.4（A06 复测回填） | 新增 **G23**（A06 关闭定位复测）：`classify_access` 把 `scan_status=denied` 当作“有无线硬件但无当前 AP” → 误判 `ap_offline`（C）并提前 return，导致预检明细为空、系统/链路/延迟/测速全部跳过。修订：`ap_offline` 以 `scan_status==ok` 为前置；`denied/no_hardware` 回落 `not_campus` 且继续采集；AP 离线分支补 `wifi` 预检步骤（UI「WiFi 信号」），不再显示“未返回预检明细”。 |
 | 2026-12-14 | v1.5（WiFi 扫描回填） | 新增 **G24**（用户实机发现）：周边 AP 列表只显示 1 个，而系统视角 16 SSID/22 BSSID。根因：`wifi_snapshot_inner` 只读 `WlanGetNetworkBssList` 缓存、从不触发 `WlanScan`，缓存陈旧时只剩当前 AP。修订（D48）：主动扫描 + 等待/重试 + 跨接口 BSSID 去重 + 补 current + RSSI 降序 + 上限 64；定位被拒时立即降级不等待。实测同机 1 → 35。 |
 | 2026-12-14 | v1.6（信道图） | 新增 **G25**（用户功能请求）：结果页 WiFi 卡片新增信道分布图（横轴信道/纵轴 RSSI，2.4G/5G/6G 分段，当前 AP 高亮，同信道错位，SVG tooltip；无数据占位），纯前端实现（D49），不改 IPC/Rust。 |
+| 2026-12-14 | v1.7（信道图改为钟形曲线） | 新增 **G26**（用户按 ref.jpg 提出修改）：T34 首版为散点图；改为**每个 AP 一条钟形曲线**（中心=信道、峰高=RSSI、宽度按带宽映射、半透明填充+同色描边、峰顶 SSID 标注、当前 AP 高亮且最后绘制），频段切换 全部/2.4G/5G/6G，2.4G/5G 段等宽 + 省略号 + 稀疏刻度（D49 更新版）。 |
 # Step 1 架构精调记录（architecture-delta）
 
 | 项目 | 内容 |
