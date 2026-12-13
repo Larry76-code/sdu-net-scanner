@@ -528,9 +528,12 @@ pub fn classify_access(
         .scan
         .iter()
         .any(|entry| ssid_in_list(config, &entry.ssid));
-    let has_wifi_hardware = wifi.scan_status != "no_hardware";
+    // A06 复测（BR-03）：只有「扫描成功（ok）」的权威数据才能判定 AP 离线。
+    // scan_status 为 denied/no_hardware/异常时，wifi.current 缺失是「拿不到数据」而非
+    // 「AP 离线」——此时不得提前中止采集，回落为 not_campus（有 up 网卡/IPv4 时）。
+    let scan_authoritative = wifi.scan_status == "ok";
     let ap_offline =
-        has_wifi_hardware && wifi.current.is_none() && !configured_ssid_visible && !has_wired;
+        scan_authoritative && wifi.current.is_none() && !configured_ssid_visible && !has_wired;
     if ap_offline {
         "ap_offline".to_string()
     } else {
@@ -682,11 +685,15 @@ pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
     result.network.proxy = proxy;
 
     // AP 离线（分类 C）：不采集其它分区（BR-03）。
+    // A06 复测：提前返回也必须给出可解释的预检步骤，避免 UI 显示「未返回预检明细」。
     if access == "ap_offline" {
         result.precheck = PrecheckResult {
             status: "ap_line_offline".to_string(),
             classification: "C".to_string(),
-            steps: Vec::new(),
+            steps: vec![precheck::PrecheckStep::failed(
+                "wifi",
+                "未检测到校园网信号（AP 离线）",
+            )],
         };
         let _ = progress.stage("done", 100, "未检测到校园网信号，已中止采集");
         return finish(result);
@@ -1557,7 +1564,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn ap_offline_aborts_with_classification_c() {
+    async fn denied_wifi_without_adapters_is_no_network_and_collect_continues() {
+        // A06 复测：denied 且无任何 up 网卡 → no_network；不得因 WiFi 数据缺失而中止采集。
         let mut wifi = WifiSnapshot::no_hardware();
         wifi.scan_status = "denied".to_string();
         let platform = MockPlatform::new(Vec::new(), wifi);
@@ -1584,8 +1592,118 @@ mod tests {
         assert_eq!(full.network.access, "no_network");
         assert_eq!(full.precheck.classification, "C");
         assert!(full.network.adapters.is_empty());
-        // 无网卡时仍会按默认 DNS 目标运行探测引擎（mock），报告不因缺网卡而 panic。
-        assert!(full.perf.targets.len() <= 1);
+        // 不再提前返回：预检明细与其它阶段照常执行（mock 引擎）。
+        assert!(
+            !full.precheck.steps.is_empty(),
+            "预检明细不能为空（A06 复测）"
+        );
+        assert_eq!(full.speed.status, "ok", "测速阶段应继续执行");
+    }
+
+    #[tokio::test]
+    async fn ap_offline_branch_records_explanatory_precheck_step() {
+        // A06 复测：权威扫描（ok）且无 current/无配置 SSID/无有线 → ap_offline，
+        // 提前返回也必须写一条可解释的 wifi 预检步骤（UI 不显示「未返回预检明细」）。
+        let wifi = WifiSnapshot {
+            scan_status: "ok".to_string(),
+            current: None,
+            scan: Vec::new(),
+        };
+        let platform = MockPlatform::new(vec![adapter("WLAN", "wifi", false, "10.1.2.1")], wifi);
+        let probe = MockProbe {
+            all_ok: true,
+            calls: Mutex::new(Vec::new()),
+        };
+        let probes = MockEngines;
+        let engines = CollectEngines {
+            latency: &probes,
+            trace: &probes,
+            speed: &probes,
+        };
+        let full = collect_full(
+            &platform,
+            &probe,
+            &engines,
+            &context(),
+            "run-ap-offline".to_string(),
+            Arc::new(AtomicBool::new(false)),
+            &|_, _, _| {},
+        )
+        .await;
+        assert_eq!(full.network.access, "ap_offline");
+        assert_eq!(full.precheck.classification, "C");
+        assert_eq!(full.precheck.status, "ap_line_offline");
+        let step = full
+            .precheck
+            .steps
+            .first()
+            .expect("AP 离线分支预检步骤不能为空");
+        assert_eq!(step.key, "wifi");
+        assert!(!step.ok);
+        assert!(
+            step.error
+                .as_deref()
+                .unwrap_or_default()
+                .contains("AP 离线"),
+            "错误摘要应可解释: {:?}",
+            step.error
+        );
+        // BR-03：AP 离线仍提前返回，不采集链路/延迟/测速分区。
+        assert!(full.perf.targets.is_empty());
+        assert!(full.traceroute.is_empty());
+
+        // 报告侧同样保留该步骤（供 UI/值班员解释分类 C 的来源）。
+        let report = crate::report::build_from_full(None, &full);
+        assert_eq!(report.network.access.as_deref(), Some("ap_offline"));
+        assert_eq!(report.precheck.steps.len(), 1);
+        assert_eq!(report.precheck.steps[0].key, "wifi");
+        assert!(!report.precheck.steps[0].ok);
+    }
+
+    #[tokio::test]
+    async fn denied_wifi_keeps_collecting_all_partitions() {
+        // A06 复测核心回归：仅关闭定位/WiFi 权限（scan_status=denied）但网络正常时，
+        // 接入方式应为 not_campus（非 AP 离线），system/wifi/perf/traceroute/speed 均继续采集。
+        let platform = MockPlatform::new(
+            vec![adapter("WLAN", "wifi", false, "10.1.2.1")],
+            WifiSnapshot::denied(),
+        );
+        let probe = MockProbe {
+            all_ok: true,
+            calls: Mutex::new(Vec::new()),
+        };
+        let probes = MockEngines;
+        let engines = CollectEngines {
+            latency: &probes,
+            trace: &probes,
+            speed: &probes,
+        };
+        let full = collect_full(
+            &platform,
+            &probe,
+            &engines,
+            &context(),
+            "run-wifi-denied".to_string(),
+            Arc::new(AtomicBool::new(false)),
+            &|_, _, _| {},
+        )
+        .await;
+        assert!(!full.cancelled);
+        assert_eq!(
+            full.network.access, "not_campus",
+            "denied 的 WiFi 数据不得判定 AP 离线"
+        );
+        assert_eq!(full.wifi.scan_status, "denied", "WiFi 区应保留 B4 权限被拒");
+        // 预检明细完整（4 步），不再显示「未返回预检明细」。
+        assert_eq!(full.precheck.steps.len(), 4);
+        assert_eq!(full.precheck.classification, "ok");
+        // 其余分区继续采集。
+        assert_eq!(full.system.os_name, "Windows 11 Pro");
+        assert_eq!(full.network.adapters.len(), 1);
+        assert!(!full.network.dns.queries.is_empty(), "DNS 查询阶段应继续");
+        assert!(!full.perf.targets.is_empty(), "延迟/丢包阶段应继续");
+        assert!(!full.traceroute.is_empty(), "Tracert 阶段应继续");
+        assert_eq!(full.speed.status, "ok", "测速阶段应继续");
     }
 
     #[test]
@@ -1611,19 +1729,53 @@ mod tests {
 
     #[test]
     fn classifies_ap_offline_and_no_network() {
-        let wifi = WifiSnapshot {
+        let wifi_ok_empty = WifiSnapshot {
             scan_status: "ok".to_string(),
             current: None,
             scan: Vec::new(),
         };
-        let adapters = vec![adapter("Ethernet", "ethernet", false, "10.1.2.1")];
-        assert_eq!(classify_access(&adapters, &wifi, None), "not_campus");
-        let wifi = WifiSnapshot {
+        let wifi_up = vec![adapter("WLAN", "wifi", false, "10.1.2.1")];
+        // ok + 无 current/无配置 SSID/无有线 → ap_offline（保持原语义）。
+        assert_eq!(
+            classify_access(&wifi_up, &wifi_ok_empty, None),
+            "ap_offline"
+        );
+        // ok + 有有线 → not_campus（不是 AP 离线）。
+        let ethernet = vec![adapter("Ethernet", "ethernet", false, "10.1.2.1")];
+        assert_eq!(
+            classify_access(&ethernet, &wifi_ok_empty, None),
+            "not_campus"
+        );
+
+        // A06 复测：denied（拿不到 WiFi 数据）时不得判 AP 离线。
+        let denied = WifiSnapshot {
             scan_status: "denied".to_string(),
             current: None,
             scan: Vec::new(),
         };
-        assert_eq!(classify_access(&[], &wifi, None), "no_network");
+        // denied + 有 up 网卡/IPv4 → not_campus。
+        assert_eq!(classify_access(&wifi_up, &denied, None), "not_campus");
+        assert_eq!(classify_access(&ethernet, &denied, None), "not_campus");
+        // denied + 无 up 网卡 → no_network。
+        assert_eq!(classify_access(&[], &denied, None), "no_network");
+        // 无硬件（no_hardware）+ 有 up 网卡 → not_campus，绝不误判 AP 离线。
+        assert_eq!(
+            classify_access(&wifi_up, &WifiSnapshot::no_hardware(), None),
+            "not_campus"
+        );
+
+        // ok + current 是配置 SSID → campus_wifi。
+        let config = crate::config::ConfigPayload {
+            network: crate::config::NetworkInfo {
+                ssids: vec!["sdu_net".to_string()],
+                ..Default::default()
+            },
+            ..ConfigPayload::default()
+        };
+        assert_eq!(
+            classify_access(&wifi_up, &wifi_connected(), Some(&config)),
+            "campus_wifi"
+        );
     }
 
     #[tokio::test]

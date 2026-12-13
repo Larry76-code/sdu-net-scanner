@@ -253,6 +253,30 @@ describe("结果页：接入方式（A03）", () => {
     const root = render({ collect });
     expect(must(root, '[data-partition="summary"]').textContent).toContain("vendor_specific");
   });
+
+  it("AP 离线预检步骤（key=wifi）展示「WiFi 信号」与错误摘要，不显示「未返回预检明细」", () => {
+    // A06 复测：ap_offline 分支提前返回时必须仍有可解释的预检步骤。
+    const collect: CollectFull = {
+      ...COLLECT_FULL,
+      network: { ...COLLECT_FULL.network, access: "ap_offline" },
+      precheck: {
+        classification: "C",
+        steps: [
+          {
+            key: "wifi",
+            ok: false,
+            rtt_ms: null,
+            error: "未检测到校园网信号（AP 离线）",
+          },
+        ],
+      },
+    };
+    const root = render({ collect });
+    const summary = must(root, '[data-partition="summary"]');
+    expect(summary.textContent).toContain("WiFi 信号");
+    expect(summary.textContent).toContain("未检测到校园网信号（AP 离线）");
+    expect(summary.textContent).not.toContain("未返回预检明细");
+  });
 });
 
 describe("结果页：系统信息（A06）", () => {
