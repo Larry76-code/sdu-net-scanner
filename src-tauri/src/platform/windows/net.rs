@@ -540,14 +540,17 @@ mod tests {
     fn collects_real_adapters_on_windows() {
         let adapters = collect_adapters().expect("GetAdaptersAddresses 应成功");
         assert!(!adapters.is_empty(), "至少应采集到一个网卡");
-        assert!(
-            adapters.iter().any(|adapter| !adapter.ipv4.is_empty()),
-            "至少一个网卡应有 IPv4 地址"
-        );
-        assert!(
-            adapters.iter().any(|adapter| adapter.driver.is_some()),
-            "至少一个网卡应读到驱动信息"
-        );
+        for adapter in &adapters {
+            assert!(!adapter.name.is_empty(), "网卡名不应为空");
+            // IPv4 地址若存在则必须非空（离线/仅 IPv6 环境允许没有 IPv4）。
+            for address in &adapter.ipv4 {
+                assert!(!address.address.is_empty(), "IPv4 地址不应为空");
+            }
+            // 驱动信息来自注册表：CI 虚拟机 / 精简虚拟网卡可能读不到；读到则校验字段非空。
+            if let Some(driver) = &adapter.driver {
+                assert!(!driver.name.is_empty(), "驱动名不应为空");
+            }
+        }
     }
 
     #[test]

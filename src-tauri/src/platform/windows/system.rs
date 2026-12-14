@@ -554,9 +554,11 @@ mod tests {
                 .and_then(|value| value.parse::<u32>().ok())
                 .unwrap_or(0);
             if build >= 22_000 {
+                // 真实 Win11 应显示 Windows 11；Windows Server（如 CI 的 Server 2025）保留原名，
+                // 但都不应把 Win11 误标成 Windows 10。
                 assert!(
-                    system.os_name.starts_with("Windows 11"),
-                    "Windows 11 显示名误标: {}",
+                    system.os_name.starts_with("Windows 11") || system.os_name.contains("Server"),
+                    "Windows 11/Server 显示名异常: {}",
                     system.os_name
                 );
             }
