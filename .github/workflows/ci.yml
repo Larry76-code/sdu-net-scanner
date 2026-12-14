@@ -39,6 +39,9 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   NET_TOOL_ALLOW_NO_BASE_URL: "1"
+  # CI 上不需要调试符号与增量编译：显著减少编译时间与磁盘/缓存体积
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   web-tests:
@@ -73,7 +76,7 @@ jobs:
   rust-static:
     name: rust-static
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - name: 获取源码（tarball，不依赖 git checkout）
         shell: pwsh
@@ -104,7 +107,7 @@ jobs:
   rust-tests:
     name: rust-tests
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     steps:
       - name: 获取源码（tarball，不依赖 git checkout）
         shell: pwsh
@@ -135,7 +138,7 @@ jobs:
   build-debug:
     name: build-debug
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: 获取源码（tarball，不依赖 git checkout）
         shell: pwsh

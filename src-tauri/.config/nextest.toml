@@ -1,0 +1,9 @@
+# CI/本地统一的 nextest 配置：
+# - 单测超过 60s 记为 slow，连续 2 个周期（即 >120s）仍未结束则终止并标记 TIMEOUT，
+#   避免个别依赖网络/真实硬件的用例把整个 job 拖到超时；
+# - 失败不中断，便于一次看到全部问题。
+[profile.default]
+slow-timeout = { period = "60s", terminate-after = 2 }
+fail-fast = false
+status-level = "slow"
+final-status-level = "slow"
