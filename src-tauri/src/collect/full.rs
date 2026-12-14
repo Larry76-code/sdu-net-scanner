@@ -748,15 +748,15 @@ pub async fn collect_full<P: Platform + ?Sized, B: PrecheckProbe + ?Sized>(
         .map(|config| config.features.location)
         .unwrap_or(true)
     {
-        let handle = tokio::task::spawn_blocking(|| crate::platform::current().system_location());
-        if let Ok(Ok(Some(fix))) = tokio::time::timeout(Duration::from_secs(8), handle).await {
+        // 定位/蜂窝信息走注入的 Platform（与网卡/系统信息一致）：
+        // 测试用 MockPlatform 时不会误调真实平台 API（此前硬编码 platform::current() 会在无桌面/无定位
+        // 的 CI runner 上阻塞很久）。Windows 实现自身带 8s 等待上限，Android 为快速桥调用。
+        if let Some(fix) = platform.system_location() {
             result.location.primary = Some(fix);
         }
         // T21：CellInfo 原始数据（Android；其它平台为空）→ location.all_sources。
         // 只上报原始字段、不做基站三角定位（architecture §6.4 / D09）。
-        let cells = tokio::task::spawn_blocking(|| crate::platform::current().cell_info())
-            .await
-            .unwrap_or_default();
+        let cells = platform.cell_info();
         if !cells.is_empty() {
             result.location.all_sources.push(serde_json::json!({
                 "source": "cell",

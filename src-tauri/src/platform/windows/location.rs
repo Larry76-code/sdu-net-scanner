@@ -44,6 +44,15 @@ pub fn system_location() -> Option<LocationFix> {
             coordinates
         })
         .ok()?;
+    // 定位线程最多等 8s：无传感器/无桌面会话的机器（如 CI 虚拟机）上 WinRT 调用可能长时间不返回。
+    // 超时后丢弃句柄（线程分离，进程退出时由系统回收），按“定位不可用”降级。
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(8);
+    while !handle.is_finished() {
+        if std::time::Instant::now() >= deadline {
+            return None;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
     let (latitude, longitude, accuracy) = handle.join().ok()??;
     if !latitude.is_finite() || !longitude.is_finite() || !(-90.0..=90.0).contains(&latitude) {
         return None;
